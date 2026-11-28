@@ -15,6 +15,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,6 +45,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -103,7 +106,13 @@ fun GrocyScannerApp(
 ) {
     val state by viewModel.state.collectAsState()
     val currentMode by viewModel.currentMode.collectAsState()
+    val deviceLocationId by viewModel.deviceLocationId.collectAsState()
+    val locations by viewModel.locations.collectAsState()
+    // Null with "Item defaults", or when the chosen location is gone from Grocy
+    val deviceLocationName = deviceLocationId?.let { id -> locations.find { it.id == id }?.name }
     val context = LocalContext.current
+    // Phone column, or two panes side by side on wide screens; thinner bars when short
+    val layout = rememberScreenLayout()
     // Read through State so effects already running see a change
     val soundOn by rememberUpdatedState(soundEnabled)
     val vibrationOn by rememberUpdatedState(vibrationEnabled)
@@ -157,12 +166,14 @@ fun GrocyScannerApp(
         }
     }
 
+    // Null on devices with nothing to vibrate, like a Raspberry Pi
     val systemVibrator = remember {
-        val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-        vibratorManager.defaultVibrator
+        (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)
+            ?.defaultVibrator
+            ?.takeIf { it.hasVibrator() }
     }
     fun vibrate(effect: VibrationEffect) {
-        if (vibrationOn) systemVibrator.vibrate(effect)
+        if (vibrationOn) systemVibrator?.vibrate(effect)
     }
 
     var showClearCompleted by remember { mutableStateOf(false) }
@@ -315,14 +326,16 @@ fun GrocyScannerApp(
                         IconButton(onClick = onNavigateToSettings) { Icon(imageVector = Icons.Filled.Settings, contentDescription = "Settings", tint = Color.White) }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkerHeaderPurple, titleContentColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkerHeaderPurple, titleContentColor = Color.White),
+                expandedHeight = if (layout.compactHeight) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight
             )
         },
         bottomBar = {
+            val barPadding = if (layout.compactHeight) 6.dp else 16.dp
             Surface(color = DarkerHeaderPurple) {
                 if (currentMode == AppMode.BATCH_MOVE) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = barPadding),
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Button(
@@ -330,10 +343,14 @@ fun GrocyScannerApp(
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 viewModel.setMode(AppMode.PURCHASE) 
                             },
-                            modifier = Modifier.fillMaxWidth(0.8f),
+                            modifier = Modifier.fillMaxWidth(0.8f).then(if (layout.roomy) Modifier.height(60.dp) else Modifier),
                             colors = ButtonDefaults.buttonColors(containerColor = ErrorRed, contentColor = DeepPurple)
                         ) {
-                            Text("End Transfer Mode", fontWeight = FontWeight.Bold)
+                            Text(
+                                "End Transfer Mode",
+                                fontWeight = FontWeight.Bold,
+                                style = if (layout.roomy) MaterialTheme.typography.titleLarge else LocalTextStyle.current
+                            )
                         }
                     }
                 } else if (state is ScannerViewModel.AppState.ShoppingList) {
@@ -344,16 +361,16 @@ fun GrocyScannerApp(
                         onCameraScan = openCameraCard
                     )
                 } else {
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ModeButton("Purchase", currentMode == AppMode.PURCHASE) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = barPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ModeButton("Purchase", currentMode == AppMode.PURCHASE, large = layout.roomy) {
                             if (currentMode != AppMode.PURCHASE) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             viewModel.setMode(AppMode.PURCHASE)
                         }
-                        ModeButton("Consume", currentMode == AppMode.CONSUME) {
+                        ModeButton("Consume", currentMode == AppMode.CONSUME, large = layout.roomy) {
                             if (currentMode != AppMode.CONSUME) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             viewModel.setMode(AppMode.CONSUME)
                         }
-                        ModeButton("Inventory", currentMode == AppMode.INVENTORY) {
+                        ModeButton("Inventory", currentMode == AppMode.INVENTORY, large = layout.roomy) {
                             if (currentMode != AppMode.INVENTORY) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             viewModel.setMode(AppMode.INVENTORY)
                         }
@@ -376,28 +393,51 @@ fun GrocyScannerApp(
         containerColor = Color.Transparent
     ) { paddingValues ->
         Column(
-            modifier = Modifier.padding(paddingValues).padding(16.dp).fillMaxSize(),
+            modifier = Modifier.padding(paddingValues)
+                .padding(horizontal = 16.dp, vertical = if (layout.compactHeight) 8.dp else 16.dp)
+                .fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = if (state is ScannerViewModel.AppState.ShoppingList) Arrangement.Top else Arrangement.Center
         ) {
             when (val currentState = state) {
                 is ScannerViewModel.AppState.Idle -> {
                     ReadyToScanBox(onCameraScan = cameraScan, cameraToggles = boxCameraToggles)
+                    // Device location setting: where purchases go and consumes come from first
+                    if (currentMode == AppMode.PURCHASE || currentMode == AppMode.CONSUME) {
+                        deviceLocationName?.let { LocationChip(it, large = layout.roomy) }
+                    }
                 }
                 is ScannerViewModel.AppState.BatchMoveActive -> {
-                    Icon(imageVector = Icons.Default.MoveDown, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(64.dp))
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Text("Transferring to:", style = MaterialTheme.typography.titleMedium, color = Color.LightGray)
-                    Text(text = currentState.locationName, style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Spacer(modifier = Modifier.height(24.dp))
+                    val destination: @Composable ColumnScope.() -> Unit = {
+                        Icon(imageVector = Icons.Default.MoveDown, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(64.dp))
+                        Spacer(modifier = Modifier.height(24.dp))
+                        Text("Transferring to:", style = MaterialTheme.typography.titleMedium, color = Color.LightGray)
+                        Text(text = currentState.locationName, style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    }
                     // After a camera scan, the camera is back on for the next item
-                    ReadyToScanBox(
-                        width = 220.dp, height = 130.dp, fontSize = 18.sp,
-                        onCameraScan = cameraScan,
-                        autoStartCamera = keepTransferCameraOn,
-                        onCameraStopped = { keepTransferCameraOn = false },
-                        cameraToggles = boxCameraToggles
-                    )
+                    val scanBox: @Composable (big: Boolean) -> Unit = { big ->
+                        ReadyToScanBox(
+                            width = if (big) 280.dp else 220.dp,
+                            height = if (big) 180.dp else 130.dp,
+                            fontSize = if (big) 24.sp else 18.sp,
+                            onCameraScan = cameraScan,
+                            autoStartCamera = keepTransferCameraOn,
+                            onCameraStopped = { keepTransferCameraOn = false },
+                            cameraToggles = boxCameraToggles
+                        )
+                    }
+                    if (layout.twoPane) {
+                        // Where things are going on the left, the scan box on the right
+                        TwoPane(
+                            modifier = Modifier.weight(1f),
+                            start = { destination() },
+                            end = { scanBox(!layout.compactHeight) }
+                        )
+                    } else {
+                        destination()
+                        Spacer(modifier = Modifier.height(24.dp))
+                        scanBox(false)
+                    }
                 }
                 is ScannerViewModel.AppState.Loading -> {
                     Box(contentAlignment = Alignment.Center) {
@@ -418,6 +458,7 @@ fun GrocyScannerApp(
                         product = currentState.product,
                         estimatedPrice = currentState.estimatedPrice,
                         scanErrorTrigger = currentState.scanErrorTrigger,
+                        defaultDays = currentState.shelfLifeDays,
                         onSubmit = { date ->
                             viewModel.confirmAction(currentState.product.id, currentState.amount, date, currentState.estimatedPrice, currentState.autoPrint)
                         },
@@ -440,116 +481,32 @@ fun GrocyScannerApp(
                     )
                 }
                 is ScannerViewModel.AppState.Success -> {
-                    val infiniteTransition = rememberInfiniteTransition(label = "blink")
-                    val blinkAlpha by infiniteTransition.animateFloat(
-                        initialValue = 1f, targetValue = 0.2f,
-                        animationSpec = infiniteRepeatable(animation = tween(400, easing = LinearEasing), repeatMode = RepeatMode.Reverse),
-                        label = "blinkAlpha"
-                    )
                     var showQuantityPrompt by remember { mutableStateOf(false) }
+                    val product = currentState.product
 
-                    Text(currentState.message, style = MaterialTheme.typography.headlineMedium, color = SuccessGreen, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
-
-                    if (currentState.stockMessage.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(text = currentState.stockMessage, style = MaterialTheme.typography.titleMedium, color = Color.LightGray, textAlign = TextAlign.Center)
-                    }
-
-                    currentState.parentStock?.let {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        ParentStockBadge(it)
-                    }
-
-                    if (currentState.product != null) {
-                        val prodId = currentState.product.id
-                        if (currentMode == AppMode.PURCHASE && currentState.currentStock > 0.0) {
-                            Spacer(modifier = Modifier.height(32.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                // How many identical items were bought; only for a fresh purchase
-                                // (a linked multipack has no single stock entry to change)
-                                if (currentState.stockId != null) {
-                                    FilledIconButton(
-                                        onClick = { showQuantityPrompt = true },
-                                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = DeepPurple),
-                                        modifier = Modifier.size(64.dp)
-                                    ) {
-                                        val qty = currentState.addedAmount
-                                        Text(
-                                            text = "×" + (if (qty % 1.0 == 0.0) qty.toInt().toString() else qty.toString()),
-                                            fontSize = 20.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.semantics { contentDescription = "Change quantity" }
-                                        )
-                                    }
-                                }
-
-                                FilledIconButton(
-                                    onClick = { viewModel.performQuickAction(prodId, "print", currentState.stockId, currentState.addedAmount) },
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = if (currentState.isPrinting) Color.White.copy(alpha = blinkAlpha) else Color.White,
-                                        contentColor = DeepPurple
-                                    ),
-                                    modifier = Modifier.size(64.dp)
-                                ) { Icon(imageVector = Icons.Filled.Print, contentDescription = "Print Label", modifier = Modifier.size(32.dp)) }
-                                
-                                FilledIconButton(
-                                    onClick = { viewModel.performQuickAction(prodId, "open", currentState.stockId) },
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = if (currentState.isOpened) Color.White.copy(alpha = blinkAlpha) else Color.White,
-                                        contentColor = DeepPurple
-                                    ),
-                                    modifier = Modifier.size(64.dp)
-                                ) { Icon(imageVector = Icons.Filled.TakeoutDining, contentDescription = "Mark Opened", modifier = Modifier.size(32.dp)) }
-                                
-                                if (currentState.lastScannedBarcode != null) {
-                                    FilledIconButton(
-                                        onClick = { viewModel.startLinkingChild(currentState.product, currentState.lastScannedBarcode) },
-                                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = DeepPurple),
-                                        modifier = Modifier.size(64.dp)
-                                    ) { Icon(imageVector = Icons.Filled.AddLink, contentDescription = "Link Child", modifier = Modifier.size(32.dp)) }
-                                }
-                            }
-                        } else if (currentMode == AppMode.CONSUME && !currentState.isUndone) {
-                            Spacer(modifier = Modifier.height(32.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                                if (currentState.transactionId != null) {
-                                    FilledIconButton(
-                                        onClick = { viewModel.undoConsume() },
-                                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = DeepPurple),
-                                        modifier = Modifier.size(64.dp)
-                                    ) { Icon(imageVector = Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo Consume", modifier = Modifier.size(32.dp)) }
-                                }
-
-                                FilledIconButton(
-                                    onClick = { viewModel.performQuickAction(prodId, "shopping_list") },
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = if (currentState.isAddingToList) Color.White.copy(alpha = blinkAlpha) else Color.White,
-                                        contentColor = DeepPurple
-                                    ),
-                                    modifier = Modifier.size(64.dp)
-                                ) { Icon(imageVector = Icons.Filled.AddShoppingCart, contentDescription = "Add to Shopping List", modifier = Modifier.size(32.dp)) }
-
-                                FilledIconButton(
-                                    onClick = { viewModel.performQuickAction(prodId, "do_not_buy") },
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = if (currentState.isDoNotBuySet) Color.White.copy(alpha = blinkAlpha) else Color.White,
-                                        contentColor = DeepPurple
-                                    ),
-                                    modifier = Modifier.size(64.dp)
-                                ) { Icon(imageVector = Icons.Filled.Block, contentDescription = "Mark Do Not Buy", modifier = Modifier.size(32.dp)) }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(32.dp))
-                    // Paused while the quantity prompt is open, so the result screen waits for it
-                    if (!showQuantityPrompt) {
-                        AutoResetCountdown(
-                            durationMillis = resetDurationSeconds * 1000L,
-                            message = if (currentMode == AppMode.BATCH_MOVE) "Ready for Next..." else "Ready to Scan...",
-                            resetTrigger = currentState,
-                            onTimeout = { viewModel.resetState() }
+                    SuccessResultContent(
+                        currentState = currentState,
+                        currentMode = currentMode,
+                        layout = layout,
+                        actions = if (product == null) SuccessActions() else SuccessActions(
+                            onChangeQuantity = { showQuantityPrompt = true },
+                            onPrint = { viewModel.performQuickAction(product.id, "print", currentState.stockId, currentState.addedAmount) },
+                            onOpen = { viewModel.performQuickAction(product.id, "open", currentState.stockId) },
+                            onLinkChild = { currentState.lastScannedBarcode?.let { viewModel.startLinkingChild(product, it) } },
+                            onUndo = { viewModel.undoConsume() },
+                            onAddToList = { viewModel.performQuickAction(product.id, "shopping_list") },
+                            onDoNotBuy = { viewModel.performQuickAction(product.id, "do_not_buy") }
                         )
+                    ) {
+                        // Paused while the quantity prompt is open, so the result screen waits for it
+                        if (!showQuantityPrompt) {
+                            AutoResetCountdown(
+                                durationMillis = resetDurationSeconds * 1000L,
+                                message = if (currentMode == AppMode.BATCH_MOVE) "Ready for Next..." else "Ready to Scan...",
+                                resetTrigger = currentState,
+                                onTimeout = { viewModel.resetState() }
+                            )
+                        }
                     }
 
                     val quantityStockId = currentState.stockId
@@ -570,9 +527,32 @@ fun GrocyScannerApp(
                     }
                 }
                 is ScannerViewModel.AppState.InventoryResult -> {
-                    InventoryResultView(currentState = currentState, viewModel = viewModel)
+                    InventoryResultView(currentState = currentState, viewModel = viewModel, layout = layout)
                 }
-                is ScannerViewModel.AppState.ShoppingList -> {
+                is ScannerViewModel.AppState.ShoppingList -> if (layout.twoPane) {
+                    // Wide: the list on the left, the last purchase (or a ready box) on the right
+                    Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            ShoppingListView(
+                                items = currentState.items,
+                                newlyAddedProductId = currentState.newlyAddedProductId,
+                                onToggleDone = { item -> viewModel.markItemAsDone(item) }
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                            val sheet = currentState.sheet
+                            if (sheet != null) {
+                                PurchaseSheetCard(
+                                    sheet = sheet,
+                                    onUndo = { viewModel.undoShoppingPurchase() },
+                                    onDismiss = { viewModel.dismissPurchaseSheet(sheet.id) }
+                                )
+                            } else {
+                                ReadyToScanBox(onCameraScan = cameraScan)
+                            }
+                        }
+                    }
+                } else {
                     // The purchase sheet floats over the list, so the list stays in view.
                     Box(modifier = Modifier.fillMaxSize()) {
                         // Progress and errors show in the bottom status bar

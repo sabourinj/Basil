@@ -11,8 +11,10 @@
 
 ### 📷 Two Ways to Scan
 * **Hardware Scanner:** On PDAs and other scanner devices, Basil receives scans straight from the built-in reader.
+* **USB & Bluetooth Scanners:** Plug a USB barcode scanner (or pair a Bluetooth one) into any Android device, even one without a camera, like a Raspberry Pi with a touchscreen. Scanners that type the barcode like a keyboard and press Enter work with no setup.
 * **Phone Camera:** On any Android phone, tap the "Tap to Scan" box and it becomes a live camera right where it is. Elsewhere, a camera button opens a small pop-up camera. Reads UPC/EAN, Code 128/39/93, ITF, QR and Data Matrix (including Grocycodes).
 * **Volume Buttons:** With the camera, either volume button turns the camera on and off, like a trigger. (This can be switched off in Settings.)
+* **Tablets & Landscape:** On tablets, landscape phones and wall-mounted screens, results split in two: the product picture on one side, buttons and stock on the other. Settings has a **Screen Orientation** choice (Portrait, Landscape or Auto).
 * Basil asks which one you'll use when you first open it.
 
 ### 🛒 On-Device Selectable Workflow
@@ -57,7 +59,7 @@
 Basil runs on Android 13 or newer.
 
 ### 1. Choose How You'll Scan
-On first launch, Basil asks **"How will you scan?"**: *Phone camera* or *Built-in scanner*. On a scanner device, you can also just scan something; Basil picks *Built-in scanner* for you. To change your choice later, use **Logout / Disconnect** in Settings, which resets Basil and asks again.
+On first launch, Basil asks **"How will you scan?"**: *Phone camera* or *Hardware scanner (built-in or USB)*. On a scanner device or with a USB scanner plugged in, you can also just scan something; Basil picks *Hardware scanner* for you. Devices without a camera skip the question. To change your choice later, use **Logout / Disconnect** in Settings, which resets Basil and asks again.
 
 ### 2. The "Magic" QR Code
 Basil uses a zero-config setup. Generate an API key in Grocy and show the QR code to scan in Basil. With the camera, tap **Scan QR Code**. If it won't scan, the back arrow returns to the scanner choice.
@@ -66,12 +68,29 @@ Basil uses a zero-config setup. Generate an API key in Grocy and show the QR cod
 💡 In environments where you may share the scanner device with multiple people, it may be desireable to create a generic "Basil" user (or the name of your chosing) in Grocy for the device and create the API key attached to that user account. Thus the journals will show "Basil" vs. an indiviuals name who may not have been using the shared device.
 
 ### 3. Scanner Intent Configuration (scanner devices only)
-Skip this if you scan with the phone camera. For the hardware buttons to work, configure your PDA's "Scanner" or "DataWedge" to output the following:
+Skip this if you scan with the phone camera or a USB/Bluetooth scanner (see below). For the hardware buttons to work, configure your PDA's "Scanner" or "DataWedge" to output the following:
 * **Intent Action:** `com.basil.grocyscanner.SCAN`
 * **Intent Delivery:** `Broadcast Intent`
 * **String Extra:** `barcode_data` *Output the complete UPC including check digit. NO spaces or other formatting prefix/suffix.*
 
 💡 You may want to disable other types of barcode formats to eliminate 'false scans'. Many products have Datamatrix/QR Code on the packaging for consumer and non-consumer purpoposes. However, if you are using Grocycode or custom printed Datamatrix/QR Code labels, make sure those formats are not disabled. Basil _can_ process them!
+
+### 4. USB / Bluetooth Scanners (keyboard mode)
+No intent setup needed. This also works for scanner devices set to keystroke output instead of an intent. Set the scanner to its keyboard (HID) mode with an **Enter** (or Tab) suffix, and scan. Basil tells a scanner from someone typing by speed: the whole code must arrive with less than 50 ms between characters. While a text field is open (a quantity, a date, the Grocy URL), keys go to the field as usual. If scans are ignored, check the scanner isn't set to a slow "inter-character delay" and that it sends Enter after each code.
+
+### 5. Device Location (optional)
+By default (**Item defaults**), Grocy decides where stock goes and comes from, as always. In **Settings > Device Location** you can tell Basil where *this device* is, e.g. a scanner by the garage freezer:
+* **Purchases** (Purchase mode and scan-to-purchase while shopping) go into that location. Only the stock entry is affected: products' default locations in Grocy are left alone, and new products still get your usual default location.
+* **Consumes** come from that location when it holds enough of the item. If it doesn't, Grocy picks as usual for the whole amount, and the result says where it came from (e.g. "From Kitchen Pantry").
+* A location chip on the scan screen and the result shows it's on.
+
+If the location is a freezer in Grocy, purchases get the product's *days after freezing* as their due date when it has one, as Grocy's own purchase page does. Products marked *should not be frozen* are still added, with a warning. If the location is deleted in Grocy, Basil falls back to item defaults and says so in Settings.
+
+### 6. Kiosk / Auto-Launch (optional)
+For a wall-mounted or fridge-side screen that should always show Basil:
+* **Home app:** In Android's **Settings > Apps > Default apps > Home app**, pick **Basil**. It then opens on startup and whenever Home is pressed. Basil's Settings shows a **Change Home App** button while it's the Home app, and an **Android Settings** button for getting to the rest of the device.
+* **App pinning (optional):** Turn on **Settings > Security > App pinning** to keep Basil on screen until it's unpinned.
+* **Stay awake:** Turn on **Developer options > Stay awake** (screen stays on while charging/powered), or set a long screen timeout.
 
 ---
 

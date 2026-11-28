@@ -74,117 +74,109 @@ fun QuantityPrompt(
 ) {
     var quantity by remember { mutableDoubleStateOf(initialQuantity) }
 
-    Dialog(onDismissRequest = onCancel) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = DeepPurple,
-            border = BorderStroke(2.dp, Color.White)
+    PromptDialog(onDismissRequest = onCancel, borderColor = Color.White, padding = 24.dp, top = {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            color = Color.White,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = question,
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.LightGray,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = product.name,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Quantity Selector
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            IconButton(
+                onClick = { if (quantity > 1) quantity -= 1 },
+                modifier = Modifier.size(56.dp)
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = question,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.LightGray,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = product.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
+                Icon(Icons.Default.Remove, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(32.dp))
+            }
+            
+            Text(
+                text = if (quantity % 1.0 == 0.0) quantity.toInt().toString() else quantity.toString(),
+                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 48.sp),
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 24.dp)
+            )
 
-                Spacer(modifier = Modifier.height(24.dp))
+            IconButton(
+                onClick = { quantity += 1 },
+                modifier = Modifier.size(56.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(32.dp))
+            }
+        }
 
-                // Quantity Selector
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+    }, bottom = { sideBySide ->
+        if (!sideBySide) {
+            Spacer(modifier = Modifier.height(24.dp))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
+        // Presets
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            presets.forEach { preset ->
+                Button(
+                    onClick = { quantity = preset },
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White.copy(alpha = 0.05f),
+                        contentColor = Color.White
+                    ),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                 ) {
-                    IconButton(
-                        onClick = { if (quantity > 1) quantity -= 1 },
-                        modifier = Modifier.size(56.dp)
-                    ) {
-                        Icon(Icons.Default.Remove, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(32.dp))
-                    }
-                    
-                    Text(
-                        text = if (quantity % 1.0 == 0.0) quantity.toInt().toString() else quantity.toString(),
-                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 48.sp),
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 24.dp)
-                    )
-
-                    IconButton(
-                        onClick = { quantity += 1 },
-                        modifier = Modifier.size(56.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(32.dp))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-                HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Presets
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    presets.forEach { preset ->
-                        Button(
-                            onClick = { quantity = preset },
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White.copy(alpha = 0.05f),
-                                contentColor = Color.White
-                            ),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                        ) {
-                            Text(preset.toInt().toString(), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Button(
-                        onClick = onCancel,
-                        modifier = Modifier.weight(1f).height(56.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = DeepPurple)
-                    ) {
-                        Text("Cancel", fontWeight = FontWeight.Bold)
-                    }
-                    Button(
-                        onClick = { onConfirm(quantity) },
-                        modifier = Modifier.weight(1f).height(56.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = DeepPurple)
-                    ) {
-                        Text(confirmLabel, fontWeight = FontWeight.Bold)
-                    }
+                    Text(preset.toInt().toString(), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
-    }
+
+        Spacer(modifier = Modifier.height(if (sideBySide) 24.dp else 32.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(
+                onClick = onCancel,
+                modifier = Modifier.weight(1f).height(56.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = DeepPurple)
+            ) {
+                Text("Cancel", fontWeight = FontWeight.Bold)
+            }
+            Button(
+                onClick = { onConfirm(quantity) },
+                modifier = Modifier.weight(1f).height(56.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = DeepPurple)
+            ) {
+                Text(confirmLabel, fontWeight = FontWeight.Bold)
+            }
+        }
+    })
 }

@@ -1,13 +1,18 @@
 package com.basil.grocyscanner
 
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.provider.Settings
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -85,6 +90,76 @@ class MainActivity : ComponentActivity() {
         return super.onKeyUp(keyCode, event)
     }
 
+    // USB and Bluetooth scanners that type like a keyboard. Set from Compose: listening
+    // whenever Basil isn't using the camera, with scans going where broadcast scans go.
+    @Volatile private var onWedgeScan: ((String) -> Unit)? = null
+    private val keyboardWedge = KeyboardWedge(onScan = { code -> onWedgeScan?.invoke(code) })
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (onWedgeScan != null && wedgeKey(event)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** True when the keyboard wedge used this key, so nothing else should see it. */
+    private fun wedgeKey(event: KeyEvent): Boolean {
+        val isDown = when (event.action) {
+            KeyEvent.ACTION_DOWN -> true
+            KeyEvent.ACTION_UP -> false
+            else -> return false
+        }
+        val key = when (event.keyCode) {
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> KeyboardWedge.Key.End
+            KeyEvent.KEYCODE_TAB -> KeyboardWedge.Key.Tab
+            else -> {
+                // Already shifted, so Grocycodes and QR payloads keep their case and symbols
+                val unicode = event.unicodeChar
+                if (unicode != 0 && unicode and KeyCharacterMap.COMBINING_ACCENT == 0 &&
+                    !Character.isISOControl(unicode) && Character.isBmpCodePoint(unicode)
+                ) KeyboardWedge.Key.Char(unicode.toChar()) else KeyboardWedge.Key.Other
+            }
+        }
+        // A held key repeats; scanners never do that, so leave repeats alone
+        // (except Tab and characters, which never get through outside a text field)
+        if (isDown && event.repeatCount > 0) {
+            return (key is KeyboardWedge.Key.Char || key == KeyboardWedge.Key.Tab) && !textFieldFocused()
+        }
+        return keyboardWedge.onKey(key, isDown, event.eventTime, textFieldFocused())
+    }
+
+    /** Whether the focused view takes typing: a Compose text field or a classic EditText. */
+    private fun textFieldFocused(): Boolean = currentFocus?.onCheckIsTextEditor() == true
+
+    // Whether Basil is the Home app (kiosk use). Rechecked on every resume, since it's
+    // changed in Android's settings.
+    private var isDefaultHome by mutableStateOf(false)
+
+    // As the Home app, Back on the main screen has nowhere to go: swallow it there instead
+    // of dropping to an empty home. Compose's BackHandlers, added later, still win on
+    // inner screens (settings, shopping, transfer).
+    private val homeBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { /* Already home */ }
+    }
+
+    private fun checkDefaultHome(): Boolean {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolved = packageManager.resolveActivity(home, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+        return resolved?.activityInfo?.packageName == packageName
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isDefaultHome = checkDefaultHome()
+        homeBackCallback.isEnabled = isDefaultHome
+    }
+
+    /** Opens a system settings screen; false if this device doesn't have it. */
+    private fun openSystemSettings(action: String): Boolean = try {
+        startActivity(Intent(action))
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(
@@ -95,11 +170,17 @@ class MainActivity : ComponentActivity() {
         windowInsetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         windowInsetsController.hide(WindowInsetsCompat.Type.navigationBars())
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, homeBackCallback)
 
         val sharedPrefs = com.basil.grocyscanner.data.SecurePrefs.get(this)
         val savedUrl = sharedPrefs.getString("API_URL", null)
         val savedToken = sharedPrefs.getString("API_TOKEN", null)
         val geminiKey = sharedPrefs.getString("GEMINI_KEY", null)
+
+        // Turning the device doesn't restart Basil (see configChanges in the manifest),
+        // so scans, results and open prompts survive it
+        val initialOrientation = ScreenOrientation.load(sharedPrefs, this)
+        requestedOrientation = initialOrientation.activityValue
 
         if (!savedUrl.isNullOrBlank() && !savedToken.isNullOrBlank()) {
             val aiKeyToUse = if (sharedPrefs.getBoolean("AI_ENABLED", false)) geminiKey else null
@@ -116,6 +197,10 @@ class MainActivity : ComponentActivity() {
                 var vibrationEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("VIBRATION_ENABLED", true)) }
                 var volumeScanEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("VOLUME_KEY_SCAN", true)) }
                 var geminiModelState by remember { mutableStateOf(GeminiConfig.model(sharedPrefs)) }
+                var screenOrientation by remember { mutableStateOf(initialOrientation) }
+                // Device location (null: item defaults), saved per device
+                var deviceLocationId by remember { mutableStateOf(savedDeviceLocationId(sharedPrefs)) }
+                var deviceLocationName by remember { mutableStateOf(sharedPrefs.getString(PURCHASE_LOCATION_NAME, null)) }
 
                 val hasCamera = remember { CameraScanning.hasCamera(this) }
                 // Asked on first run and again after logout. Installs from before camera
@@ -146,7 +231,8 @@ class MainActivity : ComponentActivity() {
                     currentScreen = "scanner_choice"
                 }
 
-                // Every scan lands here, from the hardware scanner's broadcast or the camera
+                // Every scan lands here, from the hardware scanner's broadcast, a USB or
+                // Bluetooth scanner typing like a keyboard, or the camera
                 fun handleScan(scannedText: String, fromHardware: Boolean) {
                     when (currentScreen) {
                         "scanner_choice" -> {
@@ -197,6 +283,13 @@ class MainActivity : ComponentActivity() {
                         if (cameraScanEnabled) { code -> handleScan(code, fromHardware = false) } else null
                     val volumeKeysActive = cameraScanEnabled && volumeScanEnabled && currentScreen == "scanner"
                     SideEffect { volumeKeysScan = volumeKeysActive }
+
+                    // Without the camera, USB/Bluetooth keyboard-style scanners count as the
+                    // hardware scanner too, so they also answer "How will you scan?"
+                    val wedgeActive = !cameraScanEnabled
+                    SideEffect {
+                        onWedgeScan = if (wedgeActive) { code -> handleScan(code, fromHardware = true) } else null
+                    }
 
                     DisposableEffect(lifecycleOwner, currentScreen) {
                         val receiver = object : BroadcastReceiver() {
@@ -310,15 +403,46 @@ class MainActivity : ComponentActivity() {
                                     volumeScanEnabled = enabled
                                     sharedPrefs.edit { putBoolean("VOLUME_KEY_SCAN", enabled) }
                                 },
+                                screenOrientation = screenOrientation,
+                                onScreenOrientationChange = { orientation ->
+                                    screenOrientation = orientation
+                                    sharedPrefs.edit { putString(ScreenOrientation.PREF_KEY, orientation.prefValue) }
+                                    requestedOrientation = orientation.activityValue
+                                },
                                 viewModel = currentVm!!,
                                 onStartBatchMove = { locId, locName ->
                                     currentVm.startBatchMove(locId, locName)
                                     currentScreen = "scanner"
                                 },
+                                deviceLocationId = deviceLocationId,
+                                deviceLocationName = deviceLocationName,
+                                onDeviceLocationChange = { location ->
+                                    deviceLocationId = location?.id
+                                    deviceLocationName = location?.name
+                                    sharedPrefs.edit {
+                                        if (location == null) {
+                                            remove(PURCHASE_LOCATION_ID)
+                                            remove(PURCHASE_LOCATION_NAME)
+                                        } else {
+                                            putInt(PURCHASE_LOCATION_ID, location.id)
+                                            putString(PURCHASE_LOCATION_NAME, location.name)
+                                        }
+                                    }
+                                    currentVm.setDeviceLocationId(location?.id)
+                                },
+                                isDefaultHome = isDefaultHome,
+                                onOpenAndroidSettings = { openSystemSettings(Settings.ACTION_SETTINGS) },
+                                onChangeHomeApp = {
+                                    if (!openSystemSettings(Settings.ACTION_HOME_SETTINGS)) openSystemSettings(Settings.ACTION_SETTINGS)
+                                },
                                 onLogout = {
                                     // Clears everything, the scanner choice included, and
                                     // starts over from the first-run question
-                                    sharedPrefs.edit { clear() }
+                                    sharedPrefs.edit {
+                                        clear()
+                                        // How the screen is mounted isn't about the account; keep it
+                                        putString(ScreenOrientation.PREF_KEY, screenOrientation.prefValue)
+                                    }
                                     // Queued lookups read the server at run time, so one left
                                     // waiting could write into the next Grocy connected
                                     WorkManager.getInstance(applicationContext).cancelAllWork()
@@ -329,6 +453,8 @@ class MainActivity : ComponentActivity() {
                                     vibrationEnabled = true
                                     volumeScanEnabled = true
                                     geminiModelState = GeminiConfig.DEFAULT_MODEL
+                                    deviceLocationId = null
+                                    deviceLocationName = null
                                     cameraScanEnabled = false
                                     currentScreen = if (hasCamera) "scanner_choice" else "unconfigured"
                                 },
@@ -339,6 +465,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun savedDeviceLocationId(prefs: android.content.SharedPreferences): Int? =
+        prefs.getInt(PURCHASE_LOCATION_ID, -1).takeIf { it >= 0 }
+
+    private companion object {
+        const val PURCHASE_LOCATION_ID = "PURCHASE_LOCATION_ID"
+        const val PURCHASE_LOCATION_NAME = "PURCHASE_LOCATION_NAME"
     }
 
     private fun initializeApi(url: String, token: String, geminiKey: String?) {
@@ -388,7 +522,7 @@ class MainActivity : ComponentActivity() {
                 geminiKey,
                 EnrichmentScheduler(applicationContext),
                 GeminiConfig.model(SecurePrefs.get(this@MainActivity))
-            )
+            ).apply { setDeviceLocationId(savedDeviceLocationId(SecurePrefs.get(this@MainActivity))) }
         }
     }
 
