@@ -1,14 +1,18 @@
 package com.basil.grocyscanner
 
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.provider.Settings
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -125,6 +129,37 @@ class MainActivity : ComponentActivity() {
     /** Whether the focused view takes typing: a Compose text field or a classic EditText. */
     private fun textFieldFocused(): Boolean = currentFocus?.onCheckIsTextEditor() == true
 
+    // Whether Basil is the Home app (kiosk use). Rechecked on every resume, since it's
+    // changed in Android's settings.
+    private var isDefaultHome by mutableStateOf(false)
+
+    // As the Home app, Back on the main screen has nowhere to go: swallow it there instead
+    // of dropping to an empty home. Compose's BackHandlers, added later, still win on
+    // inner screens (settings, shopping, transfer).
+    private val homeBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { /* Already home */ }
+    }
+
+    private fun checkDefaultHome(): Boolean {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolved = packageManager.resolveActivity(home, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+        return resolved?.activityInfo?.packageName == packageName
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isDefaultHome = checkDefaultHome()
+        homeBackCallback.isEnabled = isDefaultHome
+    }
+
+    /** Opens a system settings screen; false if this device doesn't have it. */
+    private fun openSystemSettings(action: String): Boolean = try {
+        startActivity(Intent(action))
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(
@@ -135,6 +170,7 @@ class MainActivity : ComponentActivity() {
         windowInsetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         windowInsetsController.hide(WindowInsetsCompat.Type.navigationBars())
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, homeBackCallback)
 
         val sharedPrefs = com.basil.grocyscanner.data.SecurePrefs.get(this)
         val savedUrl = sharedPrefs.getString("API_URL", null)
@@ -374,6 +410,11 @@ class MainActivity : ComponentActivity() {
                                 onStartBatchMove = { locId, locName ->
                                     currentVm.startBatchMove(locId, locName)
                                     currentScreen = "scanner"
+                                },
+                                isDefaultHome = isDefaultHome,
+                                onOpenAndroidSettings = { openSystemSettings(Settings.ACTION_SETTINGS) },
+                                onChangeHomeApp = {
+                                    if (!openSystemSettings(Settings.ACTION_HOME_SETTINGS)) openSystemSettings(Settings.ACTION_SETTINGS)
                                 },
                                 onLogout = {
                                     // Clears everything, the scanner choice included, and

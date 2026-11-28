@@ -84,6 +84,8 @@ import com.basil.grocyscanner.viewmodel.ScannerViewModel
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.util.withContext
 import com.basil.grocyscanner.ScreenOrientation
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -275,6 +277,10 @@ fun SettingsScreen(
     onScreenOrientationChange: (ScreenOrientation) -> Unit,
     viewModel: ScannerViewModel,
     onStartBatchMove: (Int, String) -> Unit,
+    // Basil is Android's Home app (kiosk); offers the way back out
+    isDefaultHome: Boolean = false,
+    onOpenAndroidSettings: () -> Unit = {},
+    onChangeHomeApp: () -> Unit = {},
     onLogout: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
@@ -416,6 +422,42 @@ fun SettingsScreen(
                 Icon(imageVector = Icons.Default.MoveDown, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.width(12.dp))
                 Text("Transfer Mode", fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // The way out to the rest of Android, which matters when Basil is the Home app
+            OutlinedButton(
+                onClick = onOpenAndroidSettings,
+                border = BorderStroke(1.dp, Color.LightGray),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                modifier = Modifier.fillMaxWidth(0.8f).height(56.dp)
+            ) {
+                Icon(imageVector = Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(12.dp))
+                Text("Android Settings", fontWeight = FontWeight.Bold)
+            }
+
+            if (isDefaultHome) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    "Basil is this device's Home app, so it opens on startup and when Home is pressed.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.LightGray,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(0.8f)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onChangeHomeApp,
+                    border = BorderStroke(1.dp, Color.LightGray),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth(0.8f).height(56.dp)
+                ) {
+                    Icon(imageVector = Icons.Filled.Home, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text("Change Home App", fontWeight = FontWeight.Bold)
+                }
             }
 
             Spacer(modifier = Modifier.height(48.dp))
