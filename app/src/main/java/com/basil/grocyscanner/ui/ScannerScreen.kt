@@ -45,6 +45,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -338,10 +339,14 @@ fun GrocyScannerApp(
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 viewModel.setMode(AppMode.PURCHASE) 
                             },
-                            modifier = Modifier.fillMaxWidth(0.8f),
+                            modifier = Modifier.fillMaxWidth(0.8f).then(if (layout.roomy) Modifier.height(60.dp) else Modifier),
                             colors = ButtonDefaults.buttonColors(containerColor = ErrorRed, contentColor = DeepPurple)
                         ) {
-                            Text("End Transfer Mode", fontWeight = FontWeight.Bold)
+                            Text(
+                                "End Transfer Mode",
+                                fontWeight = FontWeight.Bold,
+                                style = if (layout.roomy) MaterialTheme.typography.titleLarge else LocalTextStyle.current
+                            )
                         }
                     }
                 } else if (state is ScannerViewModel.AppState.ShoppingList) {
@@ -353,15 +358,15 @@ fun GrocyScannerApp(
                     )
                 } else {
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = barPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ModeButton("Purchase", currentMode == AppMode.PURCHASE) {
+                        ModeButton("Purchase", currentMode == AppMode.PURCHASE, large = layout.roomy) {
                             if (currentMode != AppMode.PURCHASE) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             viewModel.setMode(AppMode.PURCHASE)
                         }
-                        ModeButton("Consume", currentMode == AppMode.CONSUME) {
+                        ModeButton("Consume", currentMode == AppMode.CONSUME, large = layout.roomy) {
                             if (currentMode != AppMode.CONSUME) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             viewModel.setMode(AppMode.CONSUME)
                         }
-                        ModeButton("Inventory", currentMode == AppMode.INVENTORY) {
+                        ModeButton("Inventory", currentMode == AppMode.INVENTORY, large = layout.roomy) {
                             if (currentMode != AppMode.INVENTORY) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             viewModel.setMode(AppMode.INVENTORY)
                         }

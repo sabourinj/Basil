@@ -60,9 +60,9 @@ private fun PreviewFrame(content: @Composable ColumnScope.(ScreenLayout) -> Unit
                     .padding(horizontal = 8.dp, vertical = if (layout.compactHeight) 6.dp else 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ModeButton("Purchase", true) {}
-                ModeButton("Consume", false) {}
-                ModeButton("Inventory", false) {}
+                ModeButton("Purchase", true, large = layout.roomy) {}
+                ModeButton("Consume", false, large = layout.roomy) {}
+                ModeButton("Inventory", false, large = layout.roomy) {}
             }
         }
     }

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -39,7 +40,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -119,7 +122,7 @@ fun ColumnScope.InventoryResultContent(
     )
 
     // Bigger buttons in two panes when there's room: the Pi panel draws at 0.75 scale
-    val buttonSize = if (layout.twoPane && !layout.compactHeight) 72.dp else 56.dp
+    val buttonSize = if (layout.roomy) 80.dp else 56.dp
     val iconSize = buttonSize / 2
 
     val printButton: @Composable () -> Unit = {
@@ -196,13 +199,18 @@ fun ColumnScope.InventoryResultContent(
             start = { paneHeight ->
                 Text(
                     text = currentState.product.name,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = if (layout.roomy) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineMedium,
                     color = Color.White,
                     textAlign = TextAlign.Center,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                ProductImage(currentState.product, size = (paneHeight * 0.5f).coerceIn(96.dp, 260.dp), placeholder = true)
+                // The picture takes the rest of the pane: as wide as it allows, below the name
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val imageSize = minOf(maxWidth * 0.9f, paneHeight - 110.dp).coerceIn(96.dp, 480.dp)
+                    ProductImage(currentState.product, size = imageSize, placeholder = true)
+                }
             },
             end = {
                 // One row of four where it fits, otherwise two by two
@@ -217,7 +225,7 @@ fun ColumnScope.InventoryResultContent(
                     grocycodeButton()
                 }
                 Spacer(modifier = Modifier.height(24.dp))
-                InventoryStock(currentState, fillHeight = true, modifier = Modifier.fillMaxWidth().weight(1f, fill = false))
+                InventoryStock(currentState, fillHeight = true, large = layout.roomy, modifier = Modifier.fillMaxWidth().weight(1f, fill = false))
             }
         )
     } else {
@@ -354,7 +362,8 @@ fun ColumnScope.InventoryResultContent(
 private fun InventoryStock(
     currentState: ScannerViewModel.AppState.InventoryResult,
     fillHeight: Boolean,
-    modifier: Modifier
+    modifier: Modifier,
+    large: Boolean = false
 ) {
     if (currentState.entries.isEmpty()) {
         Text("No stock found!", color = ErrorRed, style = MaterialTheme.typography.titleMedium)
@@ -367,6 +376,8 @@ private fun InventoryStock(
             colors = CardDefaults.cardColors(containerColor = DarkerHeaderPurple),
             modifier = modifier
         ) {
+            // Bigger text on roomy screens; the phone keeps the default
+            ProvideTextStyle(if (large) MaterialTheme.typography.titleLarge else LocalTextStyle.current) {
             Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth()) {
                     Text("Qty", color = Color.LightGray, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.3f))
@@ -380,7 +391,7 @@ private fun InventoryStock(
                 ) {
                     items(currentState.entries) { entry ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = if (large) 8.dp else 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val amountStr = if (entry.amount % 1.0 == 0.0) entry.amount.toInt().toString() else entry.amount.toString()
@@ -419,8 +430,13 @@ private fun InventoryStock(
 
                 currentState.parentStock?.let {
                     HorizontalDivider(color = Color.Gray, modifier = Modifier.padding(vertical = 8.dp))
-                    Text(parentStockLabel(it), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        parentStockLabel(it),
+                        color = Color.LightGray,
+                        style = if (large) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall
+                    )
                 }
+            }
             }
         }
     }

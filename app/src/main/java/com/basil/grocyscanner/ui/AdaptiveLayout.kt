@@ -52,6 +52,12 @@ import com.basil.grocyscanner.data.SecurePrefs
  */
 @Immutable
 data class ScreenLayout(val twoPane: Boolean, val compactHeight: Boolean) {
+    /**
+     * Two panes with height to spare (tablets, the Pi panel): bigger picture, text and
+     * buttons. The Pi draws at density 120, so normal dp sizes look small there.
+     */
+    val roomy: Boolean get() = twoPane && !compactHeight
+
     companion object {
         /** Any window this wide splits, portrait or not (a 10" tablet held upright). */
         val EXPANDED_WIDTH = 840.dp

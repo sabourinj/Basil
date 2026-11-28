@@ -7,6 +7,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -81,9 +83,14 @@ fun ColumnScope.SuccessResultContent(
         TwoPane(
             modifier = Modifier.weight(1f),
             start = { paneHeight ->
-                ProductImage(product, size = (paneHeight * 0.4f).coerceIn(72.dp, 220.dp), placeholder = true)
+                // Roomy screens: a picture about half the pane tall, as wide as it allows
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val imageSize = if (layout.roomy) minOf(maxWidth * 0.8f, paneHeight * 0.55f).coerceIn(96.dp, 400.dp)
+                        else (paneHeight * 0.4f).coerceIn(72.dp, 220.dp)
+                    ProductImage(product, size = imageSize, placeholder = true)
+                }
                 Spacer(modifier = Modifier.height(16.dp))
-                SuccessSummary(currentState)
+                SuccessSummary(currentState, large = layout.roomy)
             },
             end = {
                 // Bigger buttons when there's room: the Pi panel draws everything at 0.75 scale
@@ -103,12 +110,12 @@ fun ColumnScope.SuccessResultContent(
 }
 
 @Composable
-private fun ColumnScope.SuccessSummary(currentState: ScannerViewModel.AppState.Success) {
-    Text(currentState.message, style = MaterialTheme.typography.headlineMedium, color = SuccessGreen, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+private fun ColumnScope.SuccessSummary(currentState: ScannerViewModel.AppState.Success, large: Boolean = false) {
+    Text(currentState.message, style = if (large) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineMedium, color = SuccessGreen, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
 
     if (currentState.stockMessage.isNotEmpty()) {
         Spacer(modifier = Modifier.height(16.dp))
-        Text(text = currentState.stockMessage, style = MaterialTheme.typography.titleMedium, color = Color.LightGray, textAlign = TextAlign.Center)
+        Text(text = currentState.stockMessage, style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, color = Color.LightGray, textAlign = TextAlign.Center)
     }
 
     currentState.parentStock?.let {

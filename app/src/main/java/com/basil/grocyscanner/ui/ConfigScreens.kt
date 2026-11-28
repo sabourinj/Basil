@@ -84,6 +84,7 @@ import com.basil.grocyscanner.viewmodel.ScannerViewModel
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.util.withContext
 import com.basil.grocyscanner.ScreenOrientation
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 
@@ -216,20 +217,23 @@ private fun SetupScanButton(onScan: (String) -> Unit) {
 }
 
 @Composable
-fun RowScope.ModeButton(title: String, isSelected: Boolean, onClick: () -> Unit) {
+fun RowScope.ModeButton(title: String, isSelected: Boolean, large: Boolean = false, onClick: () -> Unit) {
+    // [large]: taller, with bigger text, for roomy screens like the Pi panel
+    val modifier = Modifier.weight(1f).then(if (large) Modifier.height(60.dp) else Modifier)
+    val textStyle = if (large) MaterialTheme.typography.titleLarge else LocalTextStyle.current
     if (isSelected) {
         Button(
-            onClick = onClick, modifier = Modifier.weight(1f),
+            onClick = onClick, modifier = modifier,
             colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = DeepPurple),
             contentPadding = PaddingValues(0.dp)
-        ) { Text(title, fontWeight = FontWeight.Bold, maxLines = 1) }
+        ) { Text(title, fontWeight = FontWeight.Bold, maxLines = 1, style = textStyle) }
     } else {
         OutlinedButton(
-            onClick = onClick, modifier = Modifier.weight(1f),
+            onClick = onClick, modifier = modifier,
             border = BorderStroke(1.dp, Color.LightGray),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.LightGray),
             contentPadding = PaddingValues(0.dp)
-        ) { Text(title, maxLines = 1) }
+        ) { Text(title, maxLines = 1, style = textStyle) }
     }
 }
 
