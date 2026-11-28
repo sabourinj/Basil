@@ -1,0 +1,226 @@
+package com.basil.grocyscanner.ui
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.AddLink
+import androidx.compose.material.icons.filled.AddShoppingCart
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.TakeoutDining
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.basil.grocyscanner.ui.theme.DeepPurple
+import com.basil.grocyscanner.ui.theme.SuccessGreen
+import com.basil.grocyscanner.viewmodel.AppMode
+import com.basil.grocyscanner.viewmodel.ScannerViewModel
+
+/** What the buttons on a Purchase or Consume result do. */
+class SuccessActions(
+    val onChangeQuantity: () -> Unit = {},
+    val onPrint: () -> Unit = {},
+    val onOpen: () -> Unit = {},
+    val onLinkChild: () -> Unit = {},
+    val onUndo: () -> Unit = {},
+    val onAddToList: () -> Unit = {},
+    val onDoNotBuy: () -> Unit = {}
+)
+
+/**
+ * A Purchase or Consume result: the message, stock, and that mode's buttons, then
+ * [footer] (the countdown). On a phone it's one column, as it always was. With room for
+ * two panes, the product picture, name and stock sit on the left and the buttons and
+ * countdown on the right.
+ */
+@Composable
+fun ColumnScope.SuccessResultContent(
+    currentState: ScannerViewModel.AppState.Success,
+    currentMode: AppMode,
+    layout: ScreenLayout,
+    actions: SuccessActions,
+    footer: @Composable ColumnScope.() -> Unit
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "blink")
+    val blinkAlpha by infiniteTransition.animateFloat(
+        initialValue = 1f, targetValue = 0.2f,
+        animationSpec = infiniteRepeatable(animation = tween(400, easing = LinearEasing), repeatMode = RepeatMode.Reverse),
+        label = "blinkAlpha"
+    )
+    val product = currentState.product
+
+    if (layout.twoPane && product != null) {
+        TwoPane(
+            modifier = Modifier.weight(1f),
+            start = { paneHeight ->
+                ProductImage(product, size = (paneHeight * 0.4f).coerceIn(72.dp, 220.dp), placeholder = true)
+                Spacer(modifier = Modifier.height(16.dp))
+                SuccessSummary(currentState)
+            },
+            end = {
+                SuccessButtons(currentState, currentMode, actions, blinkAlpha, wrap = true)
+                Spacer(modifier = Modifier.height(32.dp))
+                footer()
+            }
+        )
+    } else {
+        SuccessSummary(currentState)
+        if (product != null) {
+            SuccessButtons(currentState, currentMode, actions, blinkAlpha, wrap = false, topGap = 32.dp)
+        }
+        Spacer(modifier = Modifier.height(32.dp))
+        footer()
+    }
+}
+
+@Composable
+private fun ColumnScope.SuccessSummary(currentState: ScannerViewModel.AppState.Success) {
+    Text(currentState.message, style = MaterialTheme.typography.headlineMedium, color = SuccessGreen, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+
+    if (currentState.stockMessage.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = currentState.stockMessage, style = MaterialTheme.typography.titleMedium, color = Color.LightGray, textAlign = TextAlign.Center)
+    }
+
+    currentState.parentStock?.let {
+        Spacer(modifier = Modifier.height(8.dp))
+        ParentStockBadge(it)
+    }
+}
+
+/**
+ * The mode's buttons in a row. [wrap]: may break onto two rows when the pane is
+ * narrow (two-pane layouts); otherwise a single row, as on phones.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.SuccessButtons(
+    currentState: ScannerViewModel.AppState.Success,
+    currentMode: AppMode,
+    actions: SuccessActions,
+    blinkAlpha: Float,
+    wrap: Boolean,
+    topGap: Dp = 0.dp
+) {
+    val buttons: List<@Composable () -> Unit> = when {
+        currentMode == AppMode.PURCHASE && currentState.currentStock > 0.0 -> buildList {
+            // How many identical items were bought; only for a fresh purchase
+            // (a linked multipack has no single stock entry to change)
+            if (currentState.stockId != null) add {
+                FilledIconButton(
+                    onClick = actions.onChangeQuantity,
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = DeepPurple),
+                    modifier = Modifier.size(64.dp)
+                ) {
+                    val qty = currentState.addedAmount
+                    Text(
+                        text = "×" + (if (qty % 1.0 == 0.0) qty.toInt().toString() else qty.toString()),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { contentDescription = "Change quantity" }
+                    )
+                }
+            }
+            add {
+                FilledIconButton(
+                    onClick = actions.onPrint,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (currentState.isPrinting) Color.White.copy(alpha = blinkAlpha) else Color.White,
+                        contentColor = DeepPurple
+                    ),
+                    modifier = Modifier.size(64.dp)
+                ) { Icon(imageVector = Icons.Filled.Print, contentDescription = "Print Label", modifier = Modifier.size(32.dp)) }
+            }
+            add {
+                FilledIconButton(
+                    onClick = actions.onOpen,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (currentState.isOpened) Color.White.copy(alpha = blinkAlpha) else Color.White,
+                        contentColor = DeepPurple
+                    ),
+                    modifier = Modifier.size(64.dp)
+                ) { Icon(imageVector = Icons.Filled.TakeoutDining, contentDescription = "Mark Opened", modifier = Modifier.size(32.dp)) }
+            }
+            if (currentState.lastScannedBarcode != null) add {
+                FilledIconButton(
+                    onClick = actions.onLinkChild,
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = DeepPurple),
+                    modifier = Modifier.size(64.dp)
+                ) { Icon(imageVector = Icons.Filled.AddLink, contentDescription = "Link Child", modifier = Modifier.size(32.dp)) }
+            }
+        }
+        currentMode == AppMode.CONSUME && !currentState.isUndone -> buildList {
+            if (currentState.transactionId != null) add {
+                FilledIconButton(
+                    onClick = actions.onUndo,
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = DeepPurple),
+                    modifier = Modifier.size(64.dp)
+                ) { Icon(imageVector = Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo Consume", modifier = Modifier.size(32.dp)) }
+            }
+            add {
+                FilledIconButton(
+                    onClick = actions.onAddToList,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (currentState.isAddingToList) Color.White.copy(alpha = blinkAlpha) else Color.White,
+                        contentColor = DeepPurple
+                    ),
+                    modifier = Modifier.size(64.dp)
+                ) { Icon(imageVector = Icons.Filled.AddShoppingCart, contentDescription = "Add to Shopping List", modifier = Modifier.size(32.dp)) }
+            }
+            add {
+                FilledIconButton(
+                    onClick = actions.onDoNotBuy,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (currentState.isDoNotBuySet) Color.White.copy(alpha = blinkAlpha) else Color.White,
+                        contentColor = DeepPurple
+                    ),
+                    modifier = Modifier.size(64.dp)
+                ) { Icon(imageVector = Icons.Filled.Block, contentDescription = "Mark Do Not Buy", modifier = Modifier.size(32.dp)) }
+            }
+        }
+        else -> return
+    }
+    // Purchase buttons sit closer together than Consume's, as before
+    val gap = if (currentMode == AppMode.PURCHASE) 16.dp else 24.dp
+
+    if (topGap > 0.dp) Spacer(modifier = Modifier.height(topGap))
+    if (wrap) {
+        // Four 64dp buttons need about 300dp; split two and two on narrower panes
+        val fitsOneRow = (LocalConfiguration.current.screenWidthDp - 72) / 2 >= buttons.size * (64 + gap.value.toInt())
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            maxItemsInEachRow = if (fitsOneRow) buttons.size else 2
+        ) { buttons.forEach { it() } }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) { buttons.forEach { it() } }
+    }
+}

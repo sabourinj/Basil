@@ -83,6 +83,9 @@ import com.basil.grocyscanner.ui.theme.SuccessGreen
 import com.basil.grocyscanner.viewmodel.ScannerViewModel
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.util.withContext
+import com.basil.grocyscanner.ScreenOrientation
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 
 /**
  * First-run setup layout: the Basil logo and name across the top, with the
@@ -95,18 +98,37 @@ internal fun SetupScaffold(onBack: (() -> Unit)? = null, content: @Composable Co
     BoxWithConstraints(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         // Taller screens get more room above the logo; short ones keep the minimum
         val topGap = (maxHeight * 0.08f).coerceIn(24.dp, 96.dp)
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(modifier = Modifier.height(topGap))
+        val header: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(text = "Basil", style = MaterialTheme.typography.headlineLarge, color = Color.White, fontWeight = FontWeight.Bold)
                 Image(painter = painterResource(id = R.drawable.basil_logo), contentDescription = "Basil Logo", modifier = Modifier.size(56.dp))
             }
+        }
+        if (maxHeight < ScreenLayout.COMPACT_HEIGHT) {
+            // Short landscape screens: everything scrolls, so nothing is cut off
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                header()
+                Spacer(modifier = Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    content = content
+                )
+            }
+        } else Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(modifier = Modifier.height(topGap))
+            header()
 
             Column(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                // Kept to a readable width on tablets
+                modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 content = content
@@ -245,6 +267,8 @@ fun SettingsScreen(
     // Null hides the switch (hardware scanner devices)
     isVolumeScanEnabled: Boolean?,
     onToggleVolumeScan: (Boolean) -> Unit,
+    screenOrientation: ScreenOrientation,
+    onScreenOrientationChange: (ScreenOrientation) -> Unit,
     viewModel: ScannerViewModel,
     onStartBatchMove: (Int, String) -> Unit,
     onLogout: () -> Unit,
@@ -271,7 +295,11 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .verticalScroll(scrollState)
-                .padding(16.dp),
+                .padding(16.dp)
+                // A readable column in the middle on tablets and landscape screens
+                .wrapContentWidth()
+                .widthIn(max = 600.dp)
+                .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top
         ) {
@@ -354,6 +382,18 @@ fun SettingsScreen(
                         inactiveTrackColor = Color.Gray
                     )
                 )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Column(modifier = Modifier.fillMaxWidth(0.8f)) {
+                Text("Screen Orientation", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScreenOrientation.entries.forEach { option ->
+                        ModeButton(option.label, option == screenOrientation) { onScreenOrientationChange(option) }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))

@@ -84,104 +84,96 @@ fun ExpirationDatePrompt(
     val monthSdf = SimpleDateFormat("MMMM", Locale.getDefault())
     val yearSdf = SimpleDateFormat("yyyy", Locale.getDefault())
 
-    Dialog(onDismissRequest = onCancel) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = DeepPurple,
-            border = BorderStroke(2.dp, borderColor)
+    PromptDialog(onDismissRequest = onCancel, borderColor = borderColor, padding = 20.dp, top = {
+        Text(
+            text = "Set Expiration",
+            style = MaterialTheme.typography.headlineSmall,
+            color = Color.White,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = product.name,
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.LightGray,
+            textAlign = TextAlign.Center,
+            maxLines = 1
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Precise Date Selector
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "Set Expiration",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = product.name,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.LightGray,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1
-                )
+            // Month
+            DatePartSelector(
+                value = monthSdf.format(selectedCalendar.time).take(3),
+                onIncrement = { selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.MONTH, 1) } },
+                onDecrement = { selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.MONTH, -1) } }
+            )
+            // Day
+            DatePartSelector(
+                value = selectedCalendar.get(Calendar.DAY_OF_MONTH).toString(),
+                onIncrement = { selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) } },
+                onDecrement = { selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -1) } }
+            )
+            // Year
+            DatePartSelector(
+                value = yearSdf.format(selectedCalendar.time),
+                onIncrement = { selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.YEAR, 1) } },
+                onDecrement = { selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.YEAR, -1) } }
+            )
+        }
 
-                Spacer(modifier = Modifier.height(16.dp))
+    }, bottom = { sideBySide ->
+        if (!sideBySide) {
+            Spacer(modifier = Modifier.height(16.dp))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+            Spacer(modifier = Modifier.height(16.dp))
+        }
 
-                // Precise Date Selector
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Month
-                    DatePartSelector(
-                        value = monthSdf.format(selectedCalendar.time).take(3),
-                        onIncrement = { selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.MONTH, 1) } },
-                        onDecrement = { selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.MONTH, -1) } }
-                    )
-                    // Day
-                    DatePartSelector(
-                        value = selectedCalendar.get(Calendar.DAY_OF_MONTH).toString(),
-                        onIncrement = { selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) } },
-                        onDecrement = { selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -1) } }
-                    )
-                    // Year
-                    DatePartSelector(
-                        value = yearSdf.format(selectedCalendar.time),
-                        onIncrement = { selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.YEAR, 1) } },
-                        onDecrement = { selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.YEAR, -1) } }
-                    )
+        // Quick Adjustment Grid (Smaller)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DateAdjustButton("+1d", Modifier.weight(1f)) {
+                    selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Quick Adjustment Grid (Smaller)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DateAdjustButton("+1d", Modifier.weight(1f)) {
-                            selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
-                        }
-                        DateAdjustButton("+1w", Modifier.weight(1f)) {
-                            selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.WEEK_OF_YEAR, 1) }
-                        }
-                        DateAdjustButton("+1m", Modifier.weight(1f)) {
-                            selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.MONTH, 1) }
-                        }
-                        DateAdjustButton("+1y", Modifier.weight(1f)) {
-                            selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.YEAR, 1) }
-                        }
-                    }
+                DateAdjustButton("+1w", Modifier.weight(1f)) {
+                    selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.WEEK_OF_YEAR, 1) }
                 }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Button(
-                        onClick = onCancel,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = DeepPurple)
-                    ) {
-                        Text("Cancel", fontWeight = FontWeight.Bold)
-                    }
-                    Button(
-                        onClick = { onSubmit(sdf.format(selectedCalendar.time)) },
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = DeepPurple)
-                    ) {
-                        Text("Save", fontWeight = FontWeight.Bold)
-                    }
+                DateAdjustButton("+1m", Modifier.weight(1f)) {
+                    selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.MONTH, 1) }
+                }
+                DateAdjustButton("+1y", Modifier.weight(1f)) {
+                    selectedCalendar = (selectedCalendar.clone() as Calendar).apply { add(Calendar.YEAR, 1) }
                 }
             }
         }
-    }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(
+                onClick = onCancel,
+                modifier = Modifier.weight(1f).height(48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = DeepPurple)
+            ) {
+                Text("Cancel", fontWeight = FontWeight.Bold)
+            }
+            Button(
+                onClick = { onSubmit(sdf.format(selectedCalendar.time)) },
+                modifier = Modifier.weight(1f).height(48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = DeepPurple)
+            ) {
+                Text("Save", fontWeight = FontWeight.Bold)
+            }
+        }
+    })
 }
 
 @Composable

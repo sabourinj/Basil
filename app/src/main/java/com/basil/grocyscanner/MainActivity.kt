@@ -141,6 +141,11 @@ class MainActivity : ComponentActivity() {
         val savedToken = sharedPrefs.getString("API_TOKEN", null)
         val geminiKey = sharedPrefs.getString("GEMINI_KEY", null)
 
+        // Turning the device doesn't restart Basil (see configChanges in the manifest),
+        // so scans, results and open prompts survive it
+        val initialOrientation = ScreenOrientation.load(sharedPrefs, this)
+        requestedOrientation = initialOrientation.activityValue
+
         if (!savedUrl.isNullOrBlank() && !savedToken.isNullOrBlank()) {
             val aiKeyToUse = if (sharedPrefs.getBoolean("AI_ENABLED", false)) geminiKey else null
             initializeApi(savedUrl, savedToken, aiKeyToUse)
@@ -156,6 +161,7 @@ class MainActivity : ComponentActivity() {
                 var vibrationEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("VIBRATION_ENABLED", true)) }
                 var volumeScanEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("VOLUME_KEY_SCAN", true)) }
                 var geminiModelState by remember { mutableStateOf(GeminiConfig.model(sharedPrefs)) }
+                var screenOrientation by remember { mutableStateOf(initialOrientation) }
 
                 val hasCamera = remember { CameraScanning.hasCamera(this) }
                 // Asked on first run and again after logout. Installs from before camera
@@ -358,6 +364,12 @@ class MainActivity : ComponentActivity() {
                                     volumeScanEnabled = enabled
                                     sharedPrefs.edit { putBoolean("VOLUME_KEY_SCAN", enabled) }
                                 },
+                                screenOrientation = screenOrientation,
+                                onScreenOrientationChange = { orientation ->
+                                    screenOrientation = orientation
+                                    sharedPrefs.edit { putString(ScreenOrientation.PREF_KEY, orientation.prefValue) }
+                                    requestedOrientation = orientation.activityValue
+                                },
                                 viewModel = currentVm!!,
                                 onStartBatchMove = { locId, locName ->
                                     currentVm.startBatchMove(locId, locName)
@@ -366,7 +378,11 @@ class MainActivity : ComponentActivity() {
                                 onLogout = {
                                     // Clears everything, the scanner choice included, and
                                     // starts over from the first-run question
-                                    sharedPrefs.edit { clear() }
+                                    sharedPrefs.edit {
+                                        clear()
+                                        // How the screen is mounted isn't about the account; keep it
+                                        putString(ScreenOrientation.PREF_KEY, screenOrientation.prefValue)
+                                    }
                                     // Queued lookups read the server at run time, so one left
                                     // waiting could write into the next Grocy connected
                                     WorkManager.getInstance(applicationContext).cancelAllWork()

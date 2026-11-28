@@ -14,6 +14,7 @@
 * **USB & Bluetooth Scanners:** Plug a USB barcode scanner (or pair a Bluetooth one) into any Android device, even one without a camera, like a Raspberry Pi with a touchscreen. Scanners that type the barcode like a keyboard and press Enter work with no setup.
 * **Phone Camera:** On any Android phone, tap the "Tap to Scan" box and it becomes a live camera right where it is. Elsewhere, a camera button opens a small pop-up camera. Reads UPC/EAN, Code 128/39/93, ITF, QR and Data Matrix (including Grocycodes).
 * **Volume Buttons:** With the camera, either volume button turns the camera on and off, like a trigger. (This can be switched off in Settings.)
+* **Tablets & Landscape:** On tablets, landscape phones and wall-mounted screens, results split in two: the product picture on one side, buttons and stock on the other. Settings has a **Screen Orientation** choice (Portrait, Landscape or Auto).
 * Basil asks which one you'll use when you first open it.
 
 ### 🛒 On-Device Selectable Workflow

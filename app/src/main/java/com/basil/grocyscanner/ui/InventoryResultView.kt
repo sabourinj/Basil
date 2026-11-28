@@ -1,7 +1,6 @@
 package com.basil.grocyscanner.ui
 
 import android.graphics.Bitmap
-import android.util.Base64
 import android.util.Log
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -12,6 +11,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,7 +24,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.Print
@@ -49,7 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -58,8 +61,6 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import com.basil.grocyscanner.ui.theme.DarkerHeaderPurple
 import com.basil.grocyscanner.ui.theme.DeepPurple
 import com.basil.grocyscanner.ui.theme.ErrorRed
@@ -71,8 +72,35 @@ import java.util.Locale
 
 
 @Composable
-fun ColumnScope.InventoryResultView(currentState: ScannerViewModel.AppState.InventoryResult, viewModel: ScannerViewModel) {
-    val context = LocalContext.current
+fun ColumnScope.InventoryResultView(
+    currentState: ScannerViewModel.AppState.InventoryResult,
+    viewModel: ScannerViewModel,
+    layout: ScreenLayout = ScreenLayout.Phone
+) {
+    val productId = currentState.product.id
+    InventoryResultContent(
+        currentState = currentState,
+        layout = layout,
+        onPrintLabel = { entryId -> viewModel.printInventoryLabel(productId, entryId) },
+        onOpenEntry = { stockId -> viewModel.openInventoryEntry(productId, stockId) },
+        onAddToList = { viewModel.performQuickAction(productId, "shopping_list") }
+    )
+}
+
+/**
+ * An Inventory lookup. On a phone: name, then picture and buttons side by side, then
+ * the stock list. With room for two panes: name and a large picture on the left,
+ * buttons and the stock list on the right.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ColumnScope.InventoryResultContent(
+    currentState: ScannerViewModel.AppState.InventoryResult,
+    layout: ScreenLayout,
+    onPrintLabel: (entryId: Int?) -> Unit,
+    onOpenEntry: (stockId: String?) -> Unit,
+    onAddToList: () -> Unit
+) {
     var showGrocycodeDialog by remember { mutableStateOf(false) }
     var showLabelPicker by remember { mutableStateOf(false) }
     val labelChoices = remember(currentState.labelEntries) { labelChoices(currentState.labelEntries) }
@@ -90,115 +118,143 @@ fun ColumnScope.InventoryResultView(currentState: ScannerViewModel.AppState.Inve
         label = "blinkAlpha"
     )
 
-    Text(
-        text = currentState.product.name,
-        style = MaterialTheme.typography.headlineMedium,
-        color = Color.White,
-        textAlign = TextAlign.Center,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(horizontal = 16.dp)
-    )
-
-    Spacer(modifier = Modifier.height(24.dp))
-
-    // Hero Row: Image and Actions side-by-side
-    Row(
-        modifier = Modifier.fillMaxWidth(0.9f),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val sharedPrefs = com.basil.grocyscanner.data.SecurePrefs.get(context)
-        val rawUrl = sharedPrefs.getString("API_URL", "") ?: ""
-        val apiToken = sharedPrefs.getString("API_TOKEN", "") ?: ""
-        var safeUrl = if (rawUrl.endsWith("/")) rawUrl else "$rawUrl/"
-        if (!safeUrl.endsWith("api/")) safeUrl += "api/"
-
-        val pictureName = currentState.product.picture_file_name
-        if (!pictureName.isNullOrEmpty()) {
-            val encodedName = Base64.encodeToString(pictureName.toByteArray(), Base64.NO_WRAP)
-            val imageUrl = "${safeUrl}files/productpictures/$encodedName"
-
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(imageUrl)
-                    .addHeader("GROCY-API-KEY", apiToken)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = "Product Image",
-                modifier = Modifier
-                    .size(110.dp)
-                    .clip(RoundedCornerShape(12.dp))
-            )
-            Spacer(modifier = Modifier.width(20.dp))
+    val printButton: @Composable () -> Unit = {
+        FilledIconButton(
+            onClick = {
+                // No question to ask with one batch (or none): print it
+                when (labelChoices.size) {
+                    0 -> onPrintLabel(null)
+                    1 -> onPrintLabel(labelChoices.first().entryId)
+                    else -> showLabelPicker = true
+                }
+            },
+            enabled = currentState.canPrint,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = if (currentState.isPrinting) Color.White.copy(alpha = blinkAlpha) else Color.White,
+                contentColor = DeepPurple,
+                disabledContainerColor = Color.White.copy(alpha = 0.2f),
+                disabledContentColor = DeepPurple.copy(alpha = 0.5f)
+            ),
+            modifier = Modifier.size(56.dp)
+        ) {
+            Icon(imageVector = Icons.Filled.Print, contentDescription = "Print Label", modifier = Modifier.size(28.dp))
         }
+    }
+    val openButton: @Composable () -> Unit = {
+        FilledIconButton(
+            onClick = {
+                // Only ask when the sealed batches have different due dates
+                if (openChoices.size > 1) showOpenPicker = true
+                else onOpenEntry(null)
+            },
+            enabled = currentState.canOpen,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = if (currentState.isOpened) Color.White.copy(alpha = blinkAlpha) else Color.White,
+                contentColor = DeepPurple,
+                disabledContainerColor = Color.White.copy(alpha = 0.2f),
+                disabledContentColor = DeepPurple.copy(alpha = 0.5f)
+            ),
+            modifier = Modifier.size(56.dp)
+        ) {
+            Icon(imageVector = Icons.Filled.TakeoutDining, contentDescription = "Open Next", modifier = Modifier.size(28.dp))
+        }
+    }
+    val listButton: @Composable () -> Unit = {
+        FilledIconButton(
+            onClick = onAddToList,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = if (currentState.isAddingToList) Color.White.copy(alpha = blinkAlpha) else Color.White,
+                contentColor = DeepPurple
+            ),
+            modifier = Modifier.size(56.dp)
+        ) {
+            Icon(imageVector = Icons.Filled.AddShoppingCart, contentDescription = "Add to List", modifier = Modifier.size(28.dp))
+        }
+    }
+    val grocycodeButton: @Composable () -> Unit = {
+        FilledIconButton(
+            onClick = { showGrocycodeDialog = true },
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = Color.White,
+                contentColor = DeepPurple
+            ),
+            modifier = Modifier.size(56.dp)
+        ) {
+            Icon(imageVector = Icons.Filled.QrCode, contentDescription = "Show Grocycode", modifier = Modifier.size(28.dp))
+        }
+    }
 
-        // 2x2 Grid of action buttons (full 56.dp industrial size)
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledIconButton(
-                    onClick = {
-                        // No question to ask with one batch (or none): print it
-                        when (labelChoices.size) {
-                            0 -> viewModel.printInventoryLabel(currentState.product.id, null)
-                            1 -> viewModel.printInventoryLabel(currentState.product.id, labelChoices.first().entryId)
-                            else -> showLabelPicker = true
-                        }
-                    },
-                    enabled = currentState.canPrint,
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = if (currentState.isPrinting) Color.White.copy(alpha = blinkAlpha) else Color.White,
-                        contentColor = DeepPurple,
-                        disabledContainerColor = Color.White.copy(alpha = 0.2f),
-                        disabledContentColor = DeepPurple.copy(alpha = 0.5f)
-                    ),
-                    modifier = Modifier.size(56.dp)
+    if (layout.twoPane) {
+        val wideButtons = LocalConfiguration.current.screenWidthDp >= 640
+        TwoPane(
+            modifier = Modifier.weight(1f),
+            endScrolls = false,
+            start = { paneHeight ->
+                Text(
+                    text = currentState.product.name,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                ProductImage(currentState.product, size = (paneHeight * 0.5f).coerceIn(96.dp, 260.dp), placeholder = true)
+            },
+            end = {
+                // One row of four where it fits, otherwise two by two
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    maxItemsInEachRow = if (wideButtons) 4 else 2
                 ) {
-                    Icon(imageVector = Icons.Filled.Print, contentDescription = "Print Label", modifier = Modifier.size(28.dp))
+                    printButton()
+                    openButton()
+                    listButton()
+                    grocycodeButton()
                 }
+                Spacer(modifier = Modifier.height(24.dp))
+                InventoryStock(currentState, fillHeight = true, modifier = Modifier.fillMaxWidth().weight(1f, fill = false))
+            }
+        )
+    } else {
+        Text(
+            text = currentState.product.name,
+            style = MaterialTheme.typography.headlineMedium,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
 
-                FilledIconButton(
-                    onClick = {
-                        // Only ask when the sealed batches have different due dates
-                        if (openChoices.size > 1) showOpenPicker = true
-                        else viewModel.openInventoryEntry(currentState.product.id, null)
-                    },
-                    enabled = currentState.canOpen,
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = if (currentState.isOpened) Color.White.copy(alpha = blinkAlpha) else Color.White,
-                        contentColor = DeepPurple,
-                        disabledContainerColor = Color.White.copy(alpha = 0.2f),
-                        disabledContentColor = DeepPurple.copy(alpha = 0.5f)
-                    ),
-                    modifier = Modifier.size(56.dp)
-                ) {
-                    Icon(imageVector = Icons.Filled.TakeoutDining, contentDescription = "Open Next", modifier = Modifier.size(28.dp))
-                }
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Hero Row: Image and Actions side-by-side
+        Row(
+            modifier = Modifier.fillMaxWidth(0.9f),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (!currentState.product.picture_file_name.isNullOrEmpty()) {
+                ProductImage(currentState.product, size = 110.dp)
+                Spacer(modifier = Modifier.width(20.dp))
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledIconButton(
-                    onClick = { viewModel.performQuickAction(currentState.product.id, "shopping_list") },
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = if (currentState.isAddingToList) Color.White.copy(alpha = blinkAlpha) else Color.White,
-                        contentColor = DeepPurple
-                    ),
-                    modifier = Modifier.size(56.dp)
-                ) {
-                    Icon(imageVector = Icons.Filled.AddShoppingCart, contentDescription = "Add to List", modifier = Modifier.size(28.dp))
+            // 2x2 Grid of action buttons (full 56.dp industrial size)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    printButton()
+                    openButton()
                 }
-
-                FilledIconButton(
-                    onClick = { showGrocycodeDialog = true },
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = Color.White,
-                        contentColor = DeepPurple
-                    ),
-                    modifier = Modifier.size(56.dp)
-                ) {
-                    Icon(imageVector = Icons.Filled.QrCode, contentDescription = "Show Grocycode", modifier = Modifier.size(28.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listButton()
+                    grocycodeButton()
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        InventoryStock(currentState, fillHeight = false, modifier = Modifier.fillMaxWidth(0.85f))
     }
 
     if (showGrocycodeDialog) {
@@ -213,6 +269,8 @@ fun ColumnScope.InventoryResultView(currentState: ScannerViewModel.AppState.Inve
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        // Scrolls on short landscape screens instead of cutting off Close
+                        .verticalScroll(rememberScrollState())
                         .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -264,7 +322,7 @@ fun ColumnScope.InventoryResultView(currentState: ScannerViewModel.AppState.Inve
             productOption = "Product label (no dates)",
             onPick = { choice ->
                 showLabelPicker = false
-                viewModel.printInventoryLabel(currentState.product.id, choice?.entryId)
+                onPrintLabel(choice?.entryId)
             },
             onDismiss = { showLabelPicker = false }
         )
@@ -277,14 +335,23 @@ fun ColumnScope.InventoryResultView(currentState: ScannerViewModel.AppState.Inve
             productOption = null,
             onPick = { choice ->
                 showOpenPicker = false
-                viewModel.openInventoryEntry(currentState.product.id, choice?.stockId)
+                onOpenEntry(choice?.stockId)
             },
             onDismiss = { showOpenPicker = false }
         )
     }
+}
 
-    Spacer(modifier = Modifier.height(24.dp))
-
+/**
+ * The stock list, or "No stock found!". [fillHeight]: the list takes whatever height
+ * is left (two panes) instead of stopping at 300dp.
+ */
+@Composable
+private fun InventoryStock(
+    currentState: ScannerViewModel.AppState.InventoryResult,
+    fillHeight: Boolean,
+    modifier: Modifier
+) {
     if (currentState.entries.isEmpty()) {
         Text("No stock found!", color = ErrorRed, style = MaterialTheme.typography.titleMedium)
         currentState.parentStock?.let {
@@ -294,7 +361,7 @@ fun ColumnScope.InventoryResultView(currentState: ScannerViewModel.AppState.Inve
     } else {
         Card(
             colors = CardDefaults.cardColors(containerColor = DarkerHeaderPurple),
-            modifier = Modifier.fillMaxWidth(0.85f)
+            modifier = modifier
         ) {
             Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth()) {
@@ -303,7 +370,10 @@ fun ColumnScope.InventoryResultView(currentState: ScannerViewModel.AppState.Inve
                 }
                 HorizontalDivider(color = Color.Gray, modifier = Modifier.padding(vertical = 8.dp))
 
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth()
+                        .then(if (fillHeight) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = 300.dp))
+                ) {
                     items(currentState.entries) { entry ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
