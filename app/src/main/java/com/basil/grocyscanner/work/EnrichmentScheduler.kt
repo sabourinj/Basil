@@ -23,7 +23,7 @@ data class EnrichmentRequest(
     val needsBestBefore: Boolean,
     // The stock entry the purchase created, so price and date can be written onto it
     val stockId: String?,
-    // The stock went into a freezer (Purchase location), so its date uses the frozen shelf life
+    // The stock went into a freezer (Device location), so its date uses the frozen shelf life
     val inFreezer: Boolean = false
 )
 

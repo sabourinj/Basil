@@ -278,11 +278,11 @@ fun SettingsScreen(
     onToggleVolumeScan: (Boolean) -> Unit,
     screenOrientation: ScreenOrientation,
     onScreenOrientationChange: (ScreenOrientation) -> Unit,
-    // Purchase location: null id is "Item defaults"; the name is what was saved, for
+    // Device location: null id is "Item defaults"; the name is what was saved, for
     // showing a location that has since been deleted in Grocy
-    purchaseLocationId: Int? = null,
-    purchaseLocationName: String? = null,
-    onPurchaseLocationChange: (GrocyLocation?) -> Unit = {},
+    deviceLocationId: Int? = null,
+    deviceLocationName: String? = null,
+    onDeviceLocationChange: (GrocyLocation?) -> Unit = {},
     viewModel: ScannerViewModel,
     onStartBatchMove: (Int, String) -> Unit,
     // Basil is Android's Home app (kiosk); offers the way back out
@@ -295,7 +295,7 @@ fun SettingsScreen(
     var showCreditsDialog by remember { mutableStateOf(false) }
     var showBatchModal by remember { mutableStateOf(false) }
     var showModelPicker by remember { mutableStateOf(false) }
-    var showPurchaseLocationPicker by remember { mutableStateOf(false) }
+    var showDeviceLocationPicker by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val locations by viewModel.locations.collectAsState()
 
@@ -381,12 +381,12 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
             // Where this device's purchases go
-            val purchaseLocation = purchaseLocationId?.let { id -> locations.find { it.id == id } }
-            val locationMissing = purchaseLocationId != null && purchaseLocation == null && locations.isNotEmpty()
+            val deviceLocation = deviceLocationId?.let { id -> locations.find { it.id == id } }
+            val locationMissing = deviceLocationId != null && deviceLocation == null && locations.isNotEmpty()
             Column(
                 modifier = Modifier
                     .fillMaxWidth(0.8f)
-                    .clickable { showPurchaseLocationPicker = true }
+                    .clickable { showDeviceLocationPicker = true }
                     .padding(vertical = 8.dp)
             ) {
                 Row(
@@ -394,12 +394,12 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Purchase Location", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Text("Device Location", style = MaterialTheme.typography.titleMedium, color = Color.White)
                     Text(
                         text = when {
-                            purchaseLocationId == null -> "Item defaults"
-                            purchaseLocation != null -> purchaseLocation.name
-                            else -> purchaseLocationName ?: "Item defaults"
+                            deviceLocationId == null -> "Item defaults"
+                            deviceLocation != null -> deviceLocation.name
+                            else -> deviceLocationName ?: "Item defaults"
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = if (locationMissing) ErrorRed else SuccessGreen,
@@ -535,15 +535,15 @@ fun SettingsScreen(
         }
     }
 
-    if (showPurchaseLocationPicker) {
-        PurchaseLocationPicker(
+    if (showDeviceLocationPicker) {
+        DeviceLocationPicker(
             locations = locations,
-            currentId = purchaseLocationId,
+            currentId = deviceLocationId,
             onPick = { location ->
-                showPurchaseLocationPicker = false
-                onPurchaseLocationChange(location)
+                showDeviceLocationPicker = false
+                onDeviceLocationChange(location)
             },
-            onDismiss = { showPurchaseLocationPicker = false }
+            onDismiss = { showDeviceLocationPicker = false }
         )
     }
 
@@ -653,7 +653,7 @@ fun SettingsScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PurchaseLocationPicker(
+fun DeviceLocationPicker(
     locations: List<GrocyLocation>,
     currentId: Int?,
     onPick: (GrocyLocation?) -> Unit,
@@ -667,10 +667,10 @@ fun PurchaseLocationPicker(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-                Text("Purchase Location", style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Device Location", style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "Where everything purchased on this device goes. Item defaults uses each product's own location.",
+                    "Where this device is. Purchases go here, and consumes come from here when there's enough here. Item defaults leaves it to each product, as before.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.LightGray
                 )
@@ -680,10 +680,10 @@ fun PurchaseLocationPicker(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     item {
-                        PurchaseLocationOption("Item defaults", null, selected = currentId == null) { onPick(null) }
+                        DeviceLocationOption("Item defaults", null, selected = currentId == null) { onPick(null) }
                     }
                     items(locations) { location ->
-                        PurchaseLocationOption(
+                        DeviceLocationOption(
                             location.name,
                             if (location.is_freezer == 1) "Freezer" else null,
                             selected = location.id == currentId
@@ -696,7 +696,7 @@ fun PurchaseLocationPicker(
 }
 
 @Composable
-private fun PurchaseLocationOption(label: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
+private fun DeviceLocationOption(label: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),

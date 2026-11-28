@@ -136,7 +136,7 @@ class EnrichmentWorker(context: Context, params: WorkerParameters) : CoroutineWo
         } else if (needsBestBefore && product.default_best_before_days > 0) {
             shelfLifeDays = product.default_best_before_days
         }
-        // Stock put in a freezer by the Purchase location setting: the frozen shelf life
+        // Stock put in a freezer by the Device location setting: the frozen shelf life
         // when there is one, as Grocy does. Only the date; the entry's location stays.
         if (inFreezer) {
             val frozenDays = if (needsShelfLife) json.optInt("default_best_before_days_after_freezing", 0)

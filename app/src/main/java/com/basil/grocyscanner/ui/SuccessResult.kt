@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.foundation.layout.padding
@@ -129,8 +129,8 @@ private fun ColumnScope.SuccessSummary(currentState: ScannerViewModel.AppState.S
         ParentStockBadge(it)
     }
 
-    // Purchase location setting: where this stock went
-    currentState.stockLocationName?.let { LocationChip(it, large = large) }
+    // Device location setting: where this stock went
+    currentState.locationNote?.let { LocationChip(it, large = large) }
     if (currentState.freezeWarning) {
         Spacer(modifier = Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -148,7 +148,7 @@ private fun ColumnScope.SuccessSummary(currentState: ScannerViewModel.AppState.S
 
 private val WarningAmber = Color(0xFFFFC107)
 
-/** "→ Garage Freezer": where purchases go (or went) under the Purchase location setting. */
+/** The Device location setting at work: "Garage Freezer", "Added to Garage Freezer", "From Kitchen Pantry". */
 @Composable
 fun LocationChip(name: String, large: Boolean = false) {
     Spacer(modifier = Modifier.height(12.dp))
@@ -162,8 +162,8 @@ fun LocationChip(name: String, large: Boolean = false) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = "Purchases go to",
+                imageVector = Icons.Filled.Place,
+                contentDescription = "Location",
                 tint = SuccessGreen,
                 modifier = Modifier.size(if (large) 22.dp else 18.dp)
             )

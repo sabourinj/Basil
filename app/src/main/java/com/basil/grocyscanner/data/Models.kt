@@ -109,7 +109,9 @@ data class StockLogEntry(
     val best_before_date: String?,
     val stock_id: String?,
     // Shared by every booking of one add/consume; undoing it reverts them all.
-    val transaction_id: String? = null
+    val transaction_id: String? = null,
+    // Where the booking happened (which location a consume came from)
+    val location_id: Int? = null
 )
 
 data class ConsumeStockRequest(

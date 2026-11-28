@@ -120,8 +120,9 @@ class ScannerViewModel(
             // Grocy transaction of a consume, offered for Undo while this screen is up.
             val transactionId: String? = null,
             val isUndone: Boolean = false,
-            // Purchases only, with a Purchase location set: where the stock went
-            val stockLocationName: String? = null,
+            // With a Device location set: where the stock went, or came from
+            // ("Added to Garage Freezer", "From Kitchen Pantry")
+            val locationNote: String? = null,
             // Went into a freezer though the product is marked "should not be frozen"
             val freezeWarning: Boolean = false
         ) : AppState()
@@ -210,13 +211,13 @@ class ScannerViewModel(
 
     fun getCachedLocations() = _locations.value
 
-    // Purchase location setting: every purchase from this device goes there; null is
-    // "Item defaults" (each product's own default location).
-    private val _purchaseLocationId = MutableStateFlow<Int?>(null)
-    val purchaseLocationId: StateFlow<Int?> = _purchaseLocationId
+    // Device location setting: purchases from this device go there, and consumes come
+    // from there when it has enough; null is "Item defaults" (Grocy decides, as before).
+    private val _deviceLocationId = MutableStateFlow<Int?>(null)
+    val deviceLocationId: StateFlow<Int?> = _deviceLocationId
 
-    fun setPurchaseLocationId(id: Int?) {
-        _purchaseLocationId.value = id
+    fun setDeviceLocationId(id: Int?) {
+        _deviceLocationId.value = id
     }
 
     /**
@@ -224,8 +225,13 @@ class ScannerViewModel(
      * aren't loaded yet, so the first scan after launch doesn't miss it. A location
      * deleted from Grocy means item defaults.
      */
-    private suspend fun purchaseTarget(): GrocyLocation? {
-        val id = _purchaseLocationId.value ?: return null
+    private suspend fun deviceLocationName(id: Int): String? {
+        if (_locations.value.isEmpty()) runCatching { _locations.value = api.getLocations() }
+        return _locations.value.find { it.id == id }?.name
+    }
+
+    private suspend fun deviceLocation(): GrocyLocation? {
+        val id = _deviceLocationId.value ?: return null
         if (_locations.value.isEmpty()) {
             try {
                 _locations.value = api.getLocations()
@@ -433,7 +439,7 @@ class ScannerViewModel(
             val strategy = cachedGroups.find { it.id == product.product_group_id }?.userfields?.expiration_strategy ?: "ai_estimate"
             val tracksExpiry = strategy.isNotEmpty() && strategy != "not_required"
             // The device's purchase location, if set; a freezer brings its own shelf life
-            val target = PurchaseLocation.choose(product, purchaseTarget())
+            val target = DeviceLocation.forPurchase(product, deviceLocation())
             val shelfLife = target.shelfLifeDays
             val bestBefore = if (tracksExpiry && !isNew && shelfLife > 0) {
                 LocalDate.now().plusDays(shelfLife.toLong()).format(DateTimeFormatter.ISO_LOCAL_DATE)
@@ -1040,8 +1046,8 @@ class ScannerViewModel(
     // price is never waited on; the background job fills it in afterwards.
     private suspend fun continuePurchaseProcessing(product: ProductDetails, knownPrice: Double? = null, amount: Double = 1.0, autoPrint: Boolean = false, scannedBarcode: String? = null) {
         val price = knownPrice?.takeIf { it > 0.0 }
-        // Going into a freezer (Purchase location setting) uses the frozen shelf life
-        val shelfLife = PurchaseLocation.choose(product, purchaseTarget()).shelfLifeDays
+        // Going into a freezer (Device location setting) uses the frozen shelf life
+        val shelfLife = DeviceLocation.forPurchase(product, deviceLocation()).shelfLifeDays
 
         when (expirationStrategy(product)) {
             "user_entry" -> {
@@ -1072,17 +1078,34 @@ class ScannerViewModel(
             _state.value = AppState.Loading(if (_currentMode.value == AppMode.PURCHASE) "Adding stock..." else "Consuming stock...", showGrocy = true)
             var lastStockUuid: String? = null
             var consumeTransactionId: String? = null
+            var consumedFrom: String? = null
             // Purchases go to the device's purchase location when one is set
-            val target = if (_currentMode.value == AppMode.PURCHASE) purchaseTarget() else null
+            val target = if (_currentMode.value == AppMode.PURCHASE) deviceLocation() else null
 
             try {
                 if (_currentMode.value == AppMode.PURCHASE) {
                     val result = api.addStock(productId, AddStockRequest(amount, price, expireDate, target?.id))
                     lastStockUuid = result.firstOrNull()?.stock_id
                 } else {
-                    val result = api.consumeStock(productId, ConsumeStockRequest(amount))
+                    // Device location set: take it from there when there's enough there,
+                    // otherwise let Grocy choose as usual (for the whole amount)
+                    val deviceId = _deviceLocationId.value
+                    val fromId = deviceId?.let { id ->
+                        try {
+                            DeviceLocation.forConsume(api.getStockEntries(productId), id, amount)
+                        } catch (e: Exception) {
+                            Log.e("BasilDebug", "Couldn't check stock at the device location: ${e.message}")
+                            null
+                        }
+                    }
+                    val result = api.consumeStock(productId, ConsumeStockRequest(amount, fromId))
                     // No id means no Undo button, rather than a button that can't work.
                     consumeTransactionId = result.firstNotNullOfOrNull { it.transaction_id }
+                    if (deviceId != null) {
+                        // Say where it actually came from, especially when it wasn't here
+                        val usedId = fromId ?: result.firstNotNullOfOrNull { it.location_id }
+                        consumedFrom = usedId?.let { id -> deviceLocationName(id) }
+                    }
                 }
 
                 val updatedData = api.getProductById(productId)
@@ -1090,7 +1113,7 @@ class ScannerViewModel(
                 val stockStr = if (remaining % 1.0 == 0.0) remaining.toInt().toString() else remaining.toString()
                 val parentStock = fetchParentStock(updatedData.product, remaining)
 
-                val placement = PurchaseLocation.choose(updatedData.product, target)
+                val placement = DeviceLocation.forPurchase(updatedData.product, target)
                 if (_currentMode.value == AppMode.PURCHASE) {
                     queuePurchaseEnrichment(updatedData.product, price, expireDate, lastStockUuid, placement.inFreezer)
                 }
@@ -1107,7 +1130,7 @@ class ScannerViewModel(
                     lastExpireDate = expireDate,
                     parentStock = parentStock,
                     transactionId = consumeTransactionId,
-                    stockLocationName = target?.name,
+                    locationNote = target?.let { "Added to ${it.name}" } ?: consumedFrom?.let { "From $it" },
                     freezeWarning = placement.freezeWarning
                 )
 
@@ -1416,7 +1439,7 @@ class ScannerViewModel(
                 // 3. Stock Correction: Add the remaining items (Total - What we already added)
                 val extraToAdd = quantity - previousAddedAmount
                 if (extraToAdd > 0) {
-                    api.addStock(productId, AddStockRequest(extraToAdd, previousPrice, previousExpire, purchaseTarget()?.id))
+                    api.addStock(productId, AddStockRequest(extraToAdd, previousPrice, previousExpire, deviceLocation()?.id))
                 }
 
                 // 4. Final Success State
