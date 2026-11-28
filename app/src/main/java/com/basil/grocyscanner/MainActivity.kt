@@ -104,7 +104,8 @@ class MainActivity : ComponentActivity() {
             else -> return false
         }
         val key = when (event.keyCode) {
-            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_TAB -> KeyboardWedge.Key.End
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> KeyboardWedge.Key.End
+            KeyEvent.KEYCODE_TAB -> KeyboardWedge.Key.Tab
             else -> {
                 // Already shifted, so Grocycodes and QR payloads keep their case and symbols
                 val unicode = event.unicodeChar
@@ -114,7 +115,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         // A held key repeats; scanners never do that, so leave repeats alone
-        if (isDown && event.repeatCount > 0) return key is KeyboardWedge.Key.Char && !textFieldFocused()
+        // (except Tab and characters, which never get through outside a text field)
+        if (isDown && event.repeatCount > 0) {
+            return (key is KeyboardWedge.Key.Char || key == KeyboardWedge.Key.Tab) && !textFieldFocused()
+        }
         return keyboardWedge.onKey(key, isDown, event.eventTime, textFieldFocused())
     }
 

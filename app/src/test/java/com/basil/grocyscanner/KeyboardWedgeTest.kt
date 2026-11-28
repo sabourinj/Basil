@@ -117,6 +117,77 @@ class KeyboardWedgeTest {
         assertFalse(wedge.onKey(Key.Other, isDown = true, eventTime = now, textFieldFocused = false))
     }
 
+    /** Scans [code] fast, then sends [suffix] keys 5 ms apart. Returns what each suffix event returned. */
+    private fun scanWithSuffix(code: String, vararg suffix: Key): List<Boolean> {
+        type(code, gapMs = 5, end = false)
+        val results = mutableListOf<Boolean>()
+        for (key in suffix) {
+            now += 5
+            results += wedge.onKey(key, isDown = true, eventTime = now, textFieldFocused = false)
+            results += wedge.onKey(key, isDown = false, eventTime = now + 1, textFieldFocused = false)
+        }
+        return results
+    }
+
+    @Test
+    fun enterThenTabIsOneScanAndBothSwallowed() {
+        val results = scanWithSuffix("012345678905", Key.End, Key.Tab)
+        assertEquals(listOf("012345678905"), scans)
+        assertTrue(results.all { it })
+    }
+
+    @Test
+    fun tabThenEnterIsOneScanAndBothSwallowed() {
+        val results = scanWithSuffix("012345678905", Key.Tab, Key.End)
+        assertEquals(listOf("012345678905"), scans)
+        assertTrue(results.all { it })
+    }
+
+    @Test
+    fun crLfIsOneScanAndBothSwallowed() {
+        // CR and LF both arrive as Enter
+        val results = scanWithSuffix("grcy:p:12:5f3A", Key.End, Key.End)
+        assertEquals(listOf("grcy:p:12:5f3A"), scans)
+        assertTrue(results.all { it })
+    }
+
+    @Test
+    fun trailingEnterIsSwallowedEvenIfTheScanFocusedATextField() {
+        type("012345678905", gapMs = 5)
+        now += 5
+        assertTrue(wedge.onKey(Key.End, isDown = true, eventTime = now, textFieldFocused = true))
+        assertTrue(wedge.onKey(Key.End, isDown = false, eventTime = now + 1, textFieldFocused = true))
+        assertEquals(1, scans.size)
+    }
+
+    @Test
+    fun enterLongAfterAScanPassesThrough() {
+        type("012345678905", gapMs = 5)
+        now += 1000
+        assertFalse(wedge.onKey(Key.End, isDown = true, eventTime = now, textFieldFocused = false))
+        assertFalse(wedge.onKey(Key.End, isDown = false, eventTime = now + 1, textFieldFocused = false))
+    }
+
+    @Test
+    fun tabNeverGetsThroughOutsideATextField() {
+        now += 1000
+        assertTrue(wedge.onKey(Key.Tab, isDown = true, eventTime = now, textFieldFocused = false))
+        assertTrue(wedge.onKey(Key.Tab, isDown = false, eventTime = now + 1, textFieldFocused = false))
+        assertTrue(scans.isEmpty())
+    }
+
+    @Test
+    fun tabInATextFieldPassesThrough() {
+        now += 1000
+        assertFalse(wedge.onKey(Key.Tab, isDown = true, eventTime = now, textFieldFocused = true))
+    }
+
+    @Test
+    fun tabAloneEndsAScan() {
+        scanWithSuffix("012345678905", Key.Tab)
+        assertEquals(listOf("012345678905"), scans)
+    }
+
     @Test
     fun backToBackScans() {
         type("11112222", gapMs = 5)
