@@ -32,6 +32,7 @@ import com.basil.grocyscanner.viewmodel.ScannerViewModel
 
 @Preview(name = "Phone portrait", widthDp = 411, heightDp = 891)
 @Preview(name = "Pi 7\" 800x480 (density 120)", widthDp = 1067, heightDp = 640)
+@Preview(name = "Pi 7\" portrait (density 120)", widthDp = 640, heightDp = 1067)
 @Preview(name = "7\" 800x480 (density 160)", widthDp = 800, heightDp = 480)
 @Preview(name = "Phone landscape", widthDp = 891, heightDp = 411)
 @Preview(name = "10\" tablet landscape", widthDp = 1280, heightDp = 800)

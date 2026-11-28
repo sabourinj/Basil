@@ -118,6 +118,10 @@ fun ColumnScope.InventoryResultContent(
         label = "blinkAlpha"
     )
 
+    // Bigger buttons in two panes when there's room: the Pi panel draws at 0.75 scale
+    val buttonSize = if (layout.twoPane && !layout.compactHeight) 72.dp else 56.dp
+    val iconSize = buttonSize / 2
+
     val printButton: @Composable () -> Unit = {
         FilledIconButton(
             onClick = {
@@ -135,9 +139,9 @@ fun ColumnScope.InventoryResultContent(
                 disabledContainerColor = Color.White.copy(alpha = 0.2f),
                 disabledContentColor = DeepPurple.copy(alpha = 0.5f)
             ),
-            modifier = Modifier.size(56.dp)
+            modifier = Modifier.size(buttonSize)
         ) {
-            Icon(imageVector = Icons.Filled.Print, contentDescription = "Print Label", modifier = Modifier.size(28.dp))
+            Icon(imageVector = Icons.Filled.Print, contentDescription = "Print Label", modifier = Modifier.size(iconSize))
         }
     }
     val openButton: @Composable () -> Unit = {
@@ -154,9 +158,9 @@ fun ColumnScope.InventoryResultContent(
                 disabledContainerColor = Color.White.copy(alpha = 0.2f),
                 disabledContentColor = DeepPurple.copy(alpha = 0.5f)
             ),
-            modifier = Modifier.size(56.dp)
+            modifier = Modifier.size(buttonSize)
         ) {
-            Icon(imageVector = Icons.Filled.TakeoutDining, contentDescription = "Open Next", modifier = Modifier.size(28.dp))
+            Icon(imageVector = Icons.Filled.TakeoutDining, contentDescription = "Open Next", modifier = Modifier.size(iconSize))
         }
     }
     val listButton: @Composable () -> Unit = {
@@ -166,9 +170,9 @@ fun ColumnScope.InventoryResultContent(
                 containerColor = if (currentState.isAddingToList) Color.White.copy(alpha = blinkAlpha) else Color.White,
                 contentColor = DeepPurple
             ),
-            modifier = Modifier.size(56.dp)
+            modifier = Modifier.size(buttonSize)
         ) {
-            Icon(imageVector = Icons.Filled.AddShoppingCart, contentDescription = "Add to List", modifier = Modifier.size(28.dp))
+            Icon(imageVector = Icons.Filled.AddShoppingCart, contentDescription = "Add to List", modifier = Modifier.size(iconSize))
         }
     }
     val grocycodeButton: @Composable () -> Unit = {
@@ -178,14 +182,14 @@ fun ColumnScope.InventoryResultContent(
                 containerColor = Color.White,
                 contentColor = DeepPurple
             ),
-            modifier = Modifier.size(56.dp)
+            modifier = Modifier.size(buttonSize)
         ) {
-            Icon(imageVector = Icons.Filled.QrCode, contentDescription = "Show Grocycode", modifier = Modifier.size(28.dp))
+            Icon(imageVector = Icons.Filled.QrCode, contentDescription = "Show Grocycode", modifier = Modifier.size(iconSize))
         }
     }
 
     if (layout.twoPane) {
-        val wideButtons = LocalConfiguration.current.screenWidthDp >= 640
+        val wideButtons = LocalConfiguration.current.screenWidthDp >= 720
         TwoPane(
             modifier = Modifier.weight(1f),
             endScrolls = false,

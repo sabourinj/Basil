@@ -86,7 +86,8 @@ fun ColumnScope.SuccessResultContent(
                 SuccessSummary(currentState)
             },
             end = {
-                SuccessButtons(currentState, currentMode, actions, blinkAlpha, wrap = true)
+                // Bigger buttons when there's room: the Pi panel draws everything at 0.75 scale
+                SuccessButtons(currentState, currentMode, actions, blinkAlpha, wrap = true, buttonSize = if (layout.compactHeight) 64.dp else 80.dp)
                 Spacer(modifier = Modifier.height(32.dp))
                 footer()
             }
@@ -128,8 +129,10 @@ private fun ColumnScope.SuccessButtons(
     actions: SuccessActions,
     blinkAlpha: Float,
     wrap: Boolean,
-    topGap: Dp = 0.dp
+    topGap: Dp = 0.dp,
+    buttonSize: Dp = 64.dp
 ) {
+    val iconSize = buttonSize / 2
     val buttons: List<@Composable () -> Unit> = when {
         currentMode == AppMode.PURCHASE && currentState.currentStock > 0.0 -> buildList {
             // How many identical items were bought; only for a fresh purchase
@@ -138,12 +141,12 @@ private fun ColumnScope.SuccessButtons(
                 FilledIconButton(
                     onClick = actions.onChangeQuantity,
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = DeepPurple),
-                    modifier = Modifier.size(64.dp)
+                    modifier = Modifier.size(buttonSize)
                 ) {
                     val qty = currentState.addedAmount
                     Text(
                         text = "×" + (if (qty % 1.0 == 0.0) qty.toInt().toString() else qty.toString()),
-                        fontSize = 20.sp,
+                        fontSize = if (buttonSize > 64.dp) 24.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { contentDescription = "Change quantity" }
                     )
@@ -156,8 +159,8 @@ private fun ColumnScope.SuccessButtons(
                         containerColor = if (currentState.isPrinting) Color.White.copy(alpha = blinkAlpha) else Color.White,
                         contentColor = DeepPurple
                     ),
-                    modifier = Modifier.size(64.dp)
-                ) { Icon(imageVector = Icons.Filled.Print, contentDescription = "Print Label", modifier = Modifier.size(32.dp)) }
+                    modifier = Modifier.size(buttonSize)
+                ) { Icon(imageVector = Icons.Filled.Print, contentDescription = "Print Label", modifier = Modifier.size(iconSize)) }
             }
             add {
                 FilledIconButton(
@@ -166,15 +169,15 @@ private fun ColumnScope.SuccessButtons(
                         containerColor = if (currentState.isOpened) Color.White.copy(alpha = blinkAlpha) else Color.White,
                         contentColor = DeepPurple
                     ),
-                    modifier = Modifier.size(64.dp)
-                ) { Icon(imageVector = Icons.Filled.TakeoutDining, contentDescription = "Mark Opened", modifier = Modifier.size(32.dp)) }
+                    modifier = Modifier.size(buttonSize)
+                ) { Icon(imageVector = Icons.Filled.TakeoutDining, contentDescription = "Mark Opened", modifier = Modifier.size(iconSize)) }
             }
             if (currentState.lastScannedBarcode != null) add {
                 FilledIconButton(
                     onClick = actions.onLinkChild,
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = DeepPurple),
-                    modifier = Modifier.size(64.dp)
-                ) { Icon(imageVector = Icons.Filled.AddLink, contentDescription = "Link Child", modifier = Modifier.size(32.dp)) }
+                    modifier = Modifier.size(buttonSize)
+                ) { Icon(imageVector = Icons.Filled.AddLink, contentDescription = "Link Child", modifier = Modifier.size(iconSize)) }
             }
         }
         currentMode == AppMode.CONSUME && !currentState.isUndone -> buildList {
@@ -182,8 +185,8 @@ private fun ColumnScope.SuccessButtons(
                 FilledIconButton(
                     onClick = actions.onUndo,
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = DeepPurple),
-                    modifier = Modifier.size(64.dp)
-                ) { Icon(imageVector = Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo Consume", modifier = Modifier.size(32.dp)) }
+                    modifier = Modifier.size(buttonSize)
+                ) { Icon(imageVector = Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo Consume", modifier = Modifier.size(iconSize)) }
             }
             add {
                 FilledIconButton(
@@ -192,8 +195,8 @@ private fun ColumnScope.SuccessButtons(
                         containerColor = if (currentState.isAddingToList) Color.White.copy(alpha = blinkAlpha) else Color.White,
                         contentColor = DeepPurple
                     ),
-                    modifier = Modifier.size(64.dp)
-                ) { Icon(imageVector = Icons.Filled.AddShoppingCart, contentDescription = "Add to Shopping List", modifier = Modifier.size(32.dp)) }
+                    modifier = Modifier.size(buttonSize)
+                ) { Icon(imageVector = Icons.Filled.AddShoppingCart, contentDescription = "Add to Shopping List", modifier = Modifier.size(iconSize)) }
             }
             add {
                 FilledIconButton(
@@ -202,8 +205,8 @@ private fun ColumnScope.SuccessButtons(
                         containerColor = if (currentState.isDoNotBuySet) Color.White.copy(alpha = blinkAlpha) else Color.White,
                         contentColor = DeepPurple
                     ),
-                    modifier = Modifier.size(64.dp)
-                ) { Icon(imageVector = Icons.Filled.Block, contentDescription = "Mark Do Not Buy", modifier = Modifier.size(32.dp)) }
+                    modifier = Modifier.size(buttonSize)
+                ) { Icon(imageVector = Icons.Filled.Block, contentDescription = "Mark Do Not Buy", modifier = Modifier.size(iconSize)) }
             }
         }
         else -> return
@@ -213,8 +216,8 @@ private fun ColumnScope.SuccessButtons(
 
     if (topGap > 0.dp) Spacer(modifier = Modifier.height(topGap))
     if (wrap) {
-        // Four 64dp buttons need about 300dp; split two and two on narrower panes
-        val fitsOneRow = (LocalConfiguration.current.screenWidthDp - 72) / 2 >= buttons.size * (64 + gap.value.toInt())
+        // Four buttons need about 300-400dp; split two and two on narrower panes
+        val fitsOneRow = (LocalConfiguration.current.screenWidthDp - 72) / 2 >= buttons.size * (buttonSize.value.toInt() + gap.value.toInt())
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(16.dp),
