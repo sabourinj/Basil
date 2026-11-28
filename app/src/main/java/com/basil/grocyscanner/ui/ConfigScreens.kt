@@ -76,6 +76,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.basil.grocyscanner.BuildConfig
 import com.basil.grocyscanner.R
 import com.basil.grocyscanner.data.GrocyLocation
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.heightIn
 import com.basil.grocyscanner.ui.theme.DarkerHeaderPurple
 import com.basil.grocyscanner.ui.theme.DeepPurple
 import com.basil.grocyscanner.ui.theme.ErrorRed
@@ -275,6 +278,11 @@ fun SettingsScreen(
     onToggleVolumeScan: (Boolean) -> Unit,
     screenOrientation: ScreenOrientation,
     onScreenOrientationChange: (ScreenOrientation) -> Unit,
+    // Purchase location: null id is "Item defaults"; the name is what was saved, for
+    // showing a location that has since been deleted in Grocy
+    purchaseLocationId: Int? = null,
+    purchaseLocationName: String? = null,
+    onPurchaseLocationChange: (GrocyLocation?) -> Unit = {},
     viewModel: ScannerViewModel,
     onStartBatchMove: (Int, String) -> Unit,
     // Basil is Android's Home app (kiosk); offers the way back out
@@ -287,6 +295,7 @@ fun SettingsScreen(
     var showCreditsDialog by remember { mutableStateOf(false) }
     var showBatchModal by remember { mutableStateOf(false) }
     var showModelPicker by remember { mutableStateOf(false) }
+    var showPurchaseLocationPicker by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val locations by viewModel.locations.collectAsState()
 
@@ -368,6 +377,45 @@ fun SettingsScreen(
             isVolumeScanEnabled?.let {
                 Spacer(modifier = Modifier.height(8.dp))
                 SettingsSwitchRow("Volume Buttons Scan", it, onToggleVolumeScan)
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            // Where this device's purchases go
+            val purchaseLocation = purchaseLocationId?.let { id -> locations.find { it.id == id } }
+            val locationMissing = purchaseLocationId != null && purchaseLocation == null && locations.isNotEmpty()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth(0.8f)
+                    .clickable { showPurchaseLocationPicker = true }
+                    .padding(vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Purchase Location", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Text(
+                        text = when {
+                            purchaseLocationId == null -> "Item defaults"
+                            purchaseLocation != null -> purchaseLocation.name
+                            else -> purchaseLocationName ?: "Item defaults"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (locationMissing) ErrorRed else SuccessGreen,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 16.dp)
+                    )
+                }
+                if (locationMissing) {
+                    Text(
+                        "No longer in Grocy; using item defaults",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ErrorRed
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -487,6 +535,18 @@ fun SettingsScreen(
         }
     }
 
+    if (showPurchaseLocationPicker) {
+        PurchaseLocationPicker(
+            locations = locations,
+            currentId = purchaseLocationId,
+            onPick = { location ->
+                showPurchaseLocationPicker = false
+                onPurchaseLocationChange(location)
+            },
+            onDismiss = { showPurchaseLocationPicker = false }
+        )
+    }
+
     if (showBatchModal) {
         BatchMoveModal(
             locations = locations,
@@ -588,6 +648,66 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PurchaseLocationPicker(
+    locations: List<GrocyLocation>,
+    currentId: Int?,
+    onPick: (GrocyLocation?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = DeepPurple,
+            border = BorderStroke(2.dp, Color.White),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+                Text("Purchase Location", style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Where everything purchased on this device goes. Item defaults uses each product's own location.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.LightGray
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        PurchaseLocationOption("Item defaults", null, selected = currentId == null) { onPick(null) }
+                    }
+                    items(locations) { location ->
+                        PurchaseLocationOption(
+                            location.name,
+                            if (location.is_freezer == 1) "Freezer" else null,
+                            selected = location.id == currentId
+                        ) { onPick(location) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PurchaseLocationOption(label: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (selected) SuccessGreen else Color.White,
+            contentColor = DeepPurple
+        ),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    ) {
+        Text(label, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        detail?.let { Text(it) }
     }
 }
 

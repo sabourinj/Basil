@@ -198,6 +198,9 @@ class MainActivity : ComponentActivity() {
                 var volumeScanEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("VOLUME_KEY_SCAN", true)) }
                 var geminiModelState by remember { mutableStateOf(GeminiConfig.model(sharedPrefs)) }
                 var screenOrientation by remember { mutableStateOf(initialOrientation) }
+                // Purchase location (null: item defaults), saved per device
+                var purchaseLocationId by remember { mutableStateOf(savedPurchaseLocationId(sharedPrefs)) }
+                var purchaseLocationName by remember { mutableStateOf(sharedPrefs.getString(PURCHASE_LOCATION_NAME, null)) }
 
                 val hasCamera = remember { CameraScanning.hasCamera(this) }
                 // Asked on first run and again after logout. Installs from before camera
@@ -411,6 +414,22 @@ class MainActivity : ComponentActivity() {
                                     currentVm.startBatchMove(locId, locName)
                                     currentScreen = "scanner"
                                 },
+                                purchaseLocationId = purchaseLocationId,
+                                purchaseLocationName = purchaseLocationName,
+                                onPurchaseLocationChange = { location ->
+                                    purchaseLocationId = location?.id
+                                    purchaseLocationName = location?.name
+                                    sharedPrefs.edit {
+                                        if (location == null) {
+                                            remove(PURCHASE_LOCATION_ID)
+                                            remove(PURCHASE_LOCATION_NAME)
+                                        } else {
+                                            putInt(PURCHASE_LOCATION_ID, location.id)
+                                            putString(PURCHASE_LOCATION_NAME, location.name)
+                                        }
+                                    }
+                                    currentVm.setPurchaseLocationId(location?.id)
+                                },
                                 isDefaultHome = isDefaultHome,
                                 onOpenAndroidSettings = { openSystemSettings(Settings.ACTION_SETTINGS) },
                                 onChangeHomeApp = {
@@ -434,6 +453,8 @@ class MainActivity : ComponentActivity() {
                                     vibrationEnabled = true
                                     volumeScanEnabled = true
                                     geminiModelState = GeminiConfig.DEFAULT_MODEL
+                                    purchaseLocationId = null
+                                    purchaseLocationName = null
                                     cameraScanEnabled = false
                                     currentScreen = if (hasCamera) "scanner_choice" else "unconfigured"
                                 },
@@ -444,6 +465,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun savedPurchaseLocationId(prefs: android.content.SharedPreferences): Int? =
+        prefs.getInt(PURCHASE_LOCATION_ID, -1).takeIf { it >= 0 }
+
+    private companion object {
+        const val PURCHASE_LOCATION_ID = "PURCHASE_LOCATION_ID"
+        const val PURCHASE_LOCATION_NAME = "PURCHASE_LOCATION_NAME"
     }
 
     private fun initializeApi(url: String, token: String, geminiKey: String?) {
@@ -493,7 +522,7 @@ class MainActivity : ComponentActivity() {
                 geminiKey,
                 EnrichmentScheduler(applicationContext),
                 GeminiConfig.model(SecurePrefs.get(this@MainActivity))
-            )
+            ).apply { setPurchaseLocationId(savedPurchaseLocationId(SecurePrefs.get(this@MainActivity))) }
         }
     }
 

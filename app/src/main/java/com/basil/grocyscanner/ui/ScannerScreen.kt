@@ -106,6 +106,10 @@ fun GrocyScannerApp(
 ) {
     val state by viewModel.state.collectAsState()
     val currentMode by viewModel.currentMode.collectAsState()
+    val purchaseLocationId by viewModel.purchaseLocationId.collectAsState()
+    val locations by viewModel.locations.collectAsState()
+    // Null with "Item defaults", or when the chosen location is gone from Grocy
+    val purchaseLocationName = purchaseLocationId?.let { id -> locations.find { it.id == id }?.name }
     val context = LocalContext.current
     // Phone column, or two panes side by side on wide screens; thinner bars when short
     val layout = rememberScreenLayout()
@@ -398,6 +402,8 @@ fun GrocyScannerApp(
             when (val currentState = state) {
                 is ScannerViewModel.AppState.Idle -> {
                     ReadyToScanBox(onCameraScan = cameraScan, cameraToggles = boxCameraToggles)
+                    // Purchase location setting: says where purchases will go
+                    if (currentMode == AppMode.PURCHASE) purchaseLocationName?.let { LocationChip(it, large = layout.roomy) }
                 }
                 is ScannerViewModel.AppState.BatchMoveActive -> {
                     val destination: @Composable ColumnScope.() -> Unit = {
@@ -450,6 +456,7 @@ fun GrocyScannerApp(
                         product = currentState.product,
                         estimatedPrice = currentState.estimatedPrice,
                         scanErrorTrigger = currentState.scanErrorTrigger,
+                        defaultDays = currentState.shelfLifeDays,
                         onSubmit = { date ->
                             viewModel.confirmAction(currentState.product.id, currentState.amount, date, currentState.estimatedPrice, currentState.autoPrint)
                         },

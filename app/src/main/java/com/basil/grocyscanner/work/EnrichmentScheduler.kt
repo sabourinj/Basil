@@ -22,7 +22,9 @@ data class EnrichmentRequest(
     // The purchase was booked without a best-before date (no shelf life known yet)
     val needsBestBefore: Boolean,
     // The stock entry the purchase created, so price and date can be written onto it
-    val stockId: String?
+    val stockId: String?,
+    // The stock went into a freezer (Purchase location), so its date uses the frozen shelf life
+    val inFreezer: Boolean = false
 )
 
 class EnrichmentScheduler(context: Context) {
@@ -42,7 +44,8 @@ class EnrichmentScheduler(context: Context) {
                     EnrichmentWorker.KEY_IS_NEW to request.isNewProduct,
                     EnrichmentWorker.KEY_NEEDS_PRICE to request.needsPrice,
                     EnrichmentWorker.KEY_NEEDS_BEST_BEFORE to request.needsBestBefore,
-                    EnrichmentWorker.KEY_STOCK_ID to request.stockId
+                    EnrichmentWorker.KEY_STOCK_ID to request.stockId,
+                    EnrichmentWorker.KEY_IN_FREEZER to request.inFreezer
                 )
             )
             .setConstraints(networkConstraint)

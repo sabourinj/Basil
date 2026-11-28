@@ -30,7 +30,10 @@ data class ProductDetails(
     val no_own_stock: Int? = 0,
     val qu_id_purchase: Int? = null,
     val qu_id_stock: Int? = null,
-    val qu_factor_purchase_to_stock: Double? = null
+    val qu_factor_purchase_to_stock: Double? = null,
+    // Shelf life once frozen (0 = not set), and whether it shouldn't be frozen at all
+    val default_best_before_days_after_freezing: Int = 0,
+    val should_not_be_frozen: Int? = 0
 )
 
 // One row of GET /stock: a product that currently has stock
@@ -58,7 +61,9 @@ data class BarcodeDetails(
 
 data class GrocyLocation(
     val id: Int,
-    val name: String
+    val name: String,
+    // 1 for a freezer: stock put here gets the product's days-after-freezing
+    val is_freezer: Int? = 0
 )
 
 data class GrocyProductGroup(

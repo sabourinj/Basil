@@ -44,6 +44,7 @@ class EnrichmentWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val needsPrice = inputData.getBoolean(KEY_NEEDS_PRICE, false)
         val needsBestBefore = inputData.getBoolean(KEY_NEEDS_BEST_BEFORE, false)
         val stockId = inputData.getString(KEY_STOCK_ID)
+        val inFreezer = inputData.getBoolean(KEY_IN_FREEZER, false)
 
         val prefs = SecurePrefs.get(applicationContext)
         val url = prefs.getString("API_URL", null)
@@ -56,7 +57,7 @@ class EnrichmentWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val api = NetworkClient.create(url, token)
 
         return try {
-            enrich(api, geminiKey, GeminiConfig.model(prefs), productId, isNew, needsPrice, needsBestBefore, stockId)
+            enrich(api, geminiKey, GeminiConfig.model(prefs), productId, isNew, needsPrice, needsBestBefore, stockId, inFreezer)
             Result.success()
         } catch (e: IOException) {
             retryOrGiveUp(e)
@@ -84,7 +85,8 @@ class EnrichmentWorker(context: Context, params: WorkerParameters) : CoroutineWo
         isNew: Boolean,
         needsPrice: Boolean,
         needsBestBefore: Boolean,
-        stockId: String?
+        stockId: String?,
+        inFreezer: Boolean = false
     ) {
         // All four lookups at once; the open purchase sheet is waiting on this job.
         // The product list is fetched once and reused for parent matching: jobs
@@ -133,6 +135,13 @@ class EnrichmentWorker(context: Context, params: WorkerParameters) : CoroutineWo
             }
         } else if (needsBestBefore && product.default_best_before_days > 0) {
             shelfLifeDays = product.default_best_before_days
+        }
+        // Stock put in a freezer by the Purchase location setting: the frozen shelf life
+        // when there is one, as Grocy does. Only the date; the entry's location stays.
+        if (inFreezer) {
+            val frozenDays = if (needsShelfLife) json.optInt("default_best_before_days_after_freezing", 0)
+                else product.default_best_before_days_after_freezing
+            if (frozenDays > 0) shelfLifeDays = frozenDays
         }
 
         // 2. Parent product
@@ -203,6 +212,7 @@ class EnrichmentWorker(context: Context, params: WorkerParameters) : CoroutineWo
         const val KEY_NEEDS_PRICE = "needs_price"
         const val KEY_NEEDS_BEST_BEFORE = "needs_best_before"
         const val KEY_STOCK_ID = "stock_id"
+        const val KEY_IN_FREEZER = "in_freezer"
 
         suspend fun askGemini(geminiKey: String, modelName: String, prompt: String): JSONObject {
             val model = GenerativeModel(

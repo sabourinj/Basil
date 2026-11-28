@@ -51,13 +51,15 @@ fun ExpirationDatePrompt(
     product: ProductDetails,
     estimatedPrice: Double?,
     scanErrorTrigger: Long = 0L,
+    // Where the date starts: the product's shelf life, or its frozen one going into a freezer
+    defaultDays: Int = product.default_best_before_days,
     onSubmit: (String) -> Unit,
     onCancel: () -> Unit
 ) {
     var selectedCalendar by remember {
         mutableStateOf(Calendar.getInstance().apply {
-            if (product.default_best_before_days > 0) {
-                add(Calendar.DAY_OF_YEAR, product.default_best_before_days)
+            if (defaultDays > 0) {
+                add(Calendar.DAY_OF_YEAR, defaultDays)
             }
         })
     }

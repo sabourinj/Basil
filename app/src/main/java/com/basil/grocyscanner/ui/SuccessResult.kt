@@ -17,7 +17,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material.icons.filled.AddLink
 import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.Block
@@ -121,6 +127,53 @@ private fun ColumnScope.SuccessSummary(currentState: ScannerViewModel.AppState.S
     currentState.parentStock?.let {
         Spacer(modifier = Modifier.height(8.dp))
         ParentStockBadge(it)
+    }
+
+    // Purchase location setting: where this stock went
+    currentState.stockLocationName?.let { LocationChip(it, large = large) }
+    if (currentState.freezeWarning) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(imageVector = Icons.Filled.WarningAmber, contentDescription = null, tint = WarningAmber, modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                "This product is marked \"should not be frozen\"",
+                style = MaterialTheme.typography.bodyMedium,
+                color = WarningAmber,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+private val WarningAmber = Color(0xFFFFC107)
+
+/** "→ Garage Freezer": where purchases go (or went) under the Purchase location setting. */
+@Composable
+fun LocationChip(name: String, large: Boolean = false) {
+    Spacer(modifier = Modifier.height(12.dp))
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = Color.White.copy(alpha = 0.12f),
+        contentColor = Color.White
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = "Purchases go to",
+                tint = SuccessGreen,
+                modifier = Modifier.size(if (large) 22.dp else 18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                name,
+                style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 

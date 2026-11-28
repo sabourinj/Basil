@@ -78,7 +78,12 @@ Skip this if you scan with the phone camera or a USB/Bluetooth scanner (see belo
 ### 4. USB / Bluetooth Scanners (keyboard mode)
 No intent setup needed. This also works for scanner devices set to keystroke output instead of an intent. Set the scanner to its keyboard (HID) mode with an **Enter** (or Tab) suffix, and scan. Basil tells a scanner from someone typing by speed: the whole code must arrive with less than 50 ms between characters. While a text field is open (a quantity, a date, the Grocy URL), keys go to the field as usual. If scans are ignored, check the scanner isn't set to a slow "inter-character delay" and that it sends Enter after each code.
 
-### 5. Kiosk / Auto-Launch (optional)
+### 5. Purchase Location (optional)
+By default (**Item defaults**), purchased stock goes to each product's own default location in Grocy. In **Settings > Purchase Location** you can instead pick one Grocy location for everything purchased on *this device*, e.g. a scanner by the garage freezer that always books into "Garage Freezer". It applies to Purchase mode and to scan-to-purchase while shopping, and only sets where that stock entry goes; products' default locations in Grocy are left alone, and new products still get your usual default location. A "→ Garage Freezer" chip on the scan screen and the result shows it's on.
+
+If the chosen location is a freezer in Grocy, the due date uses the product's *days after freezing* when it has one, as Grocy's own purchase page does. Products marked *should not be frozen* are still added, with a warning. If the location is deleted in Grocy, Basil falls back to item defaults and says so in Settings.
+
+### 6. Kiosk / Auto-Launch (optional)
 For a wall-mounted or fridge-side screen that should always show Basil:
 * **Home app:** In Android's **Settings > Apps > Default apps > Home app**, pick **Basil**. It then opens on startup and whenever Home is pressed. Basil's Settings shows a **Change Home App** button while it's the Home app, and an **Android Settings** button for getting to the rest of the device.
 * **App pinning (optional):** Turn on **Settings > Security > App pinning** to keep Basil on screen until it's unpinned.
