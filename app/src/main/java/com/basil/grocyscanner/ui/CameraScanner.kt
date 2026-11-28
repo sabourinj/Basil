@@ -482,7 +482,7 @@ fun ScannerChoiceScreen(onChoose: (useCamera: Boolean) -> Unit) {
         Text("How will you scan?", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            "Basil works with a scanner device's built-in barcode reader, or with this phone's camera. To change this later, use Logout / Disconnect in Settings.",
+            "Basil works with a scanner device's built-in barcode reader, a USB or Bluetooth barcode scanner, or this phone's camera. To change this later, use Logout / Disconnect in Settings.",
             textAlign = TextAlign.Center,
             color = Color.LightGray
         )
@@ -494,7 +494,7 @@ fun ScannerChoiceScreen(onChoose: (useCamera: Boolean) -> Unit) {
         )
         Spacer(modifier = Modifier.height(16.dp))
         ScannerChoiceCard(
-            title = "Built-in scanner",
+            title = "Hardware scanner (built-in or USB)",
             icon = Icons.Filled.QrCodeScanner,
             onClick = { onChoose(false) }
         )

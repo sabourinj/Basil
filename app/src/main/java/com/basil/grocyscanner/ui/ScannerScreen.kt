@@ -157,12 +157,14 @@ fun GrocyScannerApp(
         }
     }
 
+    // Null on devices with nothing to vibrate, like a Raspberry Pi
     val systemVibrator = remember {
-        val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-        vibratorManager.defaultVibrator
+        (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)
+            ?.defaultVibrator
+            ?.takeIf { it.hasVibrator() }
     }
     fun vibrate(effect: VibrationEffect) {
-        if (vibrationOn) systemVibrator.vibrate(effect)
+        if (vibrationOn) systemVibrator?.vibrate(effect)
     }
 
     var showClearCompleted by remember { mutableStateOf(false) }

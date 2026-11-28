@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -85,6 +86,41 @@ class MainActivity : ComponentActivity() {
         return super.onKeyUp(keyCode, event)
     }
 
+    // USB and Bluetooth scanners that type like a keyboard. Set from Compose: listening
+    // whenever Basil isn't using the camera, with scans going where broadcast scans go.
+    @Volatile private var onWedgeScan: ((String) -> Unit)? = null
+    private val keyboardWedge = KeyboardWedge(onScan = { code -> onWedgeScan?.invoke(code) })
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (onWedgeScan != null && wedgeKey(event)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** True when the keyboard wedge used this key, so nothing else should see it. */
+    private fun wedgeKey(event: KeyEvent): Boolean {
+        val isDown = when (event.action) {
+            KeyEvent.ACTION_DOWN -> true
+            KeyEvent.ACTION_UP -> false
+            else -> return false
+        }
+        val key = when (event.keyCode) {
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_TAB -> KeyboardWedge.Key.End
+            else -> {
+                // Already shifted, so Grocycodes and QR payloads keep their case and symbols
+                val unicode = event.unicodeChar
+                if (unicode != 0 && unicode and KeyCharacterMap.COMBINING_ACCENT == 0 &&
+                    !Character.isISOControl(unicode) && Character.isBmpCodePoint(unicode)
+                ) KeyboardWedge.Key.Char(unicode.toChar()) else KeyboardWedge.Key.Other
+            }
+        }
+        // A held key repeats; scanners never do that, so leave repeats alone
+        if (isDown && event.repeatCount > 0) return key is KeyboardWedge.Key.Char && !textFieldFocused()
+        return keyboardWedge.onKey(key, isDown, event.eventTime, textFieldFocused())
+    }
+
+    /** Whether the focused view takes typing: a Compose text field or a classic EditText. */
+    private fun textFieldFocused(): Boolean = currentFocus?.onCheckIsTextEditor() == true
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(
@@ -146,7 +182,8 @@ class MainActivity : ComponentActivity() {
                     currentScreen = "scanner_choice"
                 }
 
-                // Every scan lands here, from the hardware scanner's broadcast or the camera
+                // Every scan lands here, from the hardware scanner's broadcast, a USB or
+                // Bluetooth scanner typing like a keyboard, or the camera
                 fun handleScan(scannedText: String, fromHardware: Boolean) {
                     when (currentScreen) {
                         "scanner_choice" -> {
@@ -197,6 +234,13 @@ class MainActivity : ComponentActivity() {
                         if (cameraScanEnabled) { code -> handleScan(code, fromHardware = false) } else null
                     val volumeKeysActive = cameraScanEnabled && volumeScanEnabled && currentScreen == "scanner"
                     SideEffect { volumeKeysScan = volumeKeysActive }
+
+                    // Without the camera, USB/Bluetooth keyboard-style scanners count as the
+                    // hardware scanner too, so they also answer "How will you scan?"
+                    val wedgeActive = !cameraScanEnabled
+                    SideEffect {
+                        onWedgeScan = if (wedgeActive) { code -> handleScan(code, fromHardware = true) } else null
+                    }
 
                     DisposableEffect(lifecycleOwner, currentScreen) {
                         val receiver = object : BroadcastReceiver() {
