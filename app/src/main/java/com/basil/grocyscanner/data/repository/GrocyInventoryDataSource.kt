@@ -357,7 +357,8 @@ class GrocyInventoryDataSource(
             category = draft.category,
             quantity = 0,
             unit = draft.unit,
-            lowStockThreshold = draft.lowStockThreshold,
+            // No minimum: a scanned product only warns about low stock once someone sets one
+            lowStockThreshold = 0,
             notes = draft.notes,
         )
         return if (saved.isSuccess) BasilLookupProduct(imageUrl = draft.imageUrl) else null

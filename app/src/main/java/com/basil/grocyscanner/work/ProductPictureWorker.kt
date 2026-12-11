@@ -83,15 +83,17 @@ class ProductPictureWorker(context: Context, params: WorkerParameters) : Corouti
             .header("GROCY-API-KEY", token)
             .put(jpeg.toRequestBody("application/octet-stream".toMediaType()))
             .build()
-        client.newCall(put).execute().use { if (!it.isSuccessful) throw IOException("HTTP ${it.code} uploading the picture") }
+        client.newCall(put).execute().use { if (!it.isSuccessful) throw IOException("HTTP ${it.code} uploading the picture: ${it.body?.string()?.take(500)}") }
 
         val name = JSONObject().put("picture_file_name", fileName).toString()
         val update = Request.Builder()
             .url("${apiBase}objects/products/$productId")
             .header("GROCY-API-KEY", token)
-            .put(name.toRequestBody("application/json".toMediaType()))
+            // As bytes: a String body gets "; charset=utf-8" added, and Grocy rejects
+            // any Content-Type but exactly application/json
+            .put(name.toByteArray(Charsets.UTF_8).toRequestBody("application/json".toMediaType()))
             .build()
-        client.newCall(update).execute().use { if (!it.isSuccessful) throw IOException("HTTP ${it.code} naming the picture") }
+        client.newCall(update).execute().use { if (!it.isSuccessful) throw IOException("HTTP ${it.code} naming the picture: ${it.body?.string()?.take(500)}") }
     }
 
     companion object {

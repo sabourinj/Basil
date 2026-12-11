@@ -138,7 +138,7 @@ fun BasilShell(
         productTarget = ProductTarget.Scanned(code)
     }
     LaunchedEffect(inventoryScans) { inventoryScans?.collect { searchFromScan(it) } }
-    LaunchedEffect(stockScans) { stockScans?.collect { productTarget = ProductTarget.Scanned(it) } }
+    LaunchedEffect(stockScans) { stockScans?.collect { productTarget = ProductTarget.Scanned(it, fromScanScreen = true) } }
     var showTransferPicker by remember { mutableStateOf(false) }
     var confirmDiscardAudit by remember { mutableStateOf(false) }
     val audit by viewModel.audit.collectAsStateWithLifecycle()

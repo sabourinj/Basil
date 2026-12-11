@@ -76,7 +76,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -99,7 +98,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -499,14 +503,16 @@ private fun ViewfinderCard(
     linkingProduct: String?,
     onScan: (String) -> Unit,
 ) {
+    // Black only frames a camera picture; a scanner-only device shows its messages
+    // straight on the page, and steps aside while a status takes the middle
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
-            .background(Color.Black),
+            .then(if (hasCameraScanning) Modifier.background(Color.Black) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         when {
-            !hasCameraScanning -> CardMessage(
+            !hasCameraScanning -> if (loading == null) CardMessage(
                 icon = Icons.Filled.QrCodeScanner,
                 title = "Ready to scan",
                 body = "Use this device's scanner, or a USB or Bluetooth barcode scanner",
@@ -554,7 +560,7 @@ private fun ViewfinderCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.6f)),
+                    .then(if (hasCameraScanning) Modifier.background(Color.Black.copy(alpha = 0.6f)) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -707,23 +713,20 @@ private fun ResultSheet(
             .heightIn(max = maxHeight),
     ) {
         Column {
-            // Counts down to the scanner being ready again
-            val autoReset = when (state) {
-                is AppState.Success -> true
-                is AppState.Error -> currentMode == AppMode.CONSUME || currentMode == AppMode.BATCH_MOVE
-                else -> false
-            }
-            if (autoReset) {
-                CountdownBar(
+            // Counts down to the scanner being ready again, as a ring around the close button.
+            // Linking waits for its second scan, so it doesn't.
+            val autoReset = state is AppState.Success || state is AppState.Error
+            val countdown = if (autoReset) {
+                rememberCountdown(
                     durationMillis = resetDurationSeconds * 1000L,
                     restartKey = state,
                     paused = countdownPaused,
-                    color = accent,
                     onDone = { viewModel.resetState() },
                 )
             } else {
-                Spacer(modifier = Modifier.height(4.dp))
+                null
             }
+            Spacer(modifier = Modifier.height(4.dp))
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
@@ -731,7 +734,7 @@ private fun ResultSheet(
                     .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = if (state is AppState.Error) 12.dp else 16.dp),
             ) {
                 when (state) {
-                    is AppState.Success -> SuccessSheetContent(state, currentMode, viewModel, onChangeQuantity)
+                    is AppState.Success -> SuccessSheetContent(state, currentMode, viewModel, onChangeQuantity, countdown)
                     is AppState.LinkingChild -> {
                         SheetCloseRow(title = "Link a single item", onClose = { viewModel.resetState() })
                         Text(
@@ -751,9 +754,7 @@ private fun ResultSheet(
                                 color = Color.White,
                                 modifier = Modifier.weight(1f),
                             )
-                            IconButton(onClick = { viewModel.resetState() }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Dismiss")
-                            }
+                            CountdownCloseButton(countdown, ErrorRed) { viewModel.resetState() }
                         }
                     }
                     else -> {}
@@ -784,6 +785,7 @@ private fun ColumnScope.SuccessSheetContent(
     currentMode: AppMode,
     viewModel: ScannerViewModel,
     onChangeQuantity: () -> Unit,
+    countdown: (() -> Float)?,
 ) {
     val product: ProductDetails? = state.product
     val accent = currentMode.accent()
@@ -806,9 +808,7 @@ private fun ColumnScope.SuccessSheetContent(
                 }
             }
         }
-        IconButton(onClick = { viewModel.resetState() }) {
-            Icon(Icons.Filled.Close, contentDescription = "Dismiss")
-        }
+        CountdownCloseButton(countdown, accent) { viewModel.resetState() }
     }
     state.parentStock?.let {
         Spacer(modifier = Modifier.height(8.dp))
@@ -883,13 +883,12 @@ private class SheetAction(
 )
 
 @Composable
-private fun CountdownBar(
+private fun rememberCountdown(
     durationMillis: Long,
     restartKey: Any?,
     paused: Boolean,
-    color: Color,
     onDone: () -> Unit,
-) {
+): () -> Float {
     val progress = remember(restartKey) { Animatable(1f) }
     val currentOnDone by rememberUpdatedState(onDone)
     LaunchedEffect(restartKey, paused) {
@@ -901,13 +900,42 @@ private fun CountdownBar(
         progress.animateTo(0f, tween(durationMillis = remaining.toInt().coerceAtLeast(1), easing = LinearEasing))
         currentOnDone()
     }
-    LinearProgressIndicator(
-        progress = { progress.value },
-        color = color,
-        trackColor = Color.Transparent,
-        drawStopIndicator = {},
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(4.dp),
-    )
+    return { progress.value }
+}
+
+/**
+ * The result card's close button. With a [countdown] (1 down to 0), a ring around the
+ * X empties as the card's time runs out, clockwise from the top.
+ */
+@Composable
+private fun CountdownCloseButton(countdown: (() -> Float)?, color: Color, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = if (countdown == null) Modifier else Modifier.drawBehind {
+            val stroke = 2.5.dp.toPx()
+            val diameter = 36.dp.toPx()
+            val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+            val arcSize = Size(diameter, diameter)
+            drawArc(
+                color = color.copy(alpha = 0.18f),
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke),
+            )
+            drawArc(
+                color = color,
+                startAngle = -90f,
+                sweepAngle = 360f * countdown(),
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+        },
+    ) {
+        Icon(Icons.Filled.Close, contentDescription = "Dismiss")
+    }
 }

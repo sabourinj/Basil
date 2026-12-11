@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Place
@@ -77,6 +79,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.basil.grocyscanner.BuildConfig
 import com.basil.grocyscanner.ScreenOrientation
+import com.basil.grocyscanner.ScreenTimeout
+import com.basil.grocyscanner.ui.components.ChoiceRow
+import com.basil.grocyscanner.ui.components.FitText
 import com.basil.grocyscanner.ui.BasilUiState
 import com.basil.grocyscanner.data.GeminiModelOption
 import com.basil.grocyscanner.data.GrocyLocation
@@ -112,6 +117,8 @@ class DeviceSettings(
     val onUseCameraChange: (Boolean) -> Unit,
     val screenOrientation: ScreenOrientation,
     val onScreenOrientationChange: (ScreenOrientation) -> Unit,
+    val screenTimeout: ScreenTimeout,
+    val onScreenTimeoutChange: (ScreenTimeout) -> Unit,
     // A dedicated scanner (PDA): only the Scan screen, without the tab bar
     val isScanOnly: Boolean,
     val onToggleScanOnly: (Boolean) -> Unit,
@@ -143,6 +150,7 @@ fun SettingsScreen(
 ) {
     var showModelPicker by remember { mutableStateOf(false) }
     var showDeviceLocationPicker by remember { mutableStateOf(false) }
+    var showScreenTimeoutPicker by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
     var confirmDisconnect by remember { mutableStateOf(false) }
     var confirmForgetGemini by remember { mutableStateOf(false) }
@@ -188,6 +196,7 @@ fun SettingsScreen(
                         Button(
                             onClick = onRefreshBackend,
                             enabled = !uiState.isRefreshingBackend,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -203,19 +212,20 @@ fun SettingsScreen(
                                 Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Sync now")
+                            FitText("Sync now")
                         }
                         OutlinedButton(
                             onClick = { confirmDisconnect = true },
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp),
                         ) {
                             Icon(Icons.Default.LinkOff, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Disconnect")
+                            FitText("Disconnect")
                         }
                     }
                 }
@@ -356,6 +366,14 @@ fun SettingsScreen(
                     RowDivider()
                     OrientationRow(device.screenOrientation, device.onScreenOrientationChange)
                     RowDivider()
+                    ValueRow(
+                        icon = Icons.Default.LightMode,
+                        title = "Screen timeout",
+                        subtitle = "How long the screen stays on without use while Basil is open",
+                        value = device.screenTimeout.label,
+                        onClick = { showScreenTimeoutPicker = true },
+                    )
+                    RowDivider()
                     NavRow(
                         icon = Icons.Default.Settings,
                         title = "Android settings",
@@ -436,6 +454,35 @@ fun SettingsScreen(
             onDismiss = { showModelPicker = false },
         )
     }
+    if (showScreenTimeoutPicker) {
+        AlertDialog(
+            onDismissRequest = { showScreenTimeoutPicker = false },
+            title = { Text("Screen timeout") },
+            text = {
+                Column {
+                    Text(
+                        "While Basil is open, the screen stays on this long after the last touch or scan. Device setting leaves it to Android.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    ScreenTimeout.entries.forEach { option ->
+                        ChoiceRow(
+                            label = option.label,
+                            selected = option == device.screenTimeout,
+                            onClick = {
+                                showScreenTimeoutPicker = false
+                                device.onScreenTimeoutChange(option)
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { showScreenTimeoutPicker = false }) { Text("Cancel") } },
+        )
+    }
+
     if (showDeviceLocationPicker) {
         DeviceLocationPicker(
             locations = device.locations,
@@ -588,27 +635,31 @@ private fun ValueRow(
     subtitleColor: Color? = null,
     valueColor: Color? = null,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        RowIcon(icon)
-        RowText(title, subtitle, subtitleColor, modifier = Modifier.weight(1f))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleSmall,
-            color = valueColor ?: MaterialTheme.colorScheme.secondary,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier.widthIn(max = 160.dp),
-        )
+    BoxWithConstraints {
+        // A small screen (a PDA) gives the title most of the row and lets the value wrap
+        val narrow = maxWidth < 360.dp
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            RowIcon(icon)
+            RowText(title, subtitle, subtitleColor, modifier = Modifier.weight(1f))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall,
+                color = valueColor ?: MaterialTheme.colorScheme.secondary,
+                fontWeight = FontWeight.Bold,
+                maxLines = if (narrow) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = if (narrow) Modifier.weight(0.6f, fill = false) else Modifier.widthIn(max = 160.dp),
+            )
+        }
     }
 }
 
@@ -666,21 +717,11 @@ private fun OrientationRow(current: ScreenOrientation, onChange: (ScreenOrientat
         }
         Spacer(modifier = Modifier.height(10.dp))
         val options = ScreenOrientation.entries
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 38.dp),
-        ) {
-            options.forEachIndexed { index, option ->
-                SegmentedButton(
-                    selected = option == current,
-                    onClick = { onChange(option) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                ) {
-                    Text(option.label, maxLines = 1)
-                }
-            }
-        }
+        ChoiceSegments(
+            labels = options.map { it.label },
+            selectedIndex = options.indexOf(current),
+            onSelect = { onChange(options[it]) },
+        )
     }
 }
 
@@ -708,22 +749,12 @@ private fun UnknownLookupRow(current: UnknownBarcodeLookup, onChange: (UnknownBa
         }
         Spacer(modifier = Modifier.height(10.dp))
         val options = UnknownBarcodeLookup.entries
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 38.dp)
-                .testTag("settings_lookup_choice"),
-        ) {
-            options.forEachIndexed { index, option ->
-                SegmentedButton(
-                    selected = option == current,
-                    onClick = { onChange(option) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                ) {
-                    Text(option.label, maxLines = 1)
-                }
-            }
-        }
+        ChoiceSegments(
+            labels = options.map { it.label },
+            selectedIndex = options.indexOf(current),
+            onSelect = { onChange(options[it]) },
+            modifier = Modifier.testTag("settings_lookup_choice"),
+        )
     }
 }
 
@@ -745,19 +776,39 @@ private fun ScannerChoiceRow(useCamera: Boolean, onChange: (Boolean) -> Unit) {
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 38.dp)
-                .testTag("settings_scanner_choice"),
-        ) {
-            listOf(true to "Camera", false to "Barcode scanner").forEachIndexed { index, (camera, label) ->
+        ChoiceSegments(
+            labels = listOf("Camera", "Barcode scanner"),
+            selectedIndex = if (useCamera) 0 else 1,
+            onSelect = { onChange(it == 0) },
+            modifier = Modifier.testTag("settings_scanner_choice"),
+        )
+    }
+}
+
+/**
+ * A pick-one row of segments, indented under its setting's title. Where a segment is
+ * too narrow for its label and the selected tick (a small screen), the tick goes, the
+ * fill still marks the choice, and a label that's still too long shrinks to fit.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChoiceSegments(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = Modifier.padding(start = 38.dp)) {
+        val roomy = maxWidth / labels.size >= 120.dp
+        SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
+            labels.forEachIndexed { index, label ->
                 SegmentedButton(
-                    selected = useCamera == camera,
-                    onClick = { onChange(camera) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                    selected = index == selectedIndex,
+                    onClick = { onSelect(index) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = labels.size),
+                    icon = { if (roomy) SegmentedButtonDefaults.Icon(active = index == selectedIndex) },
                 ) {
-                    Text(label, maxLines = 1)
+                    FitText(label)
                 }
             }
         }

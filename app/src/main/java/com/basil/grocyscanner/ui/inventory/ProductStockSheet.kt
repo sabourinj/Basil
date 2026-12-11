@@ -57,7 +57,12 @@ sealed interface ProductTarget {
     data class Picked(val productId: Int, val name: String) : ProductTarget
 
     /** Scanned or typed into the search. */
-    data class Scanned(val barcode: String) : ProductTarget
+    data class Scanned(
+        val barcode: String,
+        // Scanned on the Scan screen (Scan only's Stock mode), which shows a failed
+        // lookup itself: the sheet then just closes instead of repeating it
+        val fromScanScreen: Boolean = false,
+    ) : ProductTarget
 }
 
 /** A −/+ stepper for the product at one location. */
@@ -105,6 +110,12 @@ fun ProductStockSheet(
     val close = {
         scanner.resetState()
         onDismiss()
+    }
+    val errorsOnScanScreen = (target as? ProductTarget.Scanned)?.fromScanScreen == true
+    if (errorsOnScanScreen && state is AppState.Error) {
+        // Closes without clearing the error, so the Scan screen's own card shows it
+        LaunchedEffect(Unit) { onDismiss() }
+        return
     }
 
     ModalBottomSheet(

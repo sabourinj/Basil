@@ -7,9 +7,12 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
+import android.view.WindowManager
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -118,7 +121,36 @@ class MainActivity : ComponentActivity() {
     @Volatile private var onWedgeScan: ((String) -> Unit)? = null
     private val keyboardWedge = KeyboardWedge(onScan = { code -> onWedgeScan?.invoke(code) })
 
+    // The Screen timeout setting: Basil holds the screen on for this long after the last
+    // touch, key or scan, then hands back to the device's own timeout
+    private var screenTimeout = ScreenTimeout.DEVICE
+    private val screenHandler = Handler(Looper.getMainLooper())
+    private val releaseScreen = Runnable { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+
+    private fun noteScreenActivity() {
+        screenHandler.removeCallbacks(releaseScreen)
+        val hold = screenTimeout.holdMillis
+        if (hold == null) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            return
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (hold != Long.MAX_VALUE) screenHandler.postDelayed(releaseScreen, hold)
+    }
+
+    private fun applyScreenTimeout(timeout: ScreenTimeout) {
+        screenTimeout = timeout
+        noteScreenActivity()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        noteScreenActivity()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // A keyboard-style scanner's keys never reach onUserInteraction
+        noteScreenActivity()
         if (onWedgeScan != null && wedgeKey(event)) return true
         return super.dispatchKeyEvent(event)
     }
@@ -173,6 +205,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         isDefaultHome = checkDefaultHome()
         homeBackCallback.isEnabled = isDefaultHome
+        noteScreenActivity()
     }
 
     /** Opens a system settings screen; false if this device doesn't have it. */
@@ -206,6 +239,8 @@ class MainActivity : ComponentActivity() {
         // so scans, results and open prompts survive it
         val initialOrientation = ScreenOrientation.load(sharedPrefs, this)
         requestedOrientation = initialOrientation.activityValue
+        val initialScreenTimeout = ScreenTimeout.load(sharedPrefs)
+        screenTimeout = initialScreenTimeout
 
         if (!savedUrl.isNullOrBlank() && !savedToken.isNullOrBlank()) {
             val aiKeyToUse = if (sharedPrefs.getBoolean("AI_ENABLED", false)) geminiKey else null
@@ -240,6 +275,7 @@ class MainActivity : ComponentActivity() {
                 var volumeScanEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("VOLUME_KEY_SCAN", true)) }
                 var geminiModelState by remember { mutableStateOf(GeminiConfig.model(sharedPrefs)) }
                 var screenOrientation by remember { mutableStateOf(initialOrientation) }
+                var screenTimeoutState by remember { mutableStateOf(initialScreenTimeout) }
                 // Device location (null: item defaults), saved per device
                 var deviceLocationId by remember { mutableStateOf(savedDeviceLocationId(sharedPrefs)) }
                 var deviceLocationName by remember { mutableStateOf(sharedPrefs.getString(PURCHASE_LOCATION_NAME, null)) }
@@ -349,6 +385,8 @@ class MainActivity : ComponentActivity() {
                             override fun onReceive(context: Context?, intent: Intent?) {
                                 val scannedText = intent?.getStringExtra("barcode_data")?.trim()
                                 if (scannedText.isNullOrBlank()) return
+                                // A scan from the built-in scanner counts as using Basil
+                                noteScreenActivity()
                                 handleScan(scannedText, fromHardware = true)
                             }
                         }
@@ -500,6 +538,12 @@ class MainActivity : ComponentActivity() {
                                     sharedPrefs.edit { putString(ScreenOrientation.PREF_KEY, orientation.prefValue) }
                                     requestedOrientation = orientation.activityValue
                                 },
+                                screenTimeout = screenTimeoutState,
+                                onScreenTimeoutChange = { timeout ->
+                                    screenTimeoutState = timeout
+                                    sharedPrefs.edit { putString(ScreenTimeout.PREF_KEY, timeout.prefValue) }
+                                    applyScreenTimeout(timeout)
+                                },
                                 isScanOnly = scanOnly,
                                 onToggleScanOnly = { enabled ->
                                     scanOnly = enabled
@@ -543,6 +587,7 @@ class MainActivity : ComponentActivity() {
                                         // How the screen is mounted, and whether it's a dedicated
                                         // scanner, aren't about the account; keep them
                                         putString(ScreenOrientation.PREF_KEY, screenOrientation.prefValue)
+                                        putString(ScreenTimeout.PREF_KEY, screenTimeoutState.prefValue)
                                         putBoolean(SCAN_ONLY, scanOnly)
                                     }
                                     // Queued lookups read the server at run time, so one left

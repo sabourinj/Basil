@@ -399,7 +399,8 @@ class ScannerViewModel(
             try {
                 lookUpUnknownBarcode(barcode, lookup)
             } catch (ex: Exception) {
-                Log.w("BasilDebug", "External lookup failed: ${ex.message}")
+                val detail = (ex as? HttpException)?.response()?.errorBody()?.string()?.take(500)
+                Log.w("BasilDebug", "External lookup failed: ${ex.message} $detail")
                 if (ex is java.io.IOException) {
                     externalLookupError = "Network error during external lookup."
                 } else if (ex is HttpException) {
