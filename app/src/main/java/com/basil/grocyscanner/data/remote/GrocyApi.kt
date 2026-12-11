@@ -187,6 +187,13 @@ data class GrocyMealPlanEntryDto(
     val done: Int? = null,
 )
 
+// A note on a day of the meal planner, in no particular section
+data class GrocyMealPlanNoteRequest(
+    val day: String,
+    val note: String,
+    val type: String = "note",
+)
+
 data class GrocyMealPlanSectionDto(
     val id: Int = 0,
     // Grocy leaves some blank, e.g. its built-in sections and meal plan helper recipes
@@ -339,6 +346,9 @@ interface GrocyApi {
 
     @GET("api/objects/meal_plan_sections")
     suspend fun getMealPlanSections(): List<GrocyMealPlanSectionDto>
+
+    @POST("api/objects/meal_plan")
+    suspend fun createMealPlanEntry(@Body body: GrocyMealPlanNoteRequest): Response<ResponseBody>
 
     @GET("api/objects/recipes")
     suspend fun getRecipes(): List<GrocyRecipeDto>

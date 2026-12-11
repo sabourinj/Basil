@@ -10,8 +10,9 @@ import com.basil.grocyscanner.data.remote.GrocyConnectionTestResult
 import com.basil.grocyscanner.data.remote.GrocyCreateBarcodeRequest
 import com.basil.grocyscanner.data.remote.GrocyCreatedObjectResponse
 import com.basil.grocyscanner.data.remote.GrocyMapper
+import com.basil.grocyscanner.data.remote.GrocyMealPlanNoteRequest
 import com.basil.grocyscanner.data.remote.GrocyProductDto
-import com.basil.grocyscanner.data.remote.GrocyShoppingListActionRequest
+import com.basil.grocyscanner.data.remote.GrocyLocationStockEntryDto
 import com.basil.grocyscanner.data.remote.GrocyShoppingListAddProductRequest
 import com.basil.grocyscanner.data.remote.GrocyShoppingListClearRequest
 import com.basil.grocyscanner.data.remote.GrocyShoppingListCreateRequest
@@ -38,6 +39,7 @@ import com.basil.grocyscanner.domain.model.ScanEvent
 import com.basil.grocyscanner.domain.model.ScanMode
 import com.basil.grocyscanner.domain.model.ScanOutcome
 import com.basil.grocyscanner.domain.model.ShoppingListItem
+import com.basil.grocyscanner.domain.model.StockAuditOutcome
 import com.basil.grocyscanner.domain.model.UNGROUPED_CATEGORY_ID
 import com.basil.grocyscanner.notifications.LowStockNotifier
 import kotlinx.coroutines.CancellationException
@@ -765,35 +767,8 @@ class GrocyInventoryDataSource(
         return try {
             val settings = settingsStore.getCurrentSettings()
             val api = createConfiguredClient(settings)
-            val cleanAmount = amount.coerceIn(0.1, 10000.0)
-            val cleanNote = note?.trim()?.takeIf { it.isNotEmpty() }?.take(200)
             syncMutex.withLock {
-                val outcome = withContext(Dispatchers.IO) {
-                    readWriteOutcome(
-                        api.addProductToShoppingList(
-                            GrocyShoppingListAddProductRequest(
-                                productId = productId,
-                                listId = listId,
-                                productAmount = cleanAmount,
-                                note = cleanNote,
-                            ),
-                        ),
-                    )
-                }
-                if (!outcome.isSuccessful && outcome.code == 400) {
-                    withContext(Dispatchers.IO) {
-                        api.createShoppingListItem(
-                            GrocyShoppingListCreateRequest(
-                                productId = productId,
-                                note = cleanNote,
-                                amount = cleanAmount,
-                                shoppingListId = listId,
-                            ),
-                        )
-                    }
-                } else {
-                    ensureWriteSuccess(outcome, "Failed to add item to Grocy shopping list")
-                }
+                addProductToShoppingListLocked(api, productId, amount, note, listId)
                 fetchAndStoreSnapshotLocked(api, settings)
             }
             Result.success(Unit)
@@ -801,6 +776,70 @@ class GrocyInventoryDataSource(
             throw ce
         } catch (e: Exception) {
             Result.failure(IllegalStateException(formatErrorMessage(e), e))
+        }
+    }
+
+    /**
+     * Puts each product on the shopping list with its amount, then reads Grocy once.
+     * Returns how many were added; stops at the first one Grocy refuses.
+     */
+    suspend fun addProductsToShoppingList(products: List<Pair<Int, Double>>, listId: Int = 1): Result<Int> {
+        if (products.isEmpty()) return Result.success(0)
+        return try {
+            val settings = settingsStore.getCurrentSettings()
+            val api = createConfiguredClient(settings)
+            syncMutex.withLock {
+                try {
+                    products.forEach { (productId, amount) ->
+                        addProductToShoppingListLocked(api, productId, amount, note = null, listId = listId)
+                    }
+                } finally {
+                    // Whatever made it onto the list shows up, even after a failure part way
+                    fetchAndStoreSnapshotLocked(api, settings)
+                }
+            }
+            Result.success(products.size)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(formatErrorMessage(e), e))
+        }
+    }
+
+    private suspend fun addProductToShoppingListLocked(
+        api: GrocyApi,
+        productId: Int,
+        amount: Double,
+        note: String?,
+        listId: Int,
+    ) {
+        val cleanAmount = amount.coerceIn(0.1, 10000.0)
+        val cleanNote = note?.trim()?.takeIf { it.isNotEmpty() }?.take(200)
+        val outcome = withContext(Dispatchers.IO) {
+            readWriteOutcome(
+                api.addProductToShoppingList(
+                    GrocyShoppingListAddProductRequest(
+                        productId = productId,
+                        listId = listId,
+                        productAmount = cleanAmount,
+                        note = cleanNote,
+                    ),
+                ),
+            )
+        }
+        if (!outcome.isSuccessful && outcome.code == 400) {
+            withContext(Dispatchers.IO) {
+                api.createShoppingListItem(
+                    GrocyShoppingListCreateRequest(
+                        productId = productId,
+                        note = cleanNote,
+                        amount = cleanAmount,
+                        shoppingListId = listId,
+                    ),
+                )
+            }
+        } else {
+            ensureWriteSuccess(outcome, "Failed to add item to Grocy shopping list")
         }
     }
 
@@ -937,18 +976,81 @@ class GrocyInventoryDataSource(
         }
     }
 
-    suspend fun addMissingLowStockToShoppingList(): Result<Unit> {
+    /** Adds [note] to the meal planner on [day]. */
+    suspend fun addMealPlanNote(day: LocalDate, note: String): Result<Unit> {
         return try {
             val settings = settingsStore.getCurrentSettings()
             val api = createConfiguredClient(settings)
-            syncMutex.withLock {
-                val resp = withContext(Dispatchers.IO) {
-                    api.addMissingProductsToShoppingList(GrocyShoppingListActionRequest(listId = 1))
-                }
-                ensureSuccess(resp, "Failed to add missing products to shopping list")
-                fetchAndStoreSnapshotLocked(api, settings)
+            val outcome = withContext(Dispatchers.IO) {
+                readWriteOutcome(api.createMealPlanEntry(GrocyMealPlanNoteRequest(day = day.toString(), note = note)))
             }
+            ensureWriteSuccess(outcome, "Failed to add to the meal plan")
             Result.success(Unit)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(formatErrorMessage(e), e))
+        }
+    }
+
+    /**
+     * The stock audit's removals: each row's stock at its location is consumed in Grocy,
+     * the exact amount Grocy holds there rather than Basil's rounded count. A row with no
+     * location, the product's only one, has the product's stock set to zero instead.
+     * Carries on past a failure and reports which didn't go.
+     */
+    suspend fun removeStockForAudit(items: List<InventoryItem>): Result<StockAuditOutcome> {
+        if (items.isEmpty()) return Result.success(StockAuditOutcome(removed = 0, failed = emptyList()))
+        return try {
+            val settings = settingsStore.getCurrentSettings()
+            val api = createConfiguredClient(settings)
+            val outcome = syncMutex.withLock {
+                val entriesByLocation = mutableMapOf<Int, List<GrocyLocationStockEntryDto>>()
+                var removed = 0
+                val failed = mutableListOf<String>()
+                try {
+                    for (item in items) {
+                        val productId = grocyProductIdFromItemId(item.id)
+                        if (productId == null) {
+                            failed += item.name
+                            continue
+                        }
+                        val locationId = item.locationId?.toIntOrNull()?.takeIf { it > 0 }
+                        val ok = try {
+                            withContext(Dispatchers.IO) {
+                                val atLocation = locationId?.let { loc ->
+                                    entriesByLocation.getOrPut(loc) { api.getLocationStockEntries(loc) }
+                                        .filter { it.productId == productId }
+                                        .sumOf { it.amount ?: 0.0 }
+                                } ?: 0.0
+                                when {
+                                    atLocation > 0.0 -> readWriteOutcome(
+                                        api.consumeStock(
+                                            productId,
+                                            GrocyStockConsumeRequest(amount = atLocation, locationId = locationId),
+                                        ),
+                                    ).isSuccessful
+                                    // Grocy knows no stock by location for it: only safe when this row is all of it
+                                    item.productQuantity < 0 || item.productQuantity == item.quantity -> readWriteOutcome(
+                                        api.setInventory(productId, GrocyStockInventoryRequest(newAmount = 0.0)),
+                                    ).isSuccessful
+                                    else -> false
+                                }
+                            }
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Audit removal failed for ${item.name}: ${e.message}")
+                            false
+                        }
+                        if (ok) removed++ else failed += item.name
+                    }
+                } finally {
+                    fetchAndStoreSnapshotLocked(api, settings)
+                }
+                StockAuditOutcome(removed = removed, failed = failed)
+            }
+            Result.success(outcome)
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {

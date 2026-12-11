@@ -18,7 +18,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Surface
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.basil.grocyscanner.ui.theme.DeepPurple
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -132,13 +133,16 @@ private fun Pane(modifier: Modifier, scrolls: Boolean, content: @Composable Colu
  * On a short landscape screen, where that would push Save off the bottom, [top] (the
  * picker) and [bottom] (the shortcuts and buttons) sit side by side instead; both are
  * told which, so dividers between them can be left out.
+ *
+ * Styled like Basil's other sheets and dialogs. [highlight], when set, colours the sheet's
+ * handle (or the dialog's edge), as the date prompt does to flash a scan it can't use.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PromptDialog(
     onDismissRequest: () -> Unit,
-    borderColor: Color,
     padding: Dp,
+    highlight: Color? = null,
     top: @Composable ColumnScope.(sideBySide: Boolean) -> Unit,
     bottom: @Composable ColumnScope.(sideBySide: Boolean) -> Unit
 ) {
@@ -146,21 +150,17 @@ fun PromptDialog(
     val sideBySide = config.screenHeightDp.dp < ScreenLayout.COMPACT_HEIGHT &&
         config.screenWidthDp.dp >= ScreenLayout.TWO_PANE_MIN_WIDTH
     if (!sideBySide) {
-        // Slides up from the bottom, like the scan result sheet; the handle carries
-        // the prompt's colour (green for a date, red for Do Not Buy)
+        // Slides up from the bottom, like the item sheets
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             modifier = Modifier.sheetBelowStatusBar(),
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = DeepPurple,
-            contentColor = Color.White,
             dragHandle = {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 12.dp, bottom = 4.dp)
-                        .size(width = 48.dp, height = 5.dp)
-                        .background(borderColor, RoundedCornerShape(50))
-                )
+                if (highlight != null) {
+                    BottomSheetDefaults.DragHandle(color = highlight)
+                } else {
+                    BottomSheetDefaults.DragHandle()
+                }
             }
         ) {
             Column(
@@ -178,9 +178,10 @@ fun PromptDialog(
     } else {
         Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = DeepPurple,
-                border = BorderStroke(2.dp, borderColor),
+                shape = AlertDialogDefaults.shape,
+                color = AlertDialogDefaults.containerColor,
+                tonalElevation = AlertDialogDefaults.TonalElevation,
+                border = highlight?.let { BorderStroke(2.dp, it) },
                 modifier = Modifier.widthIn(max = 680.dp).padding(horizontal = 24.dp, vertical = 8.dp)
             ) {
                 Row(

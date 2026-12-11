@@ -11,12 +11,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,13 +37,13 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -61,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,23 +85,17 @@ import com.basil.grocyscanner.R
 import com.basil.grocyscanner.data.local.DatabaseBackendMode
 import com.basil.grocyscanner.domain.model.ExpirationHelper
 import com.basil.grocyscanner.domain.model.InventoryItem
-import com.basil.grocyscanner.domain.model.ScanEvent
 import com.basil.grocyscanner.domain.model.ShoppingListItem
 import com.basil.grocyscanner.ui.BasilUiState
 import com.basil.grocyscanner.ui.components.QuantityStepperBox
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RestockScreen(
     uiState: BasilUiState,
     onRestockItem: (InventoryItem) -> Unit,
     onConsumeItem: (InventoryItem) -> Unit,
     onEditItem: (InventoryItem) -> Unit,
-    onUndoScanEvent: (ScanEvent) -> Unit,
-    onTriggerNotificationNow: () -> Unit,
-    onTriggerExpiringNotificationNow: () -> Unit,
     onToggleShoppingItemDone: (ShoppingListItem) -> Unit,
     onRemoveShoppingItem: (ShoppingListItem) -> Unit,
     onAddNoteToShoppingList: (note: String, amount: Double) -> Unit,
@@ -111,6 +109,7 @@ fun RestockScreen(
     val context = LocalContext.current
     val isGrocy = uiState.settings.backendMode == DatabaseBackendMode.GROCY
     var showAddShoppingItemDialog by remember { mutableStateOf(false) }
+    var expiringExpanded by rememberSaveable { mutableStateOf(false) }
 
     var hasNotificationPermission by remember {
         mutableStateOf(
@@ -230,23 +229,28 @@ fun RestockScreen(
                                     }
                                 }
                             }
-                            TextButton(
-                                onClick = { showAddShoppingItemDialog = true },
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("shopping_list_add_button"),
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Add")
-                            }
                         }
 
-                        if (uiState.lowStockItems.isNotEmpty() || doneShoppingCount > 0) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                                OutlinedButton(
+                                    onClick = { showAddShoppingItemDialog = true },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("shopping_list_add_button"),
+                                ) {
+                                    Icon(
+                                        Icons.Default.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Add item")
+                                }
                                 if (uiState.lowStockItems.isNotEmpty()) {
                                     OutlinedButton(
                                         onClick = onAddMissingLowStockToShoppingList,
@@ -281,7 +285,6 @@ fun RestockScreen(
                                         Text("Clear done ($doneShoppingCount)")
                                     }
                                 }
-                            }
                         }
                     }
                 }
@@ -338,77 +341,9 @@ fun RestockScreen(
                 }
             }
 
-            // 2. Expiring Soon Alerts section
-            if (uiState.expiringSoonItems.isNotEmpty()) {
-                item(key = "expiring_soon_header") {
-                    if (isGrocy) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Event,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                text = "Expiring Soon",
-                                style = MaterialTheme.typography.titleLarge,
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.errorContainer,
-                            ) {
-                                Text(
-                                    text = "${uiState.expiringSoonItems.size}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                        if (hasNotificationPermission) {
-                            TextButton(
-                                onClick = onTriggerExpiringNotificationNow,
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("restock_expiring_notify_button"),
-                            ) {
-                                Icon(
-                                    Icons.Default.NotificationsActive,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Alert")
-                            }
-                        }
-                    }
-                }
-
-                items(
-                    items = uiState.expiringSoonItems,
-                    key = { "exp_${it.id}" },
-                ) { item ->
-                    ExpiringSoonCard(
-                        item = item,
-                        onConsume = { onConsumeItem(item) },
-                        onClick = { onEditItem(item) },
-                    )
-                }
-            }
-
-            // 3. Low Stock Alerts section
+            // 2. Low stock: what to buy next
             item(key = "low_stock_header") {
-                if (isGrocy || uiState.expiringSoonItems.isNotEmpty()) {
+                if (isGrocy) {
                     Spacer(modifier = Modifier.height(6.dp))
                 }
                 Row(
@@ -496,34 +431,75 @@ fun RestockScreen(
                 }
             }
 
-            if (uiState.recentScanEvents.isNotEmpty()) {
-                item(key = "activity_header") {
+            // 3. Expiring soon: folded away until asked for
+            if (uiState.expiringSoonItems.isNotEmpty()) {
+                item(key = "expiring_soon_header") {
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { expiringExpanded = !expiringExpanded }
+                            .heightIn(min = 48.dp)
+                            .testTag("expiring_soon_toggle"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            Icons.Default.History,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = "Recent Scan Activity",
-                            style = MaterialTheme.typography.titleLarge,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Event,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = "Expiring Soon",
+                                style = MaterialTheme.typography.titleLarge,
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.errorContainer,
+                            ) {
+                                Text(
+                                    text = "${uiState.expiringSoonItems.size}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = if (expiringExpanded) "Collapse" else "Expand",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Icon(
+                                imageVector = if (expiringExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
 
-                items(
-                    items = uiState.recentScanEvents.take(15),
-                    key = { "event_${it.id}" },
-                ) { event ->
-                    ScanEventRow(
-                        event = event,
-                        onUndo = { onUndoScanEvent(event) },
-                    )
+                if (expiringExpanded) {
+                    items(
+                        items = uiState.expiringSoonItems,
+                        key = { "exp_${it.id}" },
+                    ) { item ->
+                        ExpiringSoonCard(
+                            item = item,
+                            onConsume = { onConsumeItem(item) },
+                            onClick = { onEditItem(item) },
+                        )
+                    }
                 }
             }
         }
@@ -1020,55 +996,6 @@ private fun ExpiringSoonCard(
                 Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("Consume")
-            }
-        }
-    }
-}
-
-@Composable
-private fun ScanEventRow(
-    event: ScanEvent,
-    onUndo: () -> Unit,
-) {
-    val timeLabel = remember(event.timestamp) {
-        SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date(event.timestamp))
-    }
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                val deltaText = when {
-                    event.delta > 0 -> "+${event.delta}"
-                    event.delta < 0 -> "${event.delta}"
-                    else -> "Updated"
-                }
-                Text(
-                    text = "$deltaText · ${event.itemName}",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                )
-                Text(
-                    text = "${event.effectiveLocationName} • Stock: ${event.resultingQuantity} • $timeLabel",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (event.delta != 0) {
-                TextButton(
-                    onClick = onUndo,
-                    modifier = Modifier.testTag("undo_event_${event.id}"),
-                ) {
-                    Icon(Icons.Default.Undo, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.undo_action))
-                }
             }
         }
     }

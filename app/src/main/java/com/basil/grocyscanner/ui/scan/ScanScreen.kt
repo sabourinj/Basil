@@ -41,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.AddLink
 import androidx.compose.material.icons.filled.AddShoppingCart
@@ -345,7 +346,7 @@ fun ScanScreen(
             onCancel = { viewModel.resetState() },
         )
         is AppState.DoNotBuyWarning -> DoNotBuyWarningDialog(
-            product = s.product,
+            productName = s.product.name,
             onConfirm = {
                 viewModel.proceedAfterDoNotBuyWarning(
                     product = s.product,
@@ -381,19 +382,6 @@ fun ScanScreen(
             }
         }
         else -> {}
-    }
-}
-
-/** The Scan tab's header line under "Basil Scan". */
-@Composable
-fun rememberScanSubtitle(viewModel: ScannerViewModel): String {
-    val state by viewModel.state.collectAsState()
-    val mode by viewModel.currentMode.collectAsState()
-    return when {
-        mode == AppMode.BATCH_MOVE -> "Transfer mode"
-        mode == AppMode.PURCHASE -> "Scan to add to stock"
-        mode == AppMode.CONSUME -> "Scan to take from stock"
-        else -> "Scan to look up stock"
     }
 }
 
@@ -645,7 +633,7 @@ private fun ManualEntryRow(accent: Color, enabled: Boolean, onSubmit: (String) -
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = accent, contentColor = Color.Black),
             modifier = Modifier.size(52.dp),
         ) {
-            Icon(Icons.Filled.QrCodeScanner, contentDescription = "Look up barcode")
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Look up barcode")
         }
     }
 }

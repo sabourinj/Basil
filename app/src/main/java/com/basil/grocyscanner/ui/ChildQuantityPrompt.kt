@@ -1,8 +1,7 @@
 package com.basil.grocyscanner.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,12 +13,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,15 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.basil.grocyscanner.data.ProductDetails
-import com.basil.grocyscanner.ui.theme.DeepPurple
-import com.basil.grocyscanner.ui.theme.SuccessGreen
 
 @Composable
 fun ChildQuantityPrompt(
@@ -74,24 +68,21 @@ fun QuantityPrompt(
 ) {
     var quantity by remember { mutableDoubleStateOf(initialQuantity) }
 
-    PromptDialog(onDismissRequest = onCancel, borderColor = Color.White, padding = 24.dp, top = {
+    PromptDialog(onDismissRequest = onCancel, padding = 24.dp, top = {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            color = Color.White,
-            fontWeight = FontWeight.Bold
+            style = MaterialTheme.typography.headlineSmall
         )
         Text(
             text = question,
             style = MaterialTheme.typography.bodySmall,
-            color = Color.LightGray,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = product.name,
             style = MaterialTheme.typography.bodyMedium,
-            color = Color.White,
             textAlign = TextAlign.Center,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
@@ -109,13 +100,12 @@ fun QuantityPrompt(
                 onClick = { if (quantity > 1) quantity -= 1 },
                 modifier = Modifier.size(56.dp)
             ) {
-                Icon(Icons.Default.Remove, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(32.dp))
+                Icon(Icons.Default.Remove, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(32.dp))
             }
             
             Text(
                 text = if (quantity % 1.0 == 0.0) quantity.toInt().toString() else quantity.toString(),
                 style = MaterialTheme.typography.headlineLarge.copy(fontSize = 48.sp),
-                color = Color.White,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 24.dp)
             )
@@ -124,14 +114,14 @@ fun QuantityPrompt(
                 onClick = { quantity += 1 },
                 modifier = Modifier.size(56.dp)
             ) {
-                Icon(Icons.Default.Add, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(32.dp))
+                Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(32.dp))
             }
         }
 
     }, bottom = { sideBySide ->
         if (!sideBySide) {
             Spacer(modifier = Modifier.height(24.dp))
-            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+            HorizontalDivider()
             Spacer(modifier = Modifier.height(16.dp))
         }
 
@@ -141,16 +131,11 @@ fun QuantityPrompt(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             presets.forEach { preset ->
-                Button(
+                OutlinedButton(
                     onClick = { quantity = preset },
                     modifier = Modifier.weight(1f).height(44.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White.copy(alpha = 0.05f),
-                        contentColor = Color.White
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(0.dp)
                 ) {
                     Text(preset.toInt().toString(), style = MaterialTheme.typography.bodyMedium)
                 }
@@ -163,19 +148,17 @@ fun QuantityPrompt(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Button(
+            OutlinedButton(
                 onClick = onCancel,
-                modifier = Modifier.weight(1f).height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = DeepPurple)
+                modifier = Modifier.weight(1f).height(48.dp)
             ) {
-                Text("Cancel", fontWeight = FontWeight.Bold)
+                Text("Cancel")
             }
             Button(
                 onClick = { onConfirm(quantity) },
-                modifier = Modifier.weight(1f).height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = DeepPurple)
+                modifier = Modifier.weight(1f).height(48.dp)
             ) {
-                Text(confirmLabel, fontWeight = FontWeight.Bold)
+                Text(confirmLabel)
             }
         }
     })

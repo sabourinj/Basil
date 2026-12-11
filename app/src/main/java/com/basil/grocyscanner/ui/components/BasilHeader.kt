@@ -2,7 +2,6 @@ package com.basil.grocyscanner.ui.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +31,6 @@ import com.basil.grocyscanner.R
 fun BasilHeader(
     screenTitle: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -48,32 +46,23 @@ fun BasilHeader(
             contentDescription = null,
             modifier = Modifier.size(40.dp),
         )
-        Column(modifier = Modifier.weight(1f)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Basil",
-                    style = basilWordmark(MaterialTheme.typography.titleLarge),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.alignByBaseline(),
-                )
-                Text(
-                    text = screenTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier
-                        .alignByBaseline()
-                        .semantics { heading() },
-                )
-            }
-            subtitle?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Basil",
+                style = basilWordmark(MaterialTheme.typography.titleLarge),
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.alignByBaseline(),
+            )
+            Text(
+                text = screenTitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .alignByBaseline()
+                    .semantics { heading() },
+            )
         }
         Row(verticalAlignment = Alignment.CenterVertically, content = actions)
     }

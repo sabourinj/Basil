@@ -467,7 +467,7 @@ fun GrocyScannerApp(
                 }
                 is ScannerViewModel.AppState.DoNotBuyWarning -> {
                     DoNotBuyWarningDialog(
-                        product = currentState.product,
+                        productName = currentState.product.name,
                         onConfirm = {
                             viewModel.proceedAfterDoNotBuyWarning(
                                 product = currentState.product,

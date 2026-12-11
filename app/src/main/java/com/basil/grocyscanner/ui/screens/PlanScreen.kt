@@ -51,6 +51,8 @@ import com.basil.grocyscanner.domain.model.MealPlanDay
 import com.basil.grocyscanner.domain.model.MealPlanEntry
 import com.basil.grocyscanner.domain.model.MealPlanKind
 import com.basil.grocyscanner.ui.MealPlanUiState
+import com.basil.grocyscanner.ui.MealIdeasUiState
+import com.basil.grocyscanner.domain.model.MealSuggestion
 import com.basil.grocyscanner.ui.components.StockIcons
 import com.basil.grocyscanner.ui.currentWeekStart
 import java.time.LocalDate
@@ -66,6 +68,12 @@ fun PlanScreen(
     onNextWeek: () -> Unit,
     onThisWeek: () -> Unit,
     onRetry: () -> Unit,
+    mealIdeas: MealIdeasUiState,
+    // Gemini is on, with a key: meal ideas can be asked for
+    aiAvailable: Boolean,
+    onSuggestMeals: () -> Unit,
+    onAddMealIdea: (MealSuggestion, LocalDate) -> Unit,
+    onDismissMealIdeas: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now()
@@ -84,6 +92,9 @@ fun PlanScreen(
                     onNextWeek = onNextWeek,
                     onThisWeek = onThisWeek,
                 )
+            }
+            item(key = "meal_ideas") {
+                MealIdeasCard(aiAvailable = aiAvailable, isLoading = mealIdeas.isLoading, onSuggest = onSuggestMeals)
             }
 
             val week = state.week
@@ -127,6 +138,20 @@ fun PlanScreen(
             }
             item(key = "bottom_spacer") { Spacer(modifier = Modifier.height(24.dp)) }
         }
+    }
+
+    if (mealIdeas.isOpen) {
+        // Planning days: the week on screen, from today on when it's this week
+        val days = (0L..6L).map { state.weekStart.plusDays(it) }.filter { !it.isBefore(today) }
+            .ifEmpty { (0L..6L).map { today.plusDays(it) } }
+        MealIdeasSheet(
+            state = mealIdeas,
+            days = days,
+            today = today,
+            onAdd = onAddMealIdea,
+            onRetry = onSuggestMeals,
+            onDismiss = onDismissMealIdeas,
+        )
     }
 }
 

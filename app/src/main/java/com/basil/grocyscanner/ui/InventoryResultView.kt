@@ -41,6 +41,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
@@ -276,35 +277,15 @@ fun ColumnScope.InventoryResultContent(
     }
 
     if (showGrocycodeDialog) {
-        Dialog(onDismissRequest = { showGrocycodeDialog = false }) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = DarkerHeaderPurple),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // Scrolls on short landscape screens instead of cutting off Close
-                        .verticalScroll(rememberScrollState())
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "Grocycode",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-
+        AlertDialog(
+            onDismissRequest = { showGrocycodeDialog = false },
+            title = { Text("Grocycode") },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     val grocycodeText = "grcy:p:${currentState.product.id}"
                     val qrcodeBitmap: Bitmap? = remember(currentState.product.id) {
                         generateQrCodeBitmap(grocycodeText, 400)
                     }
-
                     if (qrcodeBitmap != null) {
                         Image(
                             bitmap = qrcodeBitmap.asImageBitmap(),
@@ -315,22 +296,14 @@ fun ColumnScope.InventoryResultContent(
                             filterQuality = FilterQuality.None
                         )
                     } else {
-                        Text("Failed to generate QR Code", color = ErrorRed)
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Button(
-                        onClick = { showGrocycodeDialog = false },
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = Color.White,
-                            contentColor = DeepPurple
-                        )
-                    ) {
-                        Text("Close", fontWeight = FontWeight.Bold)
+                        Text("Failed to generate QR Code", color = MaterialTheme.colorScheme.error)
                     }
                 }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { showGrocycodeDialog = false }) { Text("Close") }
             }
-        }
+        )
     }
 
     if (showLabelPicker) {
@@ -506,67 +479,47 @@ private fun StockEntryPickerDialog(
     onPick: (LabelChoice?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        // Same frame as the Gemini model picker
-        androidx.compose.material3.Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = DeepPurple,
-            border = androidx.compose.foundation.BorderStroke(2.dp, Color.White),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(choices) { choice ->
-                        val first = if (choice.isOpen && choice.opened != null) {
-                            "Opened ${shortDate(choice.opened)}"
-                        } else {
-                            choice.purchased?.let { "Purchased ${shortDate(it)}" } ?: "Sealed"
-                        }
-                        val due = choice.due?.let { "Due ${shortDate(it)}" } ?: "No due date"
-                        val amountStr = if (choice.amount % 1.0 == 0.0) choice.amount.toInt().toString() else choice.amount.toString()
-                        Button(
-                            onClick = { onPick(choice) },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = DeepPurple
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("$first · $due", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("×$amountStr")
-                        }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(choices) { choice ->
+                    val first = if (choice.isOpen && choice.opened != null) {
+                        "Opened ${shortDate(choice.opened)}"
+                    } else {
+                        choice.purchased?.let { "Purchased ${shortDate(it)}" } ?: "Sealed"
                     }
-                }
-
-                if (productOption != null) {
-                    HorizontalDivider(color = Color.Gray, modifier = Modifier.padding(vertical = 12.dp))
-                    Button(
-                        onClick = { onPick(null) },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = Color.White.copy(alpha = 0.15f),
-                            contentColor = Color.White
-                        ),
+                    val due = choice.due?.let { "Due ${shortDate(it)}" } ?: "No due date"
+                    val amountStr = if (choice.amount % 1.0 == 0.0) choice.amount.toInt().toString() else choice.amount.toString()
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { onPick(choice) },
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(productOption)
+                        Text("$first · $due", modifier = Modifier.weight(1f))
+                        Text("×$amountStr")
+                    }
+                }
+                if (productOption != null) {
+                    item {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        androidx.compose.material3.TextButton(
+                            onClick = { onPick(null) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(productOption)
+                        }
                     }
                 }
             }
-        }
-    }
+        },
+        confirmButton = {},
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 private fun generateQrCodeBitmap(contents: String, size: Int = 400): Bitmap? {

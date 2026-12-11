@@ -214,17 +214,20 @@ class EnrichmentWorker(context: Context, params: WorkerParameters) : CoroutineWo
         const val KEY_STOCK_ID = "stock_id"
         const val KEY_IN_FREEZER = "in_freezer"
 
-        suspend fun askGemini(geminiKey: String, modelName: String, prompt: String): JSONObject {
+        suspend fun askGemini(geminiKey: String, modelName: String, prompt: String): JSONObject =
+            JSONObject(askGeminiJsonText(geminiKey, modelName, prompt))
+
+        // The raw JSON text of a reply. A little temperature suits ideas; facts want none.
+        suspend fun askGeminiJsonText(geminiKey: String, modelName: String, prompt: String, temperature: Float = 0.0f): String {
             val model = GenerativeModel(
                 modelName = modelName,
                 apiKey = geminiKey,
                 generationConfig = generationConfig {
                     responseMimeType = "application/json"
-                    temperature = 0.0f
+                    this.temperature = temperature
                 }
             )
-            val text = model.generateContent(prompt).text ?: throw IllegalStateException("Empty Gemini reply")
-            return JSONObject(text)
+            return model.generateContent(prompt).text ?: throw IllegalStateException("Empty Gemini reply")
         }
 
         // Product fields from a reply that included the shelf-life keys

@@ -117,6 +117,13 @@ data class InventoryItem(
     val isLowStock: Boolean
         get() = lowStockThreshold > 0 && (if (productQuantity >= 0) productQuantity else quantity) <= lowStockThreshold
 
+    /**
+     * How many to buy to get back above the minimum, judged like [isLowStock] on the
+     * product's total. At least one, since stock at the minimum already counts as low.
+     */
+    val restockAmount: Int
+        get() = (lowStockThreshold - (if (productQuantity >= 0) productQuantity else quantity)).coerceAtLeast(1)
+
     /** Grocy's product id: rows for other locations carry it before an "@". */
     val productKey: String
         get() = id.substringBefore('@')

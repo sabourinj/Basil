@@ -57,7 +57,6 @@ import com.basil.grocyscanner.data.UserfieldCreateRequest
 import com.basil.grocyscanner.ui.CameraScanning
 import com.basil.grocyscanner.ui.inventory.ProductStockSheet
 import com.basil.grocyscanner.ui.scan.ScanScreen
-import com.basil.grocyscanner.ui.scan.rememberScanSubtitle
 import com.basil.grocyscanner.ui.theme.DeepPurple
 import com.basil.grocyscanner.viewmodel.ScannerViewModel
 import com.basil.grocyscanner.work.EnrichmentScheduler
@@ -299,6 +298,8 @@ class MainActivity : ComponentActivity() {
                         } else if (shellTab == BasilTab.INVENTORY) {
                             // On Inventory a scan looks the product up instead
                             inventoryScans.tryEmit(scannedText)
+                        } else if (shellTab == BasilTab.AUDIT) {
+                            // Mid-audit a stray scan mustn't jump away and buy or consume
                         } else {
                             // A scan shows its result, so bring the scanner forward
                             shellTab = BasilTab.SCAN
@@ -537,9 +538,9 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
                             // Tab bar back steps to the scanner first, then the usual home handling
-                            BackHandler(enabled = shellTab != BasilTab.SCAN) {
+                            BackHandler(enabled = shellTab != BasilTab.SCAN && shellTab != BasilTab.AUDIT) {
                                 // Back from Settings returns to where it was opened from
-                                shellTab = if (shellTab == BasilTab.SETTINGS) lastBarTab else BasilTab.SCAN
+                                shellTab = if (!shellTab.inBar) lastBarTab else BasilTab.SCAN
                             }
                             BasilTheme {
                                 BasilShell(
@@ -551,7 +552,6 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onCloseSettings = { shellTab = lastBarTab },
                                     deviceSettings = deviceSettings,
-                                    scanSubtitle = rememberScanSubtitle(it),
                                     productSheet = { target, stock, onEdit, onDismiss ->
                                         ProductStockSheet(scanner = it, target = target, stock = stock, onEdit = onEdit, onDismiss = onDismiss)
                                     },

@@ -32,6 +32,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoveDown
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -84,6 +86,7 @@ import com.basil.grocyscanner.ui.theme.DeepPurple
 import com.basil.grocyscanner.ui.theme.ErrorRed
 import com.basil.grocyscanner.ui.theme.SuccessGreen
 import com.basil.grocyscanner.viewmodel.ScannerViewModel
+import com.basil.grocyscanner.ui.components.ChoiceRow
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.util.withContext
 import com.basil.grocyscanner.ScreenOrientation
@@ -251,8 +254,9 @@ fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(0.8f),
-            shape = RoundedCornerShape(16.dp),
-            color = Color.LightGray
+            shape = AlertDialogDefaults.shape,
+            color = AlertDialogDefaults.containerColor,
+            tonalElevation = AlertDialogDefaults.TonalElevation
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
@@ -263,15 +267,13 @@ fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Open Source Licenses",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = Color.Black
+                        text = "Open source licenses",
+                        style = MaterialTheme.typography.headlineSmall
                     )
                     IconButton(onClick = { onDismiss() }) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close Credits",
-                            tint = Color.Black
+                            contentDescription = "Close Credits"
                         )
                     }
                 }
@@ -310,11 +312,11 @@ fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
                 ) {
                     items(credits) { credit ->
                         Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                            Text(credit.name, fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 14.sp)
+                            Text(credit.name, style = MaterialTheme.typography.titleSmall)
                             Text(
                                 listOfNotNull(credit.license, credit.version).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.DarkGray
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -332,56 +334,35 @@ fun DeviceLocationPicker(
     onPick: (GrocyLocation?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = DeepPurple,
-            border = BorderStroke(2.dp, Color.White),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-                Text("Device Location", style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(4.dp))
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Device location") },
+        text = {
+            Column {
                 Text(
                     "Where this device is. Purchases go here, and consumes come from here when there's enough here. Item defaults leaves it to each product, as before.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.LightGray
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                     item {
-                        DeviceLocationOption("Item defaults", null, selected = currentId == null) { onPick(null) }
+                        ChoiceRow(label = "Item defaults", selected = currentId == null, onClick = { onPick(null) })
                     }
                     items(locations) { location ->
-                        DeviceLocationOption(
-                            location.name,
-                            if (location.is_freezer == 1) "Freezer" else null,
-                            selected = location.id == currentId
-                        ) { onPick(location) }
+                        ChoiceRow(
+                            label = location.name,
+                            selected = location.id == currentId,
+                            onClick = { onPick(location) },
+                            trailing = if (location.is_freezer == 1) "Freezer" else null
+                        )
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun DeviceLocationOption(label: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (selected) SuccessGreen else Color.White,
-            contentColor = DeepPurple
-        ),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-    ) {
-        Text(label, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        detail?.let { Text(it) }
-    }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -391,84 +372,40 @@ fun BatchMoveModal(
     onConfirm: (Int, String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
     var selectedLocation by remember { mutableStateOf<GrocyLocation?>(null) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = DeepPurple,
-            border = BorderStroke(2.dp, Color.White)
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("Select Destination", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(24.dp))
-
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = !expanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    TextField(
-                        value = selectedLocation?.name ?: "Select Location...",
-                        onValueChange = {},
-                        readOnly = true,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        colors = ExposedDropdownMenuDefaults.textFieldColors(
-                            focusedContainerColor = Color.White.copy(alpha = 0.1f),
-                            unfocusedContainerColor = Color.White.copy(alpha = 0.05f),
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
-                        ),
-                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryEditable, true)
-                    )
-
-                    ExposedDropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
-                        locations.forEach { location ->
-                            DropdownMenuItem(
-                                text = { Text(location.name) },
-                                onClick = {
-                                    selectedLocation = location
-                                    expanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Button(
-                        onClick = { selectedLocation?.let { onConfirm(it.id, it.name) } },
-                        enabled = selectedLocation != null,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = DeepPurple)
-                    ) {
-                        Text("Start Transfer Mode", fontWeight = FontWeight.Bold)
-                    }
-                    
-                    Button(
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = DeepPurple)
-                    ) {
-                        Text("Cancel", fontWeight = FontWeight.Bold)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Default.MoveDown, contentDescription = null) },
+        title = { Text("Transfer to") },
+        text = {
+            Column {
+                Text(
+                    "Every item you scan moves here, until you end transfer mode.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                    items(locations) { location ->
+                        ChoiceRow(
+                            label = location.name,
+                            selected = location.id == selectedLocation?.id,
+                            onClick = { selectedLocation = location },
+                            trailing = if (location.is_freezer == 1) "Freezer" else null
+                        )
                     }
                 }
             }
-        }
-    }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { selectedLocation?.let { onConfirm(it.id, it.name) } },
+                enabled = selectedLocation != null
+            ) { Text("Start transfer") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 /** One row of the Open Source Licenses window. */

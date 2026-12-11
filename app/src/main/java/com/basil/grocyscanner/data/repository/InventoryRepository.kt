@@ -226,9 +226,12 @@ class InventoryRepository(
 
     suspend fun fetchMealPlanWeek(start: java.time.LocalDate) = grocyDataSource.fetchMealPlanWeek(start)
 
-    suspend fun addMissingLowStockToShoppingList(): Result<Unit> {
-        return grocyDataSource.addMissingLowStockToShoppingList()
-    }
+    suspend fun addMealPlanNote(day: java.time.LocalDate, note: String) = grocyDataSource.addMealPlanNote(day, note)
+
+    suspend fun addProductsToShoppingList(products: List<Pair<Int, Double>>): Result<Int> =
+        grocyDataSource.addProductsToShoppingList(products)
+
+    suspend fun removeStockForAudit(items: List<InventoryItem>) = grocyDataSource.removeStockForAudit(items)
 
     suspend fun updateNotificationsEnabled(enabled: Boolean) {
         settingsStore.setNotificationsEnabled(enabled)

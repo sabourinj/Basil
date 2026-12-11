@@ -24,13 +24,11 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LinkOff
-import androidx.compose.material.icons.filled.MoveDown
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Psychology
@@ -81,7 +79,6 @@ import com.basil.grocyscanner.ScreenOrientation
 import com.basil.grocyscanner.ui.BasilUiState
 import com.basil.grocyscanner.data.GeminiModelOption
 import com.basil.grocyscanner.data.GrocyLocation
-import com.basil.grocyscanner.ui.BatchMoveModal
 import com.basil.grocyscanner.ui.DeviceLocationPicker
 import com.basil.grocyscanner.ui.GeminiModelPicker
 import com.basil.grocyscanner.ui.OpenSourceLicensesDialog
@@ -140,12 +137,10 @@ fun SettingsScreen(
     onToggleAutoLookup: (Boolean) -> Unit,
     onTriggerNotificationTest: () -> Unit,
     onTriggerExpiringNotificationTest: () -> Unit,
-    onClearHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showModelPicker by remember { mutableStateOf(false) }
     var showDeviceLocationPicker by remember { mutableStateOf(false) }
-    var showTransferPicker by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
     var confirmDisconnect by remember { mutableStateOf(false) }
     var confirmForgetGemini by remember { mutableStateOf(false) }
@@ -232,43 +227,6 @@ fun SettingsScreen(
                         ScannerChoiceRow(useCamera, device.onUseCameraChange)
                         RowDivider()
                     }
-                    SwitchRow(
-                        icon = Icons.Default.Psychology,
-                        title = "Gemini AI",
-                        subtitle = "Names products, reads expiry dates and estimates prices",
-                        checked = device.isAiEnabled,
-                        onCheckedChange = device.onToggleAi,
-                    )
-                    if (device.isAiEnabled) {
-                        RowDivider()
-                        ValueRow(
-                            icon = Icons.Default.AutoAwesome,
-                            title = "Gemini model",
-                            value = modelLabel(device.geminiModel),
-                            onClick = { showModelPicker = true },
-                        )
-                    }
-                    if (device.hasGeminiKey) {
-                        RowDivider()
-                        NavRow(
-                            icon = Icons.Default.LinkOff,
-                            title = "Remove Gemini key",
-                            subtitle = "Forget the API key saved on this device",
-                            onClick = { confirmForgetGemini = true },
-                            showChevron = false,
-                            testTag = "settings_forget_gemini",
-                        )
-                    }
-                    RowDivider()
-                    SwitchRow(
-                        icon = Icons.Default.TravelExplore,
-                        title = "Look up unknown barcodes",
-                        subtitle = "Ask Open Food Facts, Open Products Facts and UPCitemdb",
-                        checked = uiState.settings.autoLookupUnknownBarcodes,
-                        onCheckedChange = onToggleAutoLookup,
-                        testTag = "settings_lookup_switch",
-                    )
-                    RowDivider()
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -325,6 +283,49 @@ fun SettingsScreen(
                 }
             }
 
+            // Intelligence: what Basil asks Gemini and the barcode databases
+            item { SectionLabel("Intelligence") }
+            item {
+                SettingsCard {
+                    SwitchRow(
+                        icon = Icons.Default.Psychology,
+                        title = "Gemini AI",
+                        subtitle = "Names products, reads expiry dates and estimates prices",
+                        checked = device.isAiEnabled,
+                        onCheckedChange = device.onToggleAi,
+                    )
+                    if (device.isAiEnabled) {
+                        RowDivider()
+                        ValueRow(
+                            icon = Icons.Default.AutoAwesome,
+                            title = "Gemini model",
+                            value = modelLabel(device.geminiModel),
+                            onClick = { showModelPicker = true },
+                        )
+                    }
+                    if (device.hasGeminiKey) {
+                        RowDivider()
+                        NavRow(
+                            icon = Icons.Default.LinkOff,
+                            title = "Remove Gemini key",
+                            subtitle = "Forget the API key saved on this device",
+                            onClick = { confirmForgetGemini = true },
+                            showChevron = false,
+                            testTag = "settings_forget_gemini",
+                        )
+                    }
+                    RowDivider()
+                    SwitchRow(
+                        icon = Icons.Default.TravelExplore,
+                        title = "Look up unknown barcodes",
+                        subtitle = "Ask Open Food Facts, Open Products Facts and UPCitemdb",
+                        checked = uiState.settings.autoLookupUnknownBarcodes,
+                        onCheckedChange = onToggleAutoLookup,
+                        testTag = "settings_lookup_switch",
+                    )
+                }
+            }
+
             // This device: where it books things and how it's mounted
             item { SectionLabel("This device") }
             item {
@@ -350,13 +351,6 @@ fun SettingsScreen(
                     )
                     RowDivider()
                     OrientationRow(device.screenOrientation, device.onScreenOrientationChange)
-                    RowDivider()
-                    NavRow(
-                        icon = Icons.Default.MoveDown,
-                        title = "Transfer mode",
-                        subtitle = "Scan items to move them to another location",
-                        onClick = { showTransferPicker = true },
-                    )
                     RowDivider()
                     NavRow(
                         icon = Icons.Default.Settings,
@@ -422,21 +416,6 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Activity") }
-            item {
-                SettingsCard {
-                    NavRow(
-                        icon = Icons.Default.DeleteSweep,
-                        title = "Clear scan activity",
-                        subtitle = "${uiState.recentScanEvents.size} recent scans on this device",
-                        enabled = uiState.recentScanEvents.isNotEmpty(),
-                        onClick = onClearHistory,
-                        showChevron = false,
-                        testTag = "settings_clear_history_button",
-                    )
-                }
-            }
-
             item { SectionLabel("About") }
             item {
                 SettingsCard {
@@ -478,16 +457,6 @@ fun SettingsScreen(
                 device.onDeviceLocationChange(location)
             },
             onDismiss = { showDeviceLocationPicker = false },
-        )
-    }
-    if (showTransferPicker) {
-        BatchMoveModal(
-            locations = device.locations,
-            onConfirm = { id, name ->
-                showTransferPicker = false
-                device.onStartBatchMove(id, name)
-            },
-            onDismiss = { showTransferPicker = false },
         )
     }
     if (showLicenses) {

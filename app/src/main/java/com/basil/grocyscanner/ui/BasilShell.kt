@@ -1,5 +1,6 @@
 package com.basil.grocyscanner.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -14,16 +15,24 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.MoveDown
+import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.outlined.Handyman
+import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import com.basil.grocyscanner.ui.screens.AuditScreen
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ShoppingCart
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FloatingActionButton
@@ -40,7 +49,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,6 +93,8 @@ enum class BasilTab(
     PLAN(R.string.nav_plan, Icons.Filled.Restaurant, Icons.Outlined.Restaurant),
     RESTOCK(R.string.nav_restock, Icons.Filled.ShoppingCart, Icons.Outlined.ShoppingCart),
     SETTINGS(R.string.nav_settings, Icons.Filled.Settings, Icons.Outlined.Settings, inBar = false),
+    // Opened from the header's Tools menu
+    AUDIT(R.string.nav_audit, Icons.Filled.Style, Icons.Outlined.Style, inBar = false),
     ;
 
     companion object {
@@ -105,7 +115,6 @@ fun BasilShell(
     // Where Settings' close button goes back to
     onCloseSettings: () -> Unit,
     deviceSettings: DeviceSettings,
-    scanSubtitle: String? = null,
     scanActions: @Composable RowScope.() -> Unit = {},
     scanContent: @Composable () -> Unit,
     // The product sheet with Basil's stock actions, for a product picked or scanned on Inventory
@@ -123,6 +132,25 @@ fun BasilShell(
         productTarget = ProductTarget.Scanned(code)
     }
     LaunchedEffect(inventoryScans) { inventoryScans?.collect { searchFromScan(it) } }
+    var showToolsMenu by remember { mutableStateOf(false) }
+    var showTransferPicker by remember { mutableStateOf(false) }
+    var confirmDiscardAudit by remember { mutableStateOf(false) }
+    val audit by viewModel.audit.collectAsStateWithLifecycle()
+    // Leaving an audit with swipes not yet applied asks first
+    fun closeAudit() {
+        val session = audit.session
+        if (session != null && audit.outcome == null && session.goneCount > 0) {
+            confirmDiscardAudit = true
+        } else {
+            viewModel.endAudit()
+            onCloseSettings()
+        }
+    }
+    BackHandler(enabled = selectedTab == BasilTab.AUDIT) { closeAudit() }
+    // After the app was closed in the middle of one, there's no audit left to show
+    LaunchedEffect(selectedTab, audit.session) {
+        if (selectedTab == BasilTab.AUDIT && audit.session == null) onCloseSettings()
+    }
     val openSearchCamera = rememberCameraScanner(onScan = { searchFromScan(it) })
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -135,6 +163,7 @@ fun BasilShell(
         }
     }
     val mealPlan by viewModel.mealPlan.collectAsStateWithLifecycle()
+    val mealIdeas by viewModel.mealIdeas.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.snackbarMessage) {
         val msg = uiState.snackbarMessage ?: return@LaunchedEffect
@@ -237,62 +266,66 @@ fun BasilShell(
                     }
                     // Settings lives behind the gear at the top right of every tab
                     val settingsAction: @Composable RowScope.() -> Unit = {
-                        if (selectedTab == BasilTab.SETTINGS) {
-                            IconButton(onClick = onCloseSettings, modifier = Modifier.testTag("header_close_settings")) {
+                        when (selectedTab) {
+                            BasilTab.SETTINGS -> IconButton(onClick = onCloseSettings, modifier = Modifier.testTag("header_close_settings")) {
                                 Icon(Icons.Default.Close, contentDescription = "Close settings")
                             }
-                        } else {
-                            IconButton(onClick = { onSelectTab(BasilTab.SETTINGS) }, modifier = Modifier.testTag("header_settings")) {
-                                Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.nav_settings))
+                            BasilTab.AUDIT -> IconButton(onClick = { closeAudit() }, modifier = Modifier.testTag("header_close_audit")) {
+                                Icon(Icons.Default.Close, contentDescription = "Close the audit")
+                            }
+                            else -> {
+                                // Tools: things to do that aren't a tab of their own
+                                Box {
+                                    IconButton(onClick = { showToolsMenu = true }, modifier = Modifier.testTag("header_tools")) {
+                                        Icon(Icons.Outlined.Handyman, contentDescription = stringResource(R.string.nav_tools))
+                                    }
+                                    DropdownMenu(expanded = showToolsMenu, onDismissRequest = { showToolsMenu = false }) {
+                                        DropdownMenuItem(
+                                            text = { Text("Stock audit") },
+                                            leadingIcon = { Icon(Icons.Outlined.Style, contentDescription = null) },
+                                            onClick = {
+                                                showToolsMenu = false
+                                                viewModel.startAudit()
+                                                onSelectTab(BasilTab.AUDIT)
+                                            },
+                                            modifier = Modifier.testTag("tools_audit"),
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Transfer mode") },
+                                            leadingIcon = { Icon(Icons.Default.MoveDown, contentDescription = null) },
+                                            onClick = {
+                                                showToolsMenu = false
+                                                showTransferPicker = true
+                                            },
+                                            modifier = Modifier.testTag("tools_transfer"),
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = { onSelectTab(BasilTab.SETTINGS) }, modifier = Modifier.testTag("header_settings")) {
+                                    Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.nav_settings))
+                                }
                             }
                         }
                     }
                     val title = stringResource(tab = selectedTab)
-                    when (selectedTab) {
-                        BasilTab.INVENTORY -> BasilHeader(
-                            screenTitle = title,
-                            subtitle = buildList {
-                                add("${uiState.allItems.filter { it.quantity > 0 }.distinctBy { it.productKey }.size} in stock")
-                                if (uiState.lowStockItems.isNotEmpty()) add("${uiState.lowStockItems.size} low")
-                            }.joinToString(" · "),
-                            actions = { syncAction(); settingsAction() },
-                        )
-                        BasilTab.SCAN -> BasilHeader(
-                            screenTitle = title,
-                            subtitle = scanSubtitle,
-                            actions = { scanActions(); settingsAction() },
-                        )
-                        BasilTab.PLAN -> BasilHeader(
-                            screenTitle = title,
-                            subtitle = mealPlan.week?.let { week ->
-                                when (week.mealCount) {
-                                    0 -> "Nothing planned"
-                                    1 -> "1 planned"
-                                    else -> "${week.mealCount} planned"
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = { viewModel.loadMealPlan() }, enabled = !mealPlan.isLoading) {
+                    BasilHeader(
+                        screenTitle = title,
+                        actions = {
+                            when (selectedTab) {
+                                BasilTab.INVENTORY, BasilTab.RESTOCK -> syncAction()
+                                BasilTab.SCAN -> scanActions()
+                                BasilTab.PLAN -> IconButton(onClick = { viewModel.loadMealPlan() }, enabled = !mealPlan.isLoading) {
                                     if (mealPlan.isLoading) {
                                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                                     } else {
                                         Icon(Icons.Default.Sync, contentDescription = "Reload the meal plan")
                                     }
                                 }
-                                settingsAction()
-                            },
-                        )
-                        BasilTab.RESTOCK -> BasilHeader(
-                            screenTitle = title,
-                            subtitle = buildList {
-                                add("${uiState.shoppingListItems.count { !it.isDone }} to buy")
-                                add("${uiState.lowStockItems.size} low stock")
-                                if (uiState.expiringSoonItems.isNotEmpty()) add("${uiState.expiringSoonItems.size} expiring soon")
-                            }.joinToString(" · "),
-                            actions = { syncAction(); settingsAction() },
-                        )
-                        BasilTab.SETTINGS -> BasilHeader(screenTitle = title, actions = settingsAction)
-                    }
+                                BasilTab.SETTINGS, BasilTab.AUDIT -> Unit
+                            }
+                            settingsAction()
+                        },
+                    )
                 Box(modifier = Modifier.weight(1f)) {
                     when (selectedTab) {
                         BasilTab.INVENTORY -> InventoryScreen(
@@ -324,6 +357,11 @@ fun BasilShell(
                             onNextWeek = { viewModel.shiftMealPlanWeek(1) },
                             onThisWeek = viewModel::showThisWeeksMealPlan,
                             onRetry = { viewModel.loadMealPlan() },
+                            mealIdeas = mealIdeas,
+                            aiAvailable = deviceSettings.isAiEnabled && deviceSettings.hasGeminiKey,
+                            onSuggestMeals = viewModel::suggestMeals,
+                            onAddMealIdea = viewModel::addMealIdeaToPlan,
+                            onDismissMealIdeas = viewModel::dismissMealIdeas,
                         )
 
                         BasilTab.RESTOCK -> RestockScreen(
@@ -331,9 +369,6 @@ fun BasilShell(
                             onRestockItem = viewModel::restockItemToSafeLevel,
                             onConsumeItem = { item -> viewModel.adjustItemQuantity(item.id, -1) },
                             onEditItem = viewModel::openEditItem,
-                            onUndoScanEvent = viewModel::undoScanEvent,
-                            onTriggerNotificationNow = viewModel::triggerLowStockCheckNotificationNow,
-                            onTriggerExpiringNotificationNow = viewModel::triggerExpiringCheckNotificationNow,
                             onToggleShoppingItemDone = viewModel::toggleShoppingListItemDone,
                             onRemoveShoppingItem = viewModel::removeShoppingListItem,
                             onAddNoteToShoppingList = viewModel::addNoteToShoppingList,
@@ -354,7 +389,16 @@ fun BasilShell(
                             onToggleAutoLookup = viewModel::setAutoLookupUnknown,
                             onTriggerNotificationTest = viewModel::triggerLowStockCheckNotificationNow,
                             onTriggerExpiringNotificationTest = viewModel::triggerExpiringCheckNotificationNow,
-                            onClearHistory = viewModel::clearScanHistory,
+                        )
+
+                        BasilTab.AUDIT -> AuditScreen(
+                            state = audit,
+                            onSwipe = viewModel::auditSwipe,
+                            onUndo = viewModel::auditUndo,
+                            onReview = viewModel::auditReview,
+                            onToggle = viewModel::auditToggle,
+                            onApply = viewModel::applyAudit,
+                            onClose = { closeAudit() },
                         )
                     }
                 }
@@ -434,23 +478,48 @@ fun BasilShell(
         )
     }
 
-    // A +1 on the Inventory tab for a product marked Do Not Buy in Grocy
-    uiState.pendingDoNotBuyPurchase?.let { pending ->
-        AlertDialog(
-            onDismissRequest = viewModel::dismissDoNotBuyPurchase,
-            icon = { Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text("Do Not Buy") },
-            text = {
-                Text("${pending.item.name} is marked Do Not Buy in Grocy. Purchase ${pending.delta} ${pending.item.unit} anyway?")
+    if (showTransferPicker) {
+        BatchMoveModal(
+            locations = deviceSettings.locations,
+            onConfirm = { id, name ->
+                showTransferPicker = false
+                deviceSettings.onStartBatchMove(id, name)
             },
+            onDismiss = { showTransferPicker = false },
+        )
+    }
+
+    if (confirmDiscardAudit) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscardAudit = false },
+            title = { Text("Leave the audit?") },
+            text = { Text("You've swiped ${audit.session?.goneCount ?: 0} gone. Nothing has changed in Grocy yet, and leaving drops them.") },
             confirmButton = {
-                TextButton(onClick = viewModel::dismissDoNotBuyPurchase) { Text(stringResource(R.string.cancel_action)) }
+                TextButton(onClick = {
+                    confirmDiscardAudit = false
+                    viewModel.auditReview(true)
+                }) { Text("Review them") }
             },
             dismissButton = {
-                TextButton(onClick = viewModel::confirmDoNotBuyPurchase) {
-                    Text("Purchase Anyway", color = MaterialTheme.colorScheme.error)
-                }
+                TextButton(
+                    onClick = {
+                        confirmDiscardAudit = false
+                        viewModel.endAudit()
+                        onCloseSettings()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Leave") }
             },
+        )
+    }
+
+    // A +1 on the Inventory tab for a product marked Do Not Buy in Grocy
+    uiState.pendingDoNotBuyPurchase?.let { pending ->
+        DoNotBuyWarningDialog(
+            productName = pending.item.name,
+            message = "${pending.item.name} is marked Do Not Buy in Grocy. Purchase ${pending.delta} ${pending.item.unit} anyway?",
+            onConfirm = viewModel::confirmDoNotBuyPurchase,
+            onCancel = viewModel::dismissDoNotBuyPurchase,
         )
     }
 }

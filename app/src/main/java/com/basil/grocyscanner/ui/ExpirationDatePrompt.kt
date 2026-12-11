@@ -1,8 +1,5 @@
 package com.basil.grocyscanner.ui
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,12 +13,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,16 +27,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.basil.grocyscanner.data.ProductDetails
-import com.basil.grocyscanner.ui.theme.DeepPurple
-import com.basil.grocyscanner.ui.theme.ErrorRed
-import com.basil.grocyscanner.ui.theme.SuccessGreen
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -64,12 +55,8 @@ fun ExpirationDatePrompt(
         })
     }
 
+    // A scan that can't be used here flashes the sheet's handle
     var isFlashing by remember { mutableStateOf(false) }
-    val borderColor by animateColorAsState(
-        targetValue = if (isFlashing) ErrorRed else Color.White,
-        animationSpec = tween(durationMillis = 200),
-        label = "borderFlash"
-    )
 
     LaunchedEffect(scanErrorTrigger) {
         if (scanErrorTrigger > 0) {
@@ -86,17 +73,15 @@ fun ExpirationDatePrompt(
     val monthSdf = SimpleDateFormat("MMMM", Locale.getDefault())
     val yearSdf = SimpleDateFormat("yyyy", Locale.getDefault())
 
-    PromptDialog(onDismissRequest = onCancel, borderColor = borderColor, padding = 20.dp, top = {
+    PromptDialog(onDismissRequest = onCancel, padding = 20.dp, highlight = if (isFlashing) MaterialTheme.colorScheme.error else null, top = {
         Text(
             text = "Set Expiration",
-            style = MaterialTheme.typography.headlineSmall,
-            color = Color.White,
-            fontWeight = FontWeight.Bold
+            style = MaterialTheme.typography.headlineSmall
         )
         Text(
             text = product.name,
             style = MaterialTheme.typography.bodySmall,
-            color = Color.LightGray,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = 1
         )
@@ -132,7 +117,7 @@ fun ExpirationDatePrompt(
     }, bottom = { sideBySide ->
         if (!sideBySide) {
             Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+            HorizontalDivider()
             Spacer(modifier = Modifier.height(16.dp))
         }
 
@@ -160,19 +145,17 @@ fun ExpirationDatePrompt(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Button(
+            OutlinedButton(
                 onClick = onCancel,
-                modifier = Modifier.weight(1f).height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = DeepPurple)
+                modifier = Modifier.weight(1f).height(48.dp)
             ) {
-                Text("Cancel", fontWeight = FontWeight.Bold)
+                Text("Cancel")
             }
             Button(
                 onClick = { onSubmit(sdf.format(selectedCalendar.time)) },
-                modifier = Modifier.weight(1f).height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = DeepPurple)
+                modifier = Modifier.weight(1f).height(48.dp)
             ) {
-                Text("Save", fontWeight = FontWeight.Bold)
+                Text("Save")
             }
         }
     })
@@ -188,14 +171,13 @@ fun DatePartSelector(value: String, onIncrement: () -> Unit, onDecrement: () -> 
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = null,
-                tint = SuccessGreen,
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(28.dp)
             )
         }
         Text(
             text = value,
             style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
-            color = Color.White,
             fontWeight = FontWeight.Bold
         )
         IconButton(
@@ -205,7 +187,7 @@ fun DatePartSelector(value: String, onIncrement: () -> Unit, onDecrement: () -> 
             Icon(
                 imageVector = Icons.Default.Remove,
                 contentDescription = null,
-                tint = SuccessGreen,
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(28.dp)
             )
         }
@@ -214,16 +196,11 @@ fun DatePartSelector(value: String, onIncrement: () -> Unit, onDecrement: () -> 
 
 @Composable
 fun DateAdjustButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Button(
+    OutlinedButton(
         onClick = onClick,
         modifier = modifier.height(40.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-        shape = RoundedCornerShape(8.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.White.copy(alpha = 0.05f),
-            contentColor = Color.White
-        ),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
+        shape = RoundedCornerShape(12.dp)
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall)
     }
