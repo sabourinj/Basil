@@ -3,13 +3,13 @@ package com.basil.grocyscanner
 import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
-import com.basil.grocyscanner.bazel.data.local.SettingsDataStore
-import com.basil.grocyscanner.bazel.data.remote.BarcodeLookupRepository
-import com.basil.grocyscanner.bazel.data.remote.GrocyUrlValidator
-import com.basil.grocyscanner.bazel.data.repository.InventoryRepository
-import com.basil.grocyscanner.bazel.notifications.LowStockCheckWorker
-import com.basil.grocyscanner.bazel.notifications.LowStockNotifier
-import com.basil.grocyscanner.bazel.data.local.BazelSettings
+import com.basil.grocyscanner.data.local.SettingsDataStore
+import com.basil.grocyscanner.data.remote.BarcodeLookupRepository
+import com.basil.grocyscanner.data.remote.GrocyUrlValidator
+import com.basil.grocyscanner.data.repository.InventoryRepository
+import com.basil.grocyscanner.notifications.LowStockCheckWorker
+import com.basil.grocyscanner.notifications.LowStockNotifier
+import com.basil.grocyscanner.data.local.BasilSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,7 +19,7 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 /**
- * Holds what the Bazel-style screens (Inventory, Shop, alerts) share. The Grocy server
+ * Holds what the Scan, Stock, Plan and Shop screens and the alerts share. The Grocy server
  * and key still come from Basil's own setup; [syncGrocyConnection] copies them over.
  */
 class BasilApplication : Application(), ImageLoaderFactory {
@@ -27,7 +27,7 @@ class BasilApplication : Application(), ImageLoaderFactory {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // Read by the image loader on every request, so kept in memory
-    @Volatile private var latestSettings: BazelSettings? = null
+    @Volatile private var latestSettings: BasilSettings? = null
 
     val settingsStore: SettingsDataStore by lazy { SettingsDataStore(this) }
     val lowStockNotifier: LowStockNotifier by lazy { LowStockNotifier(this) }
@@ -47,7 +47,7 @@ class BasilApplication : Application(), ImageLoaderFactory {
         appScope.launch { settingsStore.settingsFlow.collect { latestSettings = it } }
     }
 
-    /** Points the Bazel screens at the Grocy server Basil was set up with. */
+    /** Points the tab screens at the Grocy server Basil was set up with. */
     suspend fun syncGrocyConnection(url: String, apiKey: String) {
         val normalized = (GrocyUrlValidator.validateAndNormalize(url) as? GrocyUrlValidator.ValidationResult.Valid)
             ?.normalizedBaseUrl ?: return
@@ -63,8 +63,8 @@ class BasilApplication : Application(), ImageLoaderFactory {
         settingsStore.clearGrocyConfig()
     }
 
-    // Grocy serves product pictures only with the API key. Basil's own screens add the
-    // header themselves; this covers Bazel's screens and notifications too.
+    // Grocy serves product pictures only with the API key. The scanner's screens add the
+    // header themselves; this covers the tab screens and notifications too.
     override fun newImageLoader(): ImageLoader {
         val imageClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)

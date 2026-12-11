@@ -23,11 +23,11 @@ android {
     }
 
     buildTypes {
-        // The Bazel UI experiment installs beside Basil instead of replacing it,
+        // Debug builds install beside the released Basil instead of replacing it,
         // so the phone's real Basil (and its Grocy setup) stays untouched
         debug {
-            applicationIdSuffix = ".bazel"
-            versionNameSuffix = "-bazel"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
         }
         release {
             isMinifyEnabled = false
@@ -77,7 +77,7 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.aboutlibraries.core)
 
-    // Bazel UI: Inventory, Shop and alert screens
+    // Stock, Plan, Shop and alert screens: Grocy over Retrofit and Moshi
     implementation(libs.retrofit.moshi)
     implementation(libs.moshi.kotlin)
     implementation(libs.androidx.datastore.preferences)

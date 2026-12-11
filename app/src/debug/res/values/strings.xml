@@ -1,4 +1,4 @@
 <resources>
-    <!-- Debug builds of the Bazel UI branch sit beside Basil, so name them apart -->
-    <string name="app_name">Basil Bazel</string>
+    <!-- Debug builds sit beside the released Basil, so name them apart -->
+    <string name="app_name">Basil Dev</string>
 </resources>

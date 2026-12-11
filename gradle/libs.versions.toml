@@ -24,7 +24,7 @@ work = "2.10.1"
 camerax = "1.6.2"
 mlkitBarcode = "17.3.0"
 
-# --- Added for the Bazel UI branch ---
+# --- Grocy client for the Stock, Plan and Shop screens ---
 moshi = "1.15.2"
 datastorePreferences = "1.1.7"
 lifecycleViewmodelCompose = "2.6.1"

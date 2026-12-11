@@ -42,22 +42,22 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.work.WorkManager
-import com.basil.grocyscanner.bazel.notifications.LowStockNotifier
-import com.basil.grocyscanner.bazel.ui.BazelShell
-import com.basil.grocyscanner.bazel.ui.onboarding.GrocyConnectSheet
-import com.basil.grocyscanner.bazel.ui.onboarding.SetupExtrasSheet
-import com.basil.grocyscanner.bazel.ui.onboarding.WelcomeScreen
-import com.basil.grocyscanner.bazel.ui.screens.DeviceSettings
-import com.basil.grocyscanner.bazel.ui.BazelTab
-import com.basil.grocyscanner.bazel.ui.BazelViewModel
-import com.basil.grocyscanner.bazel.ui.theme.BazelTheme
-import com.basil.grocyscanner.bazel.ui.theme.BazelTypography
+import com.basil.grocyscanner.notifications.LowStockNotifier
+import com.basil.grocyscanner.ui.BasilShell
+import com.basil.grocyscanner.ui.onboarding.GrocyConnectSheet
+import com.basil.grocyscanner.ui.onboarding.SetupExtrasSheet
+import com.basil.grocyscanner.ui.onboarding.WelcomeScreen
+import com.basil.grocyscanner.ui.screens.DeviceSettings
+import com.basil.grocyscanner.ui.BasilTab
+import com.basil.grocyscanner.ui.BasilViewModel
+import com.basil.grocyscanner.ui.theme.BasilTheme
+import com.basil.grocyscanner.ui.theme.BasilTypography
 import com.basil.grocyscanner.data.GrocyApi
 import com.basil.grocyscanner.data.UserfieldCreateRequest
 import com.basil.grocyscanner.ui.CameraScanning
-import com.basil.grocyscanner.bazel.ui.inventory.ProductStockSheet
-import com.basil.grocyscanner.bazel.ui.scan.ScanScreen
-import com.basil.grocyscanner.bazel.ui.scan.rememberScanSubtitle
+import com.basil.grocyscanner.ui.inventory.ProductStockSheet
+import com.basil.grocyscanner.ui.scan.ScanScreen
+import com.basil.grocyscanner.ui.scan.rememberScanSubtitle
 import com.basil.grocyscanner.ui.theme.DeepPurple
 import com.basil.grocyscanner.viewmodel.ScannerViewModel
 import com.basil.grocyscanner.work.EnrichmentScheduler
@@ -208,15 +208,15 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            // Basil's own screens keep their colors and take Bazel's fonts
-            MaterialTheme(typography = BazelTypography) {
+            // The scanner's screens keep their colors and take the tab screens' fonts
+            MaterialTheme(typography = BasilTypography) {
                 val currentVm = viewModel
-                // The open tab of the Bazel layout; Basil's scanner is home
-                var shellTab by rememberSaveable { mutableStateOf(BazelTab.SCAN) }
+                // The open tab; Scan is home
+                var shellTab by rememberSaveable { mutableStateOf(BasilTab.SCAN) }
                 // The tab Settings returns to: the last one from the tab bar
-                var lastBarTab by rememberSaveable { mutableStateOf(BazelTab.SCAN) }
+                var lastBarTab by rememberSaveable { mutableStateOf(BasilTab.SCAN) }
                 if (openRestockRequest) {
-                    shellTab = BazelTab.RESTOCK
+                    shellTab = BasilTab.RESTOCK
                     openRestockRequest = false
                 }
                 var aiEnabledState by remember { mutableStateOf(sharedPrefs.getBoolean("AI_ENABLED", false)) }
@@ -296,12 +296,12 @@ class MainActivity : ComponentActivity() {
                         }
                         "scanner" -> if (showGeminiSheet) {
                             extrasScans.tryEmit(scannedText)
-                        } else if (shellTab == BazelTab.INVENTORY) {
+                        } else if (shellTab == BasilTab.INVENTORY) {
                             // On Inventory a scan looks the product up instead
                             inventoryScans.tryEmit(scannedText)
                         } else {
                             // A scan shows its result, so bring the scanner forward
-                            shellTab = BazelTab.SCAN
+                            shellTab = BasilTab.SCAN
                             viewModel?.onBarcodeScanned(scannedText)
                         }
                     }
@@ -315,7 +315,7 @@ class MainActivity : ComponentActivity() {
                     // Camera scans feed the same path as the hardware scanner
                     val onCameraScan: ((String) -> Unit)? =
                         if (cameraScanEnabled) { code -> handleScan(code, fromHardware = false) } else null
-                    val volumeKeysActive = cameraScanEnabled && volumeScanEnabled && currentScreen == "scanner" && shellTab == BazelTab.SCAN
+                    val volumeKeysActive = cameraScanEnabled && volumeScanEnabled && currentScreen == "scanner" && shellTab == BasilTab.SCAN
                     SideEffect { volumeKeysScan = volumeKeysActive }
 
                     // Without the camera, USB/Bluetooth keyboard-style scanners count as the
@@ -351,7 +351,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     when (currentScreen) {
-                        "welcome", "extras" -> BazelTheme {
+                        "welcome", "extras" -> BasilTheme {
                             androidx.compose.material3.Surface(
                                 modifier = Modifier.fillMaxSize(),
                                 color = MaterialTheme.colorScheme.background,
@@ -395,9 +395,9 @@ class MainActivity : ComponentActivity() {
                         "scanner" -> currentVm?.let {
                             // Keyed by server, so connecting another Grocy starts fresh
                             val grocyUrl = sharedPrefs.getString("API_URL", "").orEmpty()
-                            val bazelVm: BazelViewModel = viewModel(
-                                key = "bazel_$grocyUrl",
-                                factory = BazelViewModel.factory(
+                            val basilVm: BasilViewModel = viewModel(
+                                key = "basil_$grocyUrl",
+                                factory = BasilViewModel.factory(
                                     repository = (application as BasilApplication).inventoryRepository,
                                     currentUserId = "grocy",
                                     appContext = applicationContext,
@@ -484,7 +484,7 @@ class MainActivity : ComponentActivity() {
                                 locations = vmLocations,
                                 onStartBatchMove = { locId, locName ->
                                     it.startBatchMove(locId, locName)
-                                    shellTab = BazelTab.SCAN
+                                    shellTab = BasilTab.SCAN
                                 },
                                 deviceLocationId = deviceLocationId,
                                 deviceLocationName = deviceLocationName,
@@ -519,7 +519,7 @@ class MainActivity : ComponentActivity() {
                                     // waiting could write into the next Grocy connected
                                     WorkManager.getInstance(applicationContext).cancelAllWork()
                                     lifecycleScope.launch { (application as BasilApplication).clearGrocyConnection() }
-                                    shellTab = BazelTab.SCAN
+                                    shellTab = BasilTab.SCAN
                                     viewModel = null
                                     aiEnabledState = false
                                     hasGeminiKey = false
@@ -537,13 +537,13 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
                             // Tab bar back steps to the scanner first, then the usual home handling
-                            BackHandler(enabled = shellTab != BazelTab.SCAN) {
+                            BackHandler(enabled = shellTab != BasilTab.SCAN) {
                                 // Back from Settings returns to where it was opened from
-                                shellTab = if (shellTab == BazelTab.SETTINGS) lastBarTab else BazelTab.SCAN
+                                shellTab = if (shellTab == BasilTab.SETTINGS) lastBarTab else BasilTab.SCAN
                             }
-                            BazelTheme {
-                                BazelShell(
-                                    viewModel = bazelVm,
+                            BasilTheme {
+                                BasilShell(
+                                    viewModel = basilVm,
                                     selectedTab = shellTab,
                                     onSelectTab = { tab ->
                                         if (shellTab.inBar) lastBarTab = shellTab
@@ -633,7 +633,7 @@ class MainActivity : ComponentActivity() {
         val grocyApi = retrofit.create(GrocyApi::class.java)
 
         lifecycleScope.launch {
-            // The Bazel screens read Grocy on their own; point them at the same server
+            // The tab screens read Grocy on their own; point them at the same server
             (application as BasilApplication).syncGrocyConnection(url, token)
             try {
                 runInitialSetup(grocyApi)
