@@ -1060,34 +1060,6 @@ class BasilViewModel(
         openEditItem(matched)
     }
 
-    fun undoScanEvent(event: ScanEvent) {
-        viewModelScope.launch {
-            repository.undoScanEvent(currentUserId, event)
-                .onSuccess {
-                    sheetState.update { it.copy(snackbarMessage = "Undid scan for ${event.itemName}") }
-                }
-                .onFailure { error ->
-                    sheetState.update {
-                        it.copy(snackbarMessage = "Failed to undo: ${error.localizedMessage ?: "Error"}")
-                    }
-                }
-        }
-    }
-
-    fun clearScanHistory() {
-        viewModelScope.launch {
-            repository.clearScanHistory(currentUserId)
-                .onSuccess {
-                    sheetState.update { it.copy(snackbarMessage = "Scan history cleared") }
-                }
-                .onFailure { error ->
-                    sheetState.update {
-                        it.copy(snackbarMessage = "Failed to clear history: ${error.localizedMessage ?: "Error"}")
-                    }
-                }
-        }
-    }
-
     fun setNotificationsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.updateNotificationsEnabled(enabled)

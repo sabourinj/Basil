@@ -660,50 +660,6 @@ class GrocyInventoryDataSource(
         }
     }
 
-    suspend fun undoScanEvent(event: ScanEvent): Result<Unit> {
-        if (event.delta == 0) return Result.success(Unit)
-        return try {
-            val productId = grocyProductIdFromItemId(event.itemId)
-            if (productId != null) {
-                val settings = settingsStore.getCurrentSettings()
-                val api = createConfiguredClient(settings)
-                val targetLocId = event.itemId.substringAfter('@', "").toIntOrNull()?.takeIf { it > 0 }
-                syncMutex.withLock {
-                    val product = lastSnapshot?.productsById?.get(productId)
-                    if (event.delta > 0) {
-                        val outcome = withContext(Dispatchers.IO) {
-                            consumeStockWithLocationFallback(
-                                api = api,
-                                productId = productId,
-                                amount = event.delta.toDouble(),
-                                locationId = targetLocId,
-                            )
-                        }
-                        ensureWriteSuccess(outcome, "Failed to undo stock purchase in Grocy")
-                    } else {
-                        val outcome = withContext(Dispatchers.IO) {
-                            addStockWithFallback(
-                                api = api,
-                                productId = productId,
-                                amount = (-event.delta).toDouble(),
-                                locationId = targetLocId,
-                                product = product,
-                            )
-                        }
-                        ensureWriteSuccess(outcome, "Failed to undo stock consume in Grocy")
-                    }
-                    fetchAndStoreSnapshotLocked(api, settings)
-                }
-            }
-            scanEventsFlow.value = scanEventsFlow.value.filterNot { it.id == event.id }
-            Result.success(Unit)
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (e: Exception) {
-            Result.failure(IllegalStateException(formatErrorMessage(e), e))
-        }
-    }
-
     suspend fun toggleShoppingListItemDone(item: ShoppingListItem): Result<Unit> {
         return try {
             val settings = settingsStore.getCurrentSettings()
@@ -1056,11 +1012,6 @@ class GrocyInventoryDataSource(
         } catch (e: Exception) {
             Result.failure(IllegalStateException(formatErrorMessage(e), e))
         }
-    }
-
-    fun clearScanHistory(): Result<Unit> {
-        scanEventsFlow.value = emptyList()
-        return Result.success(Unit)
     }
 
     suspend fun sendLowStockDigestNow(): Result<Int> {

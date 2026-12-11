@@ -255,10 +255,6 @@ data class GrocyShoppingListAddProductRequest(
     val note: String? = null,
 )
 
-data class GrocyShoppingListActionRequest(
-    @Json(name = "list_id") val listId: Int = 1,
-)
-
 data class GrocyShoppingListClearRequest(
     @Json(name = "list_id") val listId: Int = 1,
     @Json(name = "done_only") val doneOnly: Boolean = true,
@@ -376,9 +372,6 @@ interface GrocyApi {
 
     @POST("api/stock/shoppinglist/add-product")
     suspend fun addProductToShoppingList(@Body body: GrocyShoppingListAddProductRequest): Response<ResponseBody>
-
-    @POST("api/stock/shoppinglist/add-missing-products")
-    suspend fun addMissingProductsToShoppingList(@Body body: GrocyShoppingListActionRequest): Response<ResponseBody>
 
     @POST("api/stock/shoppinglist/clear")
     suspend fun clearShoppingList(@Body body: GrocyShoppingListClearRequest): Response<ResponseBody>

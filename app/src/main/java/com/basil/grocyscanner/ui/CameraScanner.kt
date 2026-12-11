@@ -44,11 +44,8 @@ import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -243,26 +240,6 @@ fun rememberCameraScanner(onScan: (String) -> Unit, closeOnVolumeKeys: Boolean =
     }
 
     return rememberCameraPermission { showScanner = true }
-}
-
-/** Floating camera button for the scanner screen. */
-@Composable
-fun CameraScanFab(onClick: () -> Unit) {
-    FloatingActionButton(onClick = onClick, containerColor = SuccessGreen, contentColor = DeepPurple) {
-        Icon(imageVector = Icons.Filled.PhotoCamera, contentDescription = "Scan with camera")
-    }
-}
-
-/** Compact camera button, for the shopping status bar. */
-@Composable
-fun CameraScanIconButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    FilledIconButton(
-        onClick = onClick,
-        modifier = modifier,
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = SuccessGreen, contentColor = DeepPurple)
-    ) {
-        Icon(imageVector = Icons.Filled.PhotoCamera, contentDescription = "Scan with camera")
-    }
 }
 
 /**

@@ -171,14 +171,6 @@ class InventoryRepository(
         return grocyDataSource.deleteItem(itemId)
     }
 
-    suspend fun undoScanEvent(userId: String, event: ScanEvent): Result<Unit> {
-        return grocyDataSource.undoScanEvent(event)
-    }
-
-    suspend fun clearScanHistory(userId: String): Result<Unit> {
-        return grocyDataSource.clearScanHistory()
-    }
-
     suspend fun sendLowStockDigestNow(userId: String): Result<Int> {
         return grocyDataSource.sendLowStockDigestNow()
     }
