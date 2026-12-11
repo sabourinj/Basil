@@ -1,5 +1,6 @@
 package com.basil.grocyscanner.ui.screens
 
+import com.basil.grocyscanner.ui.components.ForwardScannerKeys
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -111,6 +112,7 @@ fun MealIdeasSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = Modifier.sheetBelowStatusBar(),
     ) {
+        ForwardScannerKeys()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

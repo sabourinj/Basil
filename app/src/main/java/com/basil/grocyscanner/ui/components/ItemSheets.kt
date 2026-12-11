@@ -130,6 +130,7 @@ fun NewItemDraftSheet(
         sheetState = sheetState,
         modifier = Modifier.sheetBelowStatusBar(),
     ) {
+        ForwardScannerKeys()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -571,6 +572,7 @@ fun EditItemSheet(
         sheetState = sheetState,
         modifier = Modifier.sheetBelowStatusBar(),
     ) {
+        ForwardScannerKeys()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

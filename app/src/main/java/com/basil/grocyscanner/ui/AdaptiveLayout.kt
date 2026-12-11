@@ -1,5 +1,6 @@
 package com.basil.grocyscanner.ui
 
+import com.basil.grocyscanner.ui.components.ForwardScannerKeys
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.only
@@ -163,6 +164,7 @@ fun PromptDialog(
                 }
             }
         ) {
+            ForwardScannerKeys()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

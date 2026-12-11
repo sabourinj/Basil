@@ -47,6 +47,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.work.WorkManager
 import com.basil.grocyscanner.notifications.LowStockNotifier
 import com.basil.grocyscanner.ui.BasilShell
+import com.basil.grocyscanner.ui.components.ScannerKeyHost
 import com.basil.grocyscanner.ui.onboarding.GrocyConnectSheet
 import com.basil.grocyscanner.ui.onboarding.SetupExtrasSheet
 import com.basil.grocyscanner.ui.onboarding.WelcomeScreen
@@ -79,7 +80,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), ScannerKeyHost {
 
     private var viewModel by mutableStateOf<ScannerViewModel?>(null)
 
@@ -158,8 +159,18 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    /**
+     * Keys from an open sheet or dialog, which has its own window and so never passes
+     * keys through [dispatchKeyEvent]. Without this, a USB scanner can't scan while one
+     * is up, setup's Grocy and Gemini sheets included.
+     */
+    override fun onWindowKey(event: KeyEvent, inTextField: Boolean): Boolean {
+        noteScreenActivity()
+        return onWedgeScan != null && wedgeKey(event, inTextField)
+    }
+
     /** True when the keyboard wedge used this key, so nothing else should see it. */
-    private fun wedgeKey(event: KeyEvent): Boolean {
+    private fun wedgeKey(event: KeyEvent, inTextField: Boolean = textFieldFocused()): Boolean {
         val isDown = when (event.action) {
             KeyEvent.ACTION_DOWN -> true
             KeyEvent.ACTION_UP -> false
@@ -179,9 +190,9 @@ class MainActivity : ComponentActivity() {
         // A held key repeats; scanners never do that, so leave repeats alone
         // (except Tab and characters, which never get through outside a text field)
         if (isDown && event.repeatCount > 0) {
-            return (key is KeyboardWedge.Key.Char || key == KeyboardWedge.Key.Tab) && !textFieldFocused()
+            return (key is KeyboardWedge.Key.Char || key == KeyboardWedge.Key.Tab) && !inTextField
         }
-        return keyboardWedge.onKey(key, isDown, event.eventTime, textFieldFocused())
+        return keyboardWedge.onKey(key, isDown, event.eventTime, inTextField)
     }
 
     /** Whether the focused view takes typing: a Compose text field or a classic EditText. */

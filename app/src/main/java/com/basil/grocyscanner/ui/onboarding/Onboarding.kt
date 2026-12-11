@@ -1,6 +1,7 @@
 package com.basil.grocyscanner.ui.onboarding
 
 import com.basil.grocyscanner.ui.theme.DarkerHeaderPurple
+import com.basil.grocyscanner.ui.components.ForwardScannerKeys
 import com.basil.grocyscanner.ui.components.basilWordmark
 import com.basil.grocyscanner.ui.sheetBelowStatusBar
 import android.Manifest
@@ -505,6 +506,8 @@ private fun BasilSheet(onDismiss: () -> Unit, enabled: Boolean = true, content: 
         containerColor = DarkerHeaderPurple,
         tonalElevation = 0.dp,
     ) {
+        // A USB scanner's keys reach this sheet's window, not the activity
+        ForwardScannerKeys()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -1,5 +1,6 @@
 package com.basil.grocyscanner.ui.inventory
 
+import com.basil.grocyscanner.ui.components.ForwardScannerKeys
 import com.basil.grocyscanner.ui.sheetBelowStatusBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -125,6 +126,7 @@ fun ProductStockSheet(
         containerColor = DeepPurple,
         contentColor = Color.White,
     ) {
+        ForwardScannerKeys()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
