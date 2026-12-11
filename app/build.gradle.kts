@@ -71,6 +71,12 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.aboutlibraries.core)
 
+    // Bazel UI: Inventory, Shop and alert screens
+    implementation(libs.retrofit.moshi)
+    implementation(libs.moshi.kotlin)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+
     // TESTING
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

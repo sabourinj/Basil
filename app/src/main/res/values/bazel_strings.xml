@@ -1,0 +1,20 @@
+<resources>
+    <!-- Strings for the Bazel-style screens (Inventory, Shop, alerts) -->
+    <string name="nav_inventory">Inventory</string>
+    <string name="nav_scan">Scan</string>
+    <string name="nav_restock">Shop</string>
+    <string name="nav_settings">Settings</string>
+    <string name="notification_channel_low_stock_name">Low Stock Alerts</string>
+    <string name="notification_channel_low_stock_desc">Alerts when products run low</string>
+    <string name="notification_channel_expiring_name">Expiring Soon Alerts</string>
+    <string name="notification_channel_expiring_desc">Alerts when products in your inventory are expired or expiring soon</string>
+    <string name="notification_permission_title">Inventory Alerts</string>
+    <string name="notification_permission_rationale">Enable notifications so Basil can alert you when products run low or expire soon.</string>
+    <string name="enable_notifications">Enable Alerts</string>
+    <string name="save_item_action">Save Item</string>
+    <string name="cancel_action">Cancel</string>
+    <string name="delete_action">Delete</string>
+    <string name="undo_action">Undo</string>
+    <string name="do_not_buy_badge">DO NOT BUY</string>
+    <string name="do_not_buy_edit_notice">Flagged as \"Do Not Buy\" in Grocy. Basil warns you if you try to purchase this item.</string>
+</resources>

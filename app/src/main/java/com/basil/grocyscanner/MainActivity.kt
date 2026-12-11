@@ -25,6 +25,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,7 +39,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.work.WorkManager
+import com.basil.grocyscanner.bazel.notifications.LowStockNotifier
+import com.basil.grocyscanner.bazel.ui.BazelShell
+import com.basil.grocyscanner.bazel.ui.BazelTab
+import com.basil.grocyscanner.bazel.ui.BazelViewModel
+import com.basil.grocyscanner.bazel.ui.theme.BazelTheme
+import com.basil.grocyscanner.bazel.ui.theme.BazelTypography
 import com.basil.grocyscanner.data.GrocyApi
 import com.basil.grocyscanner.data.UserfieldCreateRequest
 import com.basil.grocyscanner.ui.AiSetupScreen
@@ -67,6 +75,14 @@ import java.util.concurrent.TimeUnit
 class MainActivity : ComponentActivity() {
 
     private var viewModel by mutableStateOf<ScannerViewModel?>(null)
+
+    // Set when a low-stock or expiring notification is tapped: open the Shop tab
+    private var openRestockRequest by mutableStateOf(false)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(LowStockNotifier.EXTRA_OPEN_RESTOCK, false)) openRestockRequest = true
+    }
 
     // While scanning with the camera, either volume button turns the camera on or off.
     // Set from Compose: only on the scanner screen, in camera mode, with the setting on.
@@ -171,6 +187,7 @@ class MainActivity : ComponentActivity() {
         windowInsetsController.hide(WindowInsetsCompat.Type.navigationBars())
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this, homeBackCallback)
+        openRestockRequest = intent?.getBooleanExtra(LowStockNotifier.EXTRA_OPEN_RESTOCK, false) == true
 
         val sharedPrefs = com.basil.grocyscanner.data.SecurePrefs.get(this)
         val savedUrl = sharedPrefs.getString("API_URL", null)
@@ -188,8 +205,15 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MaterialTheme {
+            // Basil's own screens keep their colors and take Bazel's fonts
+            MaterialTheme(typography = BazelTypography) {
                 val currentVm = viewModel
+                // The open tab of the Bazel layout; Basil's scanner is home
+                var shellTab by rememberSaveable { mutableStateOf(BazelTab.SCAN) }
+                if (openRestockRequest) {
+                    shellTab = BazelTab.RESTOCK
+                    openRestockRequest = false
+                }
                 var aiEnabledState by remember { mutableStateOf(sharedPrefs.getBoolean("AI_ENABLED", false)) }
                 var resetDurationSeconds by remember { mutableStateOf(sharedPrefs.getInt("RESET_DURATION", 8)) }
                 // Scan sounds and vibration, both on unless turned off in Settings
@@ -268,6 +292,8 @@ class MainActivity : ComponentActivity() {
                             currentScreen = "scanner"
                         }
                         "scanner" -> {
+                            // A scan shows its result, so bring the scanner forward
+                            shellTab = BazelTab.SCAN
                             viewModel?.onBarcodeScanned(scannedText)
                         }
                     }
@@ -281,7 +307,7 @@ class MainActivity : ComponentActivity() {
                     // Camera scans feed the same path as the hardware scanner
                     val onCameraScan: ((String) -> Unit)? =
                         if (cameraScanEnabled) { code -> handleScan(code, fromHardware = false) } else null
-                    val volumeKeysActive = cameraScanEnabled && volumeScanEnabled && currentScreen == "scanner"
+                    val volumeKeysActive = cameraScanEnabled && volumeScanEnabled && currentScreen == "scanner" && shellTab == BazelTab.SCAN
                     SideEffect { volumeKeysScan = volumeKeysActive }
 
                     // Without the camera, USB/Bluetooth keyboard-style scanners count as the
@@ -338,15 +364,39 @@ class MainActivity : ComponentActivity() {
                             onCameraScan = onCameraScan
                         )
                         "scanner" -> currentVm?.let {
-                            GrocyScannerApp(
-                                it,
-                                resetDurationSeconds,
-                                onNavigateToSettings = { currentScreen = "settings" },
-                                onCameraScan = onCameraScan,
-                                soundEnabled = soundEnabled,
-                                vibrationEnabled = vibrationEnabled,
-                                cameraTriggers = if (volumeKeysActive) cameraTriggers else null
+                            // Keyed by server, so connecting another Grocy starts fresh
+                            val grocyUrl = sharedPrefs.getString("API_URL", "").orEmpty()
+                            val bazelVm: BazelViewModel = viewModel(
+                                key = "bazel_$grocyUrl",
+                                factory = BazelViewModel.factory(
+                                    repository = (application as BasilApplication).inventoryRepository,
+                                    currentUserId = "grocy",
+                                    appContext = applicationContext,
+                                ),
                             )
+                            // Tab bar back steps to the scanner first, then the usual home handling
+                            BackHandler(enabled = shellTab != BazelTab.SCAN) { shellTab = BazelTab.SCAN }
+                            BazelTheme {
+                                BazelShell(
+                                    viewModel = bazelVm,
+                                    selectedTab = shellTab,
+                                    onSelectTab = { tab -> shellTab = tab },
+                                    onOpenScannerSettings = { currentScreen = "settings" },
+                                    scanContent = {
+                                        MaterialTheme(typography = BazelTypography) {
+                                            GrocyScannerApp(
+                                                it,
+                                                resetDurationSeconds,
+                                                onNavigateToSettings = { shellTab = BazelTab.SETTINGS },
+                                                onCameraScan = onCameraScan,
+                                                soundEnabled = soundEnabled,
+                                                vibrationEnabled = vibrationEnabled,
+                                                cameraTriggers = if (volumeKeysActive) cameraTriggers else null
+                                            )
+                                        }
+                                    },
+                                )
+                            }
                         }
                         "settings" -> {
                             // Back gesture does what the back arrow does
@@ -412,6 +462,7 @@ class MainActivity : ComponentActivity() {
                                 viewModel = currentVm!!,
                                 onStartBatchMove = { locId, locName ->
                                     currentVm.startBatchMove(locId, locName)
+                                    shellTab = BazelTab.SCAN
                                     currentScreen = "scanner"
                                 },
                                 deviceLocationId = deviceLocationId,
@@ -446,6 +497,8 @@ class MainActivity : ComponentActivity() {
                                     // Queued lookups read the server at run time, so one left
                                     // waiting could write into the next Grocy connected
                                     WorkManager.getInstance(applicationContext).cancelAllWork()
+                                    lifecycleScope.launch { (application as BasilApplication).clearGrocyConnection() }
+                                    shellTab = BazelTab.SCAN
                                     viewModel = null
                                     aiEnabledState = false
                                     resetDurationSeconds = 8
@@ -511,6 +564,8 @@ class MainActivity : ComponentActivity() {
         val grocyApi = retrofit.create(GrocyApi::class.java)
 
         lifecycleScope.launch {
+            // The Bazel screens read Grocy on their own; point them at the same server
+            (application as BasilApplication).syncGrocyConnection(url, token)
             try {
                 runInitialSetup(grocyApi)
             } catch (e: Exception) {
