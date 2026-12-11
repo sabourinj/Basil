@@ -79,7 +79,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import com.basil.grocyscanner.R
 import com.basil.grocyscanner.data.local.DatabaseBackendMode
@@ -842,16 +841,6 @@ private fun InventoryEmptyCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AsyncImage(
-                model = R.drawable.img_empty_inventory,
-                contentDescription = "Empty inventory illustration",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(156.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
             Text(
                 text = if (hasAnyItems && !showingOutOfStock) {
                     "Nothing currently in stock"

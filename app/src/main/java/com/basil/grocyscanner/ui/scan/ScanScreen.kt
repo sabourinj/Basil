@@ -829,7 +829,7 @@ private fun ColumnScope.SuccessSheetContent(
             if (state.stockId != null) {
                 val qty = state.addedAmount
                 val count = if (qty % 1.0 == 0.0) qty.toInt().toString() else qty.toString()
-                add(SheetAction("×$count", null, false, description = "Quantity: $count, change", onClick = onChangeQuantity))
+                add(SheetAction("Quantity $count", null, false, description = "Quantity: $count, change", onClick = onChangeQuantity))
             }
             add(SheetAction("Print", Icons.Filled.Print, state.isPrinting) {
                 viewModel.performQuickAction(product.id, "print", state.stockId, state.addedAmount)

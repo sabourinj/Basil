@@ -8,6 +8,11 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface GrocyApi {
+    // The user the API key belongs to: Grocy's per-user settings (new-product presets) are
+    // theirs. Grocy answers with a one-user list, though its docs describe an object.
+    @GET("user")
+    suspend fun getCurrentUser(): com.google.gson.JsonElement
+
     @GET("stock/products/by-barcode/{barcode}")
     suspend fun getProductByBarcode(@Path("barcode") barcode: String): ProductResponse
 

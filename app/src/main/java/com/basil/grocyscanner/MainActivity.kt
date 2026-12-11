@@ -83,6 +83,9 @@ class MainActivity : ComponentActivity() {
 
     private var viewModel by mutableStateOf<ScannerViewModel?>(null)
 
+    // Who Grocy says Basil's API key belongs to, for Settings; null until asked or if it can't say
+    private var grocyKeyUser by mutableStateOf<String?>(null)
+
     // Set when a low-stock or expiring notification is tapped: open the Shop tab
     private var openRestockRequest by mutableStateOf(false)
     // A meal ideas notification was tapped: back to Plan, where the ideas sheet is
@@ -321,10 +324,15 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                fun finishSetup(useCamera: Boolean?, geminiKey: String?) {
+                fun finishSetup(useCamera: Boolean?, geminiKey: String?, scanOnlyChoice: Boolean?) {
                     if (useCamera != null) {
                         sharedPrefs.edit { putBoolean(CameraScanning.PREF_KEY, useCamera) }
                         cameraScanEnabled = useCamera
+                    }
+                    if (scanOnlyChoice != null) {
+                        sharedPrefs.edit { putBoolean(SCAN_ONLY, scanOnlyChoice) }
+                        scanOnly = scanOnlyChoice
+                        if (scanOnlyChoice) lastBarTab = BasilTab.SCAN
                     }
                     saveGemini(geminiKey)
                     currentScreen = "scanner"
@@ -445,7 +453,10 @@ class MainActivity : ComponentActivity() {
                                     hasCamera = hasCamera,
                                     defaultUseCamera = hasCamera && !sawHardwareScan,
                                     incomingScans = extrasScans,
-                                    onDone = { useCamera, key -> finishSetup(useCamera, key) },
+                                    onDone = { useCamera, key, scanOnlyChoice -> finishSetup(useCamera, key, scanOnlyChoice) },
+                                    inSetup = true,
+                                    // A scan from a built-in scanner during setup suggests a dedicated one
+                                    defaultScanOnly = scanOnly || sawHardwareScan,
                                 )
                             }
                         }
@@ -538,6 +549,8 @@ class MainActivity : ComponentActivity() {
                                     sharedPrefs.edit { putString(ScreenOrientation.PREF_KEY, orientation.prefValue) }
                                     requestedOrientation = orientation.activityValue
                                 },
+                                apiKeyEnding = sharedPrefs.getString("API_TOKEN", null)?.trim()?.takeLast(4)?.takeIf { it.length == 4 },
+                                apiKeyUser = grocyKeyUser,
                                 screenTimeout = screenTimeoutState,
                                 onScreenTimeoutChange = { timeout ->
                                     screenTimeoutState = timeout
@@ -596,6 +609,7 @@ class MainActivity : ComponentActivity() {
                                     lifecycleScope.launch { (application as BasilApplication).clearGrocyConnection() }
                                     shellTab = BasilTab.SCAN
                                     viewModel = null
+                                    grocyKeyUser = null
                                     aiEnabledState = false
                                     hasGeminiKey = false
                                     resetDurationSeconds = 8
@@ -651,7 +665,7 @@ class MainActivity : ComponentActivity() {
                                         hasCamera = hasCamera,
                                         defaultUseCamera = cameraScanEnabled,
                                         incomingScans = extrasScans,
-                                        onDone = { _, key ->
+                                        onDone = { _, key, _ ->
                                             showGeminiSheet = false
                                             saveGemini(key)
                                         },
@@ -678,8 +692,11 @@ class MainActivity : ComponentActivity() {
         var safeUrl = if (url.endsWith("/")) url else "$url/"
         if (!safeUrl.endsWith("api/")) safeUrl += "api/"
 
+        // One line per request: whole bodies (the full stock list, every product) cost a
+        // slow device real time, and the key never belongs in the device log
         val logging = HttpLoggingInterceptor { Log.d("GrocyNetwork", it) }
-        logging.level = HttpLoggingInterceptor.Level.BODY
+        logging.level = HttpLoggingInterceptor.Level.BASIC
+        logging.redactHeader("GROCY-API-KEY")
 
         val okHttpClient = OkHttpClient.Builder()
             .connectTimeout(30, TimeUnit.SECONDS)
@@ -716,6 +733,15 @@ class MainActivity : ComponentActivity() {
                 runInitialSetup(grocyApi)
             } catch (e: Exception) {
                 Log.e("BasilDebug", "Schema setup failed, but continuing: ${e.message}")
+            }
+            grocyKeyUser = try {
+                val reply = grocyApi.getCurrentUser()
+                val user = if (reply.isJsonArray) reply.asJsonArray.firstOrNull()?.asJsonObject else reply.asJsonObject
+                fun field(name: String) = user?.get(name)?.takeIf { !it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }
+                field("display_name") ?: field("username")
+            } catch (e: Exception) {
+                Log.w("BasilDebug", "Couldn't ask Grocy who the API key belongs to: ${e.message}")
+                null
             }
 
             viewModel = ScannerViewModel(

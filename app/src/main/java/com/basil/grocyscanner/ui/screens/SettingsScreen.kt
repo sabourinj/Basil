@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Event
@@ -117,6 +118,10 @@ class DeviceSettings(
     val onUseCameraChange: (Boolean) -> Unit,
     val screenOrientation: ScreenOrientation,
     val onScreenOrientationChange: (ScreenOrientation) -> Unit,
+    // The last few characters of the API key this device uses, and the Grocy user it
+    // belongs to: Grocy keeps settings like new-product presets per user
+    val apiKeyEnding: String?,
+    val apiKeyUser: String?,
     val screenTimeout: ScreenTimeout,
     val onScreenTimeoutChange: (ScreenTimeout) -> Unit,
     // A dedicated scanner (PDA): only the Scan screen, without the tab bar
@@ -185,6 +190,15 @@ fun SettingsScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            device.apiKeyEnding?.let { ending ->
+                                Text(
+                                    text = "API key ••••$ending" + (device.apiKeyUser?.let { " · user $it" } ?: ""),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                     Row(
@@ -231,7 +245,7 @@ fun SettingsScreen(
                 }
             }
 
-            // Scanning: what happens when a barcode comes in
+            // Scanning: how barcodes come in, and what a scan does with them
             item { SectionLabel("Scanning") }
             item {
                 SettingsCard {
@@ -239,6 +253,37 @@ fun SettingsScreen(
                         ScannerChoiceRow(useCamera, device.onUseCameraChange)
                         RowDivider()
                     }
+                    SwitchRow(
+                        icon = Icons.Default.Apps,
+                        title = "Scan only",
+                        subtitle = "For a dedicated scanner: just the Scan screen, with no tab bar. Settings stays behind the gear.",
+                        checked = device.isScanOnly,
+                        onCheckedChange = device.onToggleScanOnly,
+                        testTag = "settings_scan_only_switch",
+                    )
+                    RowDivider()
+                    val deviceLocation = device.deviceLocationId?.let { id -> device.locations.find { it.id == id } }
+                    val locationMissing = device.deviceLocationId != null && deviceLocation == null && device.locations.isNotEmpty()
+                    ValueRow(
+                        icon = Icons.Default.Place,
+                        title = "Device location",
+                        subtitle = if (locationMissing) {
+                            "No longer in Grocy; using item defaults"
+                        } else {
+                            "Purchases go here, and consumes take from here first"
+                        },
+                        subtitleColor = if (locationMissing) MaterialTheme.colorScheme.error else null,
+                        value = when {
+                            device.deviceLocationId == null -> "Item defaults"
+                            deviceLocation != null -> deviceLocation.name
+                            else -> device.deviceLocationName ?: "Item defaults"
+                        },
+                        valueColor = if (locationMissing) MaterialTheme.colorScheme.error else null,
+                        onClick = { showDeviceLocationPicker = true },
+                    )
+                    RowDivider()
+                    UnknownLookupRow(uiState.settings.unknownBarcodeLookup, onUnknownLookupChange)
+                    RowDivider()
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -295,7 +340,7 @@ fun SettingsScreen(
                 }
             }
 
-            // Intelligence: what Basil asks Gemini and the barcode databases
+            // Intelligence: what Basil asks Gemini
             item { SectionLabel("Intelligence") }
             item {
                 SettingsCard {
@@ -326,44 +371,13 @@ fun SettingsScreen(
                             testTag = "settings_forget_gemini",
                         )
                     }
-                    RowDivider()
-                    UnknownLookupRow(uiState.settings.unknownBarcodeLookup, onUnknownLookupChange)
                 }
             }
 
-            // This device: where it books things and how it's mounted
+            // This device: its screen, and the way out to Android
             item { SectionLabel("This device") }
             item {
                 SettingsCard {
-                    val deviceLocation = device.deviceLocationId?.let { id -> device.locations.find { it.id == id } }
-                    val locationMissing = device.deviceLocationId != null && deviceLocation == null && device.locations.isNotEmpty()
-                    ValueRow(
-                        icon = Icons.Default.Place,
-                        title = "Device location",
-                        subtitle = if (locationMissing) {
-                            "No longer in Grocy; using item defaults"
-                        } else {
-                            "Purchases go here, and consumes take from here first"
-                        },
-                        subtitleColor = if (locationMissing) MaterialTheme.colorScheme.error else null,
-                        value = when {
-                            device.deviceLocationId == null -> "Item defaults"
-                            deviceLocation != null -> deviceLocation.name
-                            else -> device.deviceLocationName ?: "Item defaults"
-                        },
-                        valueColor = if (locationMissing) MaterialTheme.colorScheme.error else null,
-                        onClick = { showDeviceLocationPicker = true },
-                    )
-                    RowDivider()
-                    SwitchRow(
-                        icon = Icons.Default.QrCodeScanner,
-                        title = "Scan only",
-                        subtitle = "For a dedicated scanner: just the Scan screen, with no tab bar. Settings stays behind the gear.",
-                        checked = device.isScanOnly,
-                        onCheckedChange = device.onToggleScanOnly,
-                        testTag = "settings_scan_only_switch",
-                    )
-                    RowDivider()
                     OrientationRow(device.screenOrientation, device.onScreenOrientationChange)
                     RowDivider()
                     ValueRow(
@@ -413,7 +427,8 @@ fun SettingsScreen(
                         testTag = "settings_expiring_alerts_switch",
                     )
                     DayStepperRow(
-                        label = "Warn this many days ahead",
+                        // Also what Shop, Stock and meal ideas count as expiring soon
+                        label = "Expiring soon means within",
                         value = uiState.settings.expiringSoonDays,
                         maxValue = 30,
                         onDecrease = { onChangeExpiringSoonDays(uiState.settings.expiringSoonDays - 1) },

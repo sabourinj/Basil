@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -344,9 +345,10 @@ fun GrocyConnectSheet(
 // ------------------------------------------------------------------ Extras sheet
 
 /**
- * The last setup questions: how this device scans (only asked where there's a camera)
- * and an optional Gemini key, scanned or pasted. [onDone] gets null for what wasn't asked
- * or was skipped.
+ * The last setup questions: how this device scans (only asked where there's a camera),
+ * whether it's a dedicated scanner that only needs the Scan screen (asked in setup
+ * whenever it scans with a barcode scanner), and an optional Gemini key, scanned or
+ * pasted. [onDone] gets null for what wasn't asked or was skipped.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -355,9 +357,15 @@ fun SetupExtrasSheet(
     hasCamera: Boolean,
     defaultUseCamera: Boolean,
     incomingScans: Flow<String>,
-    onDone: (useCamera: Boolean?, geminiKey: String?) -> Unit,
+    onDone: (useCamera: Boolean?, geminiKey: String?, scanOnly: Boolean?) -> Unit,
+    // First-run setup, rather than Settings turning Gemini on
+    inSetup: Boolean = askScanner,
+    defaultScanOnly: Boolean = false,
 ) {
     var useCamera by rememberSaveable { mutableStateOf(defaultUseCamera) }
+    var scanOnly by rememberSaveable { mutableStateOf(defaultScanOnly) }
+    // Scan only suits a dedicated scanner, so it's asked once the camera is out of the picture
+    val askScanOnly = inSetup && (!hasCamera || (askScanner && !useCamera))
     var geminiKey by rememberSaveable { mutableStateOf("") }
     var showKey by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
@@ -369,13 +377,17 @@ fun SetupExtrasSheet(
         }
     }
     fun finish(skipGemini: Boolean) {
-        onDone(if (askScanner) useCamera else null, geminiKey.trim().takeIf { !skipGemini && it.isNotEmpty() })
+        onDone(
+            if (askScanner) useCamera else null,
+            geminiKey.trim().takeIf { !skipGemini && it.isNotEmpty() },
+            if (askScanOnly) scanOnly else if (inSetup) false else null,
+        )
     }
 
     BasilSheet(onDismiss = { finish(skipGemini = true) }) {
         SheetTitle(
-            if (askScanner) "Almost done" else "Gemini AI",
-            if (askScanner) "Two quick choices, both changeable later in Settings." else "Add a Gemini API key to turn it on.",
+            if (inSetup) "Almost done" else "Gemini AI",
+            if (inSetup) "A few quick choices, all changeable later in Settings." else "Add a Gemini API key to turn it on.",
         )
 
         if (askScanner) {
@@ -397,9 +409,28 @@ fun SetupExtrasSheet(
             Spacer(modifier = Modifier.height(4.dp))
         }
 
+        if (askScanOnly) {
+            Text("Is this a dedicated scanner?", style = MaterialTheme.typography.titleMedium)
+            ChoiceCard(
+                icon = Icons.Filled.QrCodeScanner,
+                title = "Scan only",
+                body = "Just the Scan screen, with no Stock, Plan or Shop tabs",
+                selected = scanOnly,
+                onClick = { scanOnly = true },
+            )
+            ChoiceCard(
+                icon = Icons.Filled.Apps,
+                title = "Everything",
+                body = "Scan, Stock, Plan and Shop",
+                selected = !scanOnly,
+                onClick = { scanOnly = false },
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-            Text(if (askScanner) "Gemini AI (optional)" else "Gemini API key", style = MaterialTheme.typography.titleMedium)
+            Text(if (inSetup) "Gemini AI (optional)" else "Gemini API key", style = MaterialTheme.typography.titleMedium)
         }
         Text(
             "Names unknown products, reads expiry dates off packaging and estimates prices. Get a free key at aistudio.google.com.",
@@ -441,7 +472,7 @@ fun SetupExtrasSheet(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        if (askScanner) {
+        if (inSetup) {
             // A key, if one was entered, turns Gemini on; none leaves it off
             Button(onClick = { finish(skipGemini = false) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text("Start scanning")

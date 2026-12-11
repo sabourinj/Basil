@@ -29,6 +29,15 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
         }
+        // The dev app at release speed, for timing on slow devices: the same package and
+        // signature as debug, so it installs over the dev app and keeps its setup, but not
+        // debuggable, so Android compiles it ahead of time and Compose drops its debug checks
+        create("fast") {
+            initWith(getByName("debug"))
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
