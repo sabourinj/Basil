@@ -1,8 +1,18 @@
 package com.basil.grocyscanner.ui.screens
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import com.basil.grocyscanner.domain.model.MealPlanDay
 import com.basil.grocyscanner.domain.model.MealPlanEntry
+import com.basil.grocyscanner.domain.model.MealPlanSection
 import com.basil.grocyscanner.domain.model.MealPlanKind
 import com.basil.grocyscanner.ui.MealPlanUiState
 import com.basil.grocyscanner.ui.MealIdeasUiState
@@ -72,11 +83,29 @@ fun PlanScreen(
     // Gemini is on, with a key: meal ideas can be asked for
     aiAvailable: Boolean,
     onSuggestMeals: () -> Unit,
-    onAddMealIdea: (MealSuggestion, LocalDate) -> Unit,
+    onAddMealIdea: (MealSuggestion, LocalDate, MealPlanSection?) -> Unit,
     onDismissMealIdeas: () -> Unit,
+    // Plan on screen with Basil in front (true) or not: meal idea news is shown here or notified
+    onPlanOnScreen: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> onPlanOnScreen(true)
+                Lifecycle.Event.ON_PAUSE -> onPlanOnScreen(false)
+                else -> Unit
+            }
+        }
+        // Adding catches up to the current state, so an open app reports Plan straight away
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            onPlanOnScreen(false)
+        }
+    }
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier
@@ -141,13 +170,12 @@ fun PlanScreen(
     }
 
     if (mealIdeas.isOpen) {
-        // Planning days: the week on screen, from today on when it's this week
-        val days = (0L..6L).map { state.weekStart.plusDays(it) }.filter { !it.isBefore(today) }
-            .ifEmpty { (0L..6L).map { today.plusDays(it) } }
+        // Today, tomorrow and the day after, whichever week is on screen
         MealIdeasSheet(
             state = mealIdeas,
-            days = days,
+            days = (0L..2L).map { today.plusDays(it) },
             today = today,
+            sections = state.week?.sections.orEmpty(),
             onAdd = onAddMealIdea,
             onRetry = onSuggestMeals,
             onDismiss = onDismissMealIdeas,
@@ -254,12 +282,18 @@ private fun SectionLabel(name: String, timeInfo: String?) {
 
 @Composable
 private fun EntryCard(entry: MealPlanEntry) {
+    // A meal idea's instructions open under it with a tap
+    var showInstructions by rememberSaveable(entry.id) { mutableStateOf(false) }
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .then(
+                if (entry.instructions != null) Modifier.clickable { showInstructions = !showInstructions } else Modifier,
+            )
             .testTag("plan_entry_${entry.id}"),
     ) {
         Row(
@@ -310,6 +344,32 @@ private fun EntryCard(entry: MealPlanEntry) {
                 }
             }
         }
+        if (entry.instructions != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = if (showInstructions) 4.dp else 10.dp),
+            ) {
+                Text(
+                    if (showInstructions) "Hide instructions" else "Instructions",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                Icon(
+                    if (showInstructions) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            if (showInstructions) {
+                Text(
+                    entry.instructions,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                )
+            }
+        }
     }
 }
 
@@ -325,7 +385,8 @@ private fun EntryPicture(entry: MealPlanEntry) {
         MealPlanKind.PRODUCT -> StockIcons.Filled
         MealPlanKind.NOTE -> Icons.AutoMirrored.Filled.StickyNote2
     }
-    val size = if (entry.kind == MealPlanKind.NOTE) 36.dp else 52.dp
+    // A plain note gets a small icon; anything with a picture, a meal idea's included, full size
+    val size = if (entry.kind == MealPlanKind.NOTE && entry.imageUrl == null) 36.dp else 52.dp
     val fallback: @Composable () -> Unit = {
         Box(
             modifier = Modifier

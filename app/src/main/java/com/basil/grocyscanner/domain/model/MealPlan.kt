@@ -6,6 +6,8 @@ import java.time.LocalDate
 data class MealPlanWeek(
     val start: LocalDate,
     val days: List<MealPlanDay>,
+    // Grocy's named meal plan sections (Breakfast, Dinner...), in its order: user config
+    val sections: List<MealPlanSection> = emptyList(),
 ) {
     val mealCount: Int get() = days.sumOf { day -> day.sections.sumOf { it.entries.size } }
 }
@@ -24,6 +26,12 @@ data class MealPlanSectionEntries(
     val entries: List<MealPlanEntry>,
 )
 
+data class MealPlanSection(
+    val id: Int,
+    val name: String,
+    val timeInfo: String?,
+)
+
 enum class MealPlanKind { RECIPE, PRODUCT, NOTE }
 
 data class MealPlanEntry(
@@ -36,4 +44,13 @@ data class MealPlanEntry(
     // Recipes only: how many ingredients stock can't cover; 0 is everything on hand, null unknown
     val missingCount: Int?,
     val done: Boolean,
+    // A note's Instructions userfield, e.g. a meal idea's steps
+    val instructions: String? = null,
+)
+
+/** What made it into Grocy when a meal idea was planned. */
+data class MealPlanIdeaOutcome(
+    // In the Instructions userfield, or in the note on a Grocy without it
+    val instructionsSaved: Boolean,
+    val pictureSaved: Boolean,
 )

@@ -34,12 +34,10 @@ import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.TakeoutDining
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -66,13 +64,21 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.basil.grocyscanner.ui.theme.DarkerHeaderPurple
-import com.basil.grocyscanner.ui.theme.DeepPurple
 import com.basil.grocyscanner.ui.theme.ErrorRed
 import com.basil.grocyscanner.viewmodel.ScannerViewModel
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
+import com.basil.grocyscanner.ui.theme.SuccessGreen
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.Box
+import com.basil.grocyscanner.ui.components.ActionPill
 
 
 @Composable
@@ -126,12 +132,17 @@ fun ColumnScope.InventoryResultContent(
         label = "blinkAlpha"
     )
 
-    // Bigger buttons in two panes when there's room: the Pi panel draws at 0.75 scale
-    val buttonSize = if (layout.roomy) 80.dp else 56.dp
-    val iconSize = buttonSize / 2
+    // One-word pills, like the Scan screen's mode selector. Bigger in two panes when
+    // there's room: the Pi panel draws at 0.75 scale
+    val pillHeight = if (layout.roomy) 64.dp else 48.dp
+    // Two panes give each pill a set width; on a phone the 2x2 grid shares the row's width
+    val pillWidth = if (layout.roomy) 180.dp else 140.dp
+    val pillModifier: Modifier = if (layout.twoPane) Modifier.size(pillWidth, pillHeight) else Modifier.fillMaxWidth().height(pillHeight)
 
     val printButton: @Composable () -> Unit = {
-        FilledIconButton(
+        ActionPill(
+            label = "Print",
+            icon = Icons.Filled.Print,
             onClick = {
                 // No question to ask with one batch (or none): print it
                 when (labelChoices.size) {
@@ -141,59 +152,44 @@ fun ColumnScope.InventoryResultContent(
                 }
             },
             enabled = currentState.canPrint,
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = if (currentState.isPrinting) Color.White.copy(alpha = blinkAlpha) else Color.White,
-                contentColor = DeepPurple,
-                disabledContainerColor = Color.White.copy(alpha = 0.2f),
-                disabledContentColor = DeepPurple.copy(alpha = 0.5f)
-            ),
-            modifier = Modifier.size(buttonSize)
-        ) {
-            Icon(imageVector = Icons.Filled.Print, contentDescription = "Print Label", modifier = Modifier.size(iconSize))
-        }
+            busy = currentState.isPrinting,
+            large = layout.roomy,
+            modifier = pillModifier,
+        )
     }
     val openButton: @Composable () -> Unit = {
-        FilledIconButton(
+        ActionPill(
+            label = "Open",
+            icon = Icons.Filled.TakeoutDining,
             onClick = {
                 // Only ask when the sealed batches have different due dates
                 if (openChoices.size > 1) showOpenPicker = true
                 else onOpenEntry(null)
             },
             enabled = currentState.canOpen,
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = if (currentState.isOpened) Color.White.copy(alpha = blinkAlpha) else Color.White,
-                contentColor = DeepPurple,
-                disabledContainerColor = Color.White.copy(alpha = 0.2f),
-                disabledContentColor = DeepPurple.copy(alpha = 0.5f)
-            ),
-            modifier = Modifier.size(buttonSize)
-        ) {
-            Icon(imageVector = Icons.Filled.TakeoutDining, contentDescription = "Open Next", modifier = Modifier.size(iconSize))
-        }
+            busy = currentState.isOpened,
+            large = layout.roomy,
+            modifier = pillModifier,
+        )
     }
     val listButton: @Composable () -> Unit = {
-        FilledIconButton(
+        ActionPill(
+            label = "Shop",
+            icon = Icons.Filled.AddShoppingCart,
             onClick = onAddToList,
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = if (currentState.isAddingToList) Color.White.copy(alpha = blinkAlpha) else Color.White,
-                contentColor = DeepPurple
-            ),
-            modifier = Modifier.size(buttonSize)
-        ) {
-            Icon(imageVector = Icons.Filled.AddShoppingCart, contentDescription = "Add to List", modifier = Modifier.size(iconSize))
-        }
+            busy = currentState.isAddingToList,
+            large = layout.roomy,
+            modifier = pillModifier,
+        )
     }
     val grocycodeButton: @Composable () -> Unit = {
-        FilledIconButton(
+        ActionPill(
+            label = "Code",
+            icon = Icons.Filled.QrCode,
             onClick = { showGrocycodeDialog = true },
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = Color.White,
-                contentColor = DeepPurple
-            ),
-            modifier = Modifier.size(buttonSize)
-        ) {
-            Icon(imageVector = Icons.Filled.QrCode, contentDescription = "Show Grocycode", modifier = Modifier.size(iconSize))
-        }
+            large = layout.roomy,
+            modifier = pillModifier,
+        )
     }
 
     if (layout.twoPane) {
@@ -248,24 +244,26 @@ fun ColumnScope.InventoryResultContent(
 
         // Hero Row: Image and Actions side-by-side
         Row(
-            modifier = Modifier.fillMaxWidth(0.9f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (!currentState.product.picture_file_name.isNullOrEmpty()) {
                 ProductImage(currentState.product, size = 110.dp)
-                Spacer(modifier = Modifier.width(20.dp))
+                Spacer(modifier = Modifier.width(16.dp))
             }
 
-            // 2x2 Grid of action buttons (full 56.dp industrial size)
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    printButton()
-                    openButton()
+            // 2x2 grid of the action pills, sharing what the picture leaves
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f)) { printButton() }
+                    Box(Modifier.weight(1f)) { openButton() }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    listButton()
-                    grocycodeButton()
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f)) { listButton() }
+                    Box(Modifier.weight(1f)) { grocycodeButton() }
                 }
             }
         }

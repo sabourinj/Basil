@@ -48,11 +48,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.basil.grocyscanner.domain.model.MealPlanSection
 import com.basil.grocyscanner.domain.model.MealSuggestion
 import com.basil.grocyscanner.ui.MealIdeasUiState
 import com.basil.grocyscanner.ui.sheetBelowStatusBar
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -100,7 +100,9 @@ fun MealIdeasSheet(
     state: MealIdeasUiState,
     days: List<LocalDate>,
     today: LocalDate,
-    onAdd: (MealSuggestion, LocalDate) -> Unit,
+    // Grocy's meal plan sections, its user config; none skips that question
+    sections: List<MealPlanSection>,
+    onAdd: (MealSuggestion, LocalDate, MealPlanSection?) -> Unit,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -165,10 +167,12 @@ fun MealIdeasSheet(
                             suggestion = suggestion,
                             days = days,
                             today = today,
+                            sections = sections,
                             isAdding = state.adding == suggestion.title,
+                            addingStep = state.addingStep,
                             isAdded = suggestion.title in state.added,
                             busy = state.adding != null,
-                            onAdd = { day -> onAdd(suggestion, day) },
+                            onAdd = { day, section -> onAdd(suggestion, day, section) },
                         )
                     }
                 }
@@ -183,13 +187,17 @@ private fun SuggestionCard(
     suggestion: MealSuggestion,
     days: List<LocalDate>,
     today: LocalDate,
+    sections: List<MealPlanSection>,
     isAdding: Boolean,
+    addingStep: String?,
     isAdded: Boolean,
     busy: Boolean,
-    onAdd: (LocalDate) -> Unit,
+    onAdd: (LocalDate, MealPlanSection?) -> Unit,
 ) {
     var showSteps by remember { mutableStateOf(false) }
     var pickingDay by remember { mutableStateOf(false) }
+    // The day picked, while its meal is picked
+    var pickedDay by remember { mutableStateOf<LocalDate?>(null) }
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -254,8 +262,19 @@ private fun SuggestionCard(
                         Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
                         Text("Planned", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                     }
-                    isAdding -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else -> FilledTonalButton(onClick = { pickingDay = !pickingDay }, enabled = !busy) {
+                    isAdding -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        addingStep?.let {
+                            Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    else -> FilledTonalButton(
+                        onClick = {
+                            pickingDay = !pickingDay
+                            pickedDay = null
+                        },
+                        enabled = !busy,
+                    ) {
                         Icon(Icons.Default.EventAvailable, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Add to plan")
@@ -263,30 +282,66 @@ private fun SuggestionCard(
                 }
             }
 
-            // Which day: a chip each
+            // Which day, then which meal: a chip each
             if (pickingDay && !isAdded && !isAdding) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    days.forEach { day ->
-                        val label = when (day) {
-                            today -> "Today"
-                            today.plusDays(1) -> "Tomorrow"
-                            else -> day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()) + " " +
-                                day.format(DateTimeFormatter.ofPattern("d", Locale.getDefault()))
+                val day = pickedDay
+                if (day == null) {
+                    PickLabel("Which day?")
+                    ChipRow {
+                        days.forEach { option ->
+                            val label = when (option) {
+                                today -> "Today"
+                                today.plusDays(1) -> "Tomorrow"
+                                else -> option.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+                            }
+                            PickChip(label, enabled = !busy) {
+                                if (sections.isEmpty()) {
+                                    pickingDay = false
+                                    onAdd(option, null)
+                                } else {
+                                    pickedDay = option
+                                }
+                            }
                         }
-                        OutlinedButton(
-                            onClick = {
+                    }
+                } else {
+                    PickLabel("Which meal?")
+                    ChipRow {
+                        sections.forEach { section ->
+                            PickChip(section.name, enabled = !busy) {
                                 pickingDay = false
-                                onAdd(day)
-                            },
-                            enabled = !busy,
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            modifier = Modifier.height(40.dp),
-                        ) {
-                            Text(label)
+                                pickedDay = null
+                                onAdd(day, section)
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PickLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChipRow(content: @Composable () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        content()
+    }
+}
+
+@Composable
+private fun PickChip(label: String, enabled: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        modifier = Modifier.height(40.dp),
+    ) {
+        Text(label)
     }
 }

@@ -17,12 +17,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.MoveDown
 import androidx.compose.material.icons.filled.Style
-import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
 import com.basil.grocyscanner.ui.screens.AuditScreen
 import androidx.compose.material.icons.filled.Sync
@@ -47,6 +44,13 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import com.basil.grocyscanner.ui.components.BasilSnackbar
+import com.basil.grocyscanner.ui.components.BasilSnackbarVisuals
+import com.basil.grocyscanner.ui.components.LocalBasilMessage
+import com.basil.grocyscanner.ui.components.isErrorMessage
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -93,7 +97,7 @@ enum class BasilTab(
     PLAN(R.string.nav_plan, Icons.Filled.Restaurant, Icons.Outlined.Restaurant),
     RESTOCK(R.string.nav_restock, Icons.Filled.ShoppingCart, Icons.Outlined.ShoppingCart),
     SETTINGS(R.string.nav_settings, Icons.Filled.Settings, Icons.Outlined.Settings, inBar = false),
-    // Opened from the header's Tools menu
+    // Opened from the Stock tab's header
     AUDIT(R.string.nav_audit, Icons.Filled.Style, Icons.Outlined.Style, inBar = false),
     ;
 
@@ -123,6 +127,8 @@ fun BasilShell(
     inventoryScans: Flow<String>? = null,
     // Whether the Inventory search offers the camera
     cameraSearch: Boolean = false,
+    // Scans in Scan only's Stock mode: they open the product's stock sheet, on any tab
+    stockScans: Flow<String>? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var productTarget by remember { mutableStateOf<ProductTarget?>(null) }
@@ -132,7 +138,7 @@ fun BasilShell(
         productTarget = ProductTarget.Scanned(code)
     }
     LaunchedEffect(inventoryScans) { inventoryScans?.collect { searchFromScan(it) } }
-    var showToolsMenu by remember { mutableStateOf(false) }
+    LaunchedEffect(stockScans) { stockScans?.collect { productTarget = ProductTarget.Scanned(it) } }
     var showTransferPicker by remember { mutableStateOf(false) }
     var confirmDiscardAudit by remember { mutableStateOf(false) }
     val audit by viewModel.audit.collectAsStateWithLifecycle()
@@ -164,14 +170,11 @@ fun BasilShell(
     }
     val mealPlan by viewModel.mealPlan.collectAsStateWithLifecycle()
     val mealIdeas by viewModel.mealIdeas.collectAsStateWithLifecycle()
+    val shoppingNotes by viewModel.shoppingListNotes.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.snackbarMessage) {
         val msg = uiState.snackbarMessage ?: return@LaunchedEffect
-        val isError = msg.contains("failed", ignoreCase = true) ||
-            msg.contains("error", ignoreCase = true) ||
-            msg.contains("HTTP ", ignoreCase = false) ||
-            msg.contains("could not", ignoreCase = true) ||
-            msg.contains("rejected", ignoreCase = true)
+        val isError = isErrorMessage(msg)
         snackbarHostState.showSnackbar(
             message = msg,
             duration = if (isError) SnackbarDuration.Long else SnackbarDuration.Short,
@@ -179,9 +182,8 @@ fun BasilShell(
         viewModel.consumeSnackbar()
     }
 
-    val restockBadge = (uiState.lowStockItems.map { it.id } + uiState.expiringSoonItems.map { it.id })
-        .distinct()
-        .size
+    // What is still to buy: items on the shopping list not yet ticked off
+    val restockBadge = uiState.shoppingListItems.count { !it.isDone }
 
     @Composable
     fun TabIcon(tab: BasilTab, selected: Boolean) {
@@ -194,214 +196,222 @@ fun BasilShell(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 600.dp
+    // Messages from deeper in (the camera) land in the same snackbar as everything else
+    val snackbarScope = rememberCoroutineScope()
+    val showMessage: (String, Boolean) -> Unit = remember(snackbarHostState) {
+        { message, isError -> snackbarScope.launch { snackbarHostState.showSnackbar(BasilSnackbarVisuals(message, isError)) } }
+    }
+    CompositionLocalProvider(LocalBasilMessage provides showMessage) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            // Scan only (a dedicated scanner): no tab bar or rail, just Scan and Settings
+            val showTabs = !deviceSettings.isScanOnly
+            val useRail = maxWidth >= 600.dp
 
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            floatingActionButton = {
-                if (selectedTab == BasilTab.INVENTORY) {
-                    FloatingActionButton(
-                        onClick = { viewModel.openBlankNewItemSheet(uiState.selectedLocationId) },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.testTag("inventory_add_fab"),
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = "Add item manually")
-                    }
-                }
-            },
-            bottomBar = {
-                if (!useRail) {
-                    NavigationBar {
-                        BasilTab.barTabs.forEach { tab ->
-                            val selected = tab == selectedTab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { onSelectTab(tab) },
-                                icon = { TabIcon(tab, selected) },
-                                label = { Text(stringResource(tab.labelRes)) },
-                                modifier = Modifier.testTag("nav_${tab.name.lowercase()}"),
-                            )
-                        }
-                    }
-                }
-            },
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    // The shared header already sits below the status bar
-                    .consumeWindowInsets(innerPadding),
-            ) {
-                if (useRail) {
-                    NavigationRail {
-                        BasilTab.barTabs.forEach { tab ->
-                            val selected = tab == selectedTab
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { onSelectTab(tab) },
-                                icon = { TabIcon(tab, selected) },
-                                label = { Text(stringResource(tab.labelRes)) },
-                            )
-                        }
-                    }
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    val syncAction: @Composable RowScope.() -> Unit = {
-                        IconButton(
-                            onClick = { viewModel.refreshBackend() },
-                            enabled = !uiState.isRefreshingBackend,
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) { data -> BasilSnackbar(data) } },
+                floatingActionButton = {
+                    if (selectedTab == BasilTab.INVENTORY) {
+                        FloatingActionButton(
+                            onClick = { viewModel.openBlankNewItemSheet(uiState.selectedLocationId) },
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.testTag("inventory_add_fab"),
                         ) {
-                            if (uiState.isRefreshingBackend) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Default.Sync, contentDescription = "Sync with Grocy")
+                            Icon(Icons.Default.Add, contentDescription = "Add item manually")
+                        }
+                    }
+                },
+                bottomBar = {
+                    if (showTabs && !useRail) {
+                        NavigationBar {
+                            BasilTab.barTabs.forEach { tab ->
+                                val selected = tab == selectedTab
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { onSelectTab(tab) },
+                                    icon = { TabIcon(tab, selected) },
+                                    label = { Text(stringResource(tab.labelRes)) },
+                                    modifier = Modifier.testTag("nav_${tab.name.lowercase()}"),
+                                )
                             }
                         }
                     }
-                    // Settings lives behind the gear at the top right of every tab
-                    val settingsAction: @Composable RowScope.() -> Unit = {
-                        when (selectedTab) {
-                            BasilTab.SETTINGS -> IconButton(onClick = onCloseSettings, modifier = Modifier.testTag("header_close_settings")) {
-                                Icon(Icons.Default.Close, contentDescription = "Close settings")
-                            }
-                            BasilTab.AUDIT -> IconButton(onClick = { closeAudit() }, modifier = Modifier.testTag("header_close_audit")) {
-                                Icon(Icons.Default.Close, contentDescription = "Close the audit")
-                            }
-                            else -> {
-                                // Tools: things to do that aren't a tab of their own
-                                Box {
-                                    IconButton(onClick = { showToolsMenu = true }, modifier = Modifier.testTag("header_tools")) {
-                                        Icon(Icons.Outlined.Handyman, contentDescription = stringResource(R.string.nav_tools))
-                                    }
-                                    DropdownMenu(expanded = showToolsMenu, onDismissRequest = { showToolsMenu = false }) {
-                                        DropdownMenuItem(
-                                            text = { Text("Stock audit") },
-                                            leadingIcon = { Icon(Icons.Outlined.Style, contentDescription = null) },
-                                            onClick = {
-                                                showToolsMenu = false
-                                                viewModel.startAudit()
-                                                onSelectTab(BasilTab.AUDIT)
-                                            },
-                                            modifier = Modifier.testTag("tools_audit"),
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Transfer mode") },
-                                            leadingIcon = { Icon(Icons.Default.MoveDown, contentDescription = null) },
-                                            onClick = {
-                                                showToolsMenu = false
-                                                showTransferPicker = true
-                                            },
-                                            modifier = Modifier.testTag("tools_transfer"),
-                                        )
-                                    }
-                                }
-                                IconButton(onClick = { onSelectTab(BasilTab.SETTINGS) }, modifier = Modifier.testTag("header_settings")) {
-                                    Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.nav_settings))
-                                }
+                },
+            ) { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        // The shared header already sits below the status bar
+                        .consumeWindowInsets(innerPadding),
+                ) {
+                    if (showTabs && useRail) {
+                        NavigationRail {
+                            BasilTab.barTabs.forEach { tab ->
+                                val selected = tab == selectedTab
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = { onSelectTab(tab) },
+                                    icon = { TabIcon(tab, selected) },
+                                    label = { Text(stringResource(tab.labelRes)) },
+                                )
                             }
                         }
                     }
-                    val title = stringResource(tab = selectedTab)
-                    BasilHeader(
-                        screenTitle = title,
-                        actions = {
-                            when (selectedTab) {
-                                BasilTab.INVENTORY, BasilTab.RESTOCK -> syncAction()
-                                BasilTab.SCAN -> scanActions()
-                                BasilTab.PLAN -> IconButton(onClick = { viewModel.loadMealPlan() }, enabled = !mealPlan.isLoading) {
-                                    if (mealPlan.isLoading) {
-                                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                    } else {
-                                        Icon(Icons.Default.Sync, contentDescription = "Reload the meal plan")
-                                    }
-                                }
-                                BasilTab.SETTINGS, BasilTab.AUDIT -> Unit
-                            }
-                            settingsAction()
-                        },
-                    )
-                Box(modifier = Modifier.weight(1f)) {
-                    when (selectedTab) {
-                        BasilTab.INVENTORY -> InventoryScreen(
-                            uiState = uiState,
-                            onSelectLocation = viewModel::setLocationFilter,
-                            onSelectCategory = viewModel::setCategoryFilter,
-                            onSearchQueryChange = viewModel::setSearchQuery,
-                            onToggleLowStockOnly = viewModel::toggleLowStockOnly,
-                            onToggleShowOutOfStock = viewModel::toggleShowOutOfStock,
-                            onOpenProduct = { group ->
-                                val productId = group.productKey.toIntOrNull()
-                                if (productId != null) {
-                                    productTarget = ProductTarget.Picked(productId, group.primary.name)
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        val syncAction: @Composable RowScope.() -> Unit = {
+                            IconButton(
+                                onClick = { viewModel.refreshBackend() },
+                                enabled = !uiState.isRefreshingBackend,
+                            ) {
+                                if (uiState.isRefreshingBackend) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                                 } else {
-                                    viewModel.openEditItem(group.primary)
+                                    Icon(Icons.Default.Sync, contentDescription = "Sync with Grocy")
                                 }
+                            }
+                        }
+                        // Settings lives behind the gear at the top right of every tab
+                        val settingsAction: @Composable RowScope.() -> Unit = {
+                            when (selectedTab) {
+                                BasilTab.SETTINGS -> IconButton(onClick = onCloseSettings, modifier = Modifier.testTag("header_close_settings")) {
+                                    Icon(Icons.Default.Close, contentDescription = "Close settings")
+                                }
+                                BasilTab.AUDIT -> IconButton(onClick = { closeAudit() }, modifier = Modifier.testTag("header_close_audit")) {
+                                    Icon(Icons.Default.Close, contentDescription = "Close the audit")
+                                }
+                                else -> {
+                                    IconButton(onClick = { onSelectTab(BasilTab.SETTINGS) }, modifier = Modifier.testTag("header_settings")) {
+                                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.nav_settings))
+                                    }
+                                }
+                            }
+                        }
+                        // Each screen's own tool, beside the gear: Transfer on Scan, the audit on Stock
+                        val transferAction: @Composable RowScope.() -> Unit = {
+                            IconButton(onClick = { showTransferPicker = true }, modifier = Modifier.testTag("header_transfer")) {
+                                Icon(Icons.Default.MoveDown, contentDescription = "Transfer mode")
+                            }
+                        }
+                        val auditAction: @Composable RowScope.() -> Unit = {
+                            IconButton(
+                                onClick = {
+                                    viewModel.startAudit()
+                                    onSelectTab(BasilTab.AUDIT)
+                                },
+                                modifier = Modifier.testTag("header_audit"),
+                            ) {
+                                Icon(Icons.Outlined.Style, contentDescription = "Stock audit")
+                            }
+                        }
+                        val title = stringResource(tab = selectedTab)
+                        BasilHeader(
+                            screenTitle = title,
+                            actions = {
+                                when (selectedTab) {
+                                    BasilTab.INVENTORY -> {
+                                        auditAction()
+                                        syncAction()
+                                    }
+                                    BasilTab.RESTOCK -> syncAction()
+                                    BasilTab.SCAN -> {
+                                        scanActions()
+                                        transferAction()
+                                    }
+                                    BasilTab.PLAN -> IconButton(onClick = { viewModel.loadMealPlan() }, enabled = !mealPlan.isLoading) {
+                                        if (mealPlan.isLoading) {
+                                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                        } else {
+                                            Icon(Icons.Default.Sync, contentDescription = "Reload the meal plan")
+                                        }
+                                    }
+                                    BasilTab.SETTINGS, BasilTab.AUDIT -> Unit
+                                }
+                                settingsAction()
                             },
-                            onScanSearch = if (cameraSearch) openSearchCamera else null,
-                            onOpenScanner = { onSelectTab(BasilTab.SCAN) },
-                            onAddManualItem = viewModel::openBlankNewItemSheet,
-                            onRefreshBackend = { viewModel.refreshBackend() },
                         )
+                    Box(modifier = Modifier.weight(1f)) {
+                        when (selectedTab) {
+                            BasilTab.INVENTORY -> InventoryScreen(
+                                uiState = uiState,
+                                onSelectLocation = viewModel::setLocationFilter,
+                                onSelectCategory = viewModel::setCategoryFilter,
+                                onSearchQueryChange = viewModel::setSearchQuery,
+                                onToggleLowStockOnly = viewModel::toggleLowStockOnly,
+                                onToggleShowOutOfStock = viewModel::toggleShowOutOfStock,
+                                onOpenProduct = { group ->
+                                    val productId = group.productKey.toIntOrNull()
+                                    if (productId != null) {
+                                        productTarget = ProductTarget.Picked(productId, group.primary.name)
+                                    } else {
+                                        viewModel.openEditItem(group.primary)
+                                    }
+                                },
+                                onScanSearch = if (cameraSearch) openSearchCamera else null,
+                                onOpenScanner = { onSelectTab(BasilTab.SCAN) },
+                                onAddManualItem = viewModel::openBlankNewItemSheet,
+                                onRefreshBackend = { viewModel.refreshBackend() },
+                            )
 
-                        BasilTab.SCAN -> scanContent()
+                            BasilTab.SCAN -> scanContent()
 
-                        BasilTab.PLAN -> PlanScreen(
-                            state = mealPlan,
-                            onPreviousWeek = { viewModel.shiftMealPlanWeek(-1) },
-                            onNextWeek = { viewModel.shiftMealPlanWeek(1) },
-                            onThisWeek = viewModel::showThisWeeksMealPlan,
-                            onRetry = { viewModel.loadMealPlan() },
-                            mealIdeas = mealIdeas,
-                            aiAvailable = deviceSettings.isAiEnabled && deviceSettings.hasGeminiKey,
-                            onSuggestMeals = viewModel::suggestMeals,
-                            onAddMealIdea = viewModel::addMealIdeaToPlan,
-                            onDismissMealIdeas = viewModel::dismissMealIdeas,
-                        )
+                            BasilTab.PLAN -> PlanScreen(
+                                state = mealPlan,
+                                onPreviousWeek = { viewModel.shiftMealPlanWeek(-1) },
+                                onNextWeek = { viewModel.shiftMealPlanWeek(1) },
+                                onThisWeek = viewModel::showThisWeeksMealPlan,
+                                onRetry = { viewModel.loadMealPlan() },
+                                mealIdeas = mealIdeas,
+                                aiAvailable = deviceSettings.isAiEnabled && deviceSettings.hasGeminiKey,
+                                onSuggestMeals = viewModel::suggestMeals,
+                                onAddMealIdea = { suggestion, day, section ->
+                                    viewModel.addMealIdeaToPlan(suggestion, day, section?.id, section?.name)
+                                },
+                                onDismissMealIdeas = viewModel::dismissMealIdeas,
+                                onPlanOnScreen = viewModel::setPlanOnScreen,
+                            )
 
-                        BasilTab.RESTOCK -> RestockScreen(
-                            uiState = uiState,
-                            onRestockItem = viewModel::restockItemToSafeLevel,
-                            onConsumeItem = { item -> viewModel.adjustItemQuantity(item.id, -1) },
-                            onEditItem = viewModel::openEditItem,
-                            onToggleShoppingItemDone = viewModel::toggleShoppingListItemDone,
-                            onRemoveShoppingItem = viewModel::removeShoppingListItem,
-                            onAddNoteToShoppingList = viewModel::addNoteToShoppingList,
-                            onAddLowStockItemToShoppingList = viewModel::addLowStockItemToShoppingList,
-                            onAddMissingLowStockToShoppingList = viewModel::addMissingLowStockToShoppingList,
-                            onClearDoneShoppingListItems = viewModel::clearDoneShoppingListItems,
-                            onOpenShoppingItemProduct = viewModel::openShoppingListProductDetails,
-                            onRefreshBackend = { viewModel.refreshBackend() },
-                        )
+                            BasilTab.RESTOCK -> RestockScreen(
+                                uiState = uiState,
+                                shoppingNotes = shoppingNotes,
+                                onSaveShoppingNotes = viewModel::saveShoppingListNotes,
+                                onEditItem = viewModel::openEditItem,
+                                onToggleShoppingItemDone = viewModel::toggleShoppingListItemDone,
+                                onRemoveShoppingItem = viewModel::removeShoppingListItem,
+                                onAddNoteToShoppingList = viewModel::addNoteToShoppingList,
+                                onAddLowStockItemToShoppingList = viewModel::addLowStockItemToShoppingList,
+                                onAddExpiringItemToShoppingList = viewModel::addExpiringItemToShoppingList,
+                                onAddMissingLowStockToShoppingList = viewModel::addMissingLowStockToShoppingList,
+                                onClearDoneShoppingListItems = viewModel::clearDoneShoppingListItems,
+                                onOpenShoppingItemProduct = viewModel::openShoppingListProductDetails,
+                                onRefreshBackend = { viewModel.refreshBackend() },
+                            )
 
-                        BasilTab.SETTINGS -> SettingsScreen(
-                            uiState = uiState,
-                            onRefreshBackend = { viewModel.refreshBackend() },
-                            device = deviceSettings,
-                            onToggleNotifications = viewModel::setNotificationsEnabled,
-                            onToggleExpiringAlerts = viewModel::setExpiringAlertsEnabled,
-                            onChangeExpiringSoonDays = viewModel::setExpiringSoonDays,
-                            onToggleAutoLookup = viewModel::setAutoLookupUnknown,
-                            onTriggerNotificationTest = viewModel::triggerLowStockCheckNotificationNow,
-                            onTriggerExpiringNotificationTest = viewModel::triggerExpiringCheckNotificationNow,
-                        )
+                            BasilTab.SETTINGS -> SettingsScreen(
+                                uiState = uiState,
+                                onRefreshBackend = { viewModel.refreshBackend() },
+                                device = deviceSettings,
+                                onToggleNotifications = viewModel::setNotificationsEnabled,
+                                onToggleExpiringAlerts = viewModel::setExpiringAlertsEnabled,
+                                onChangeExpiringSoonDays = viewModel::setExpiringSoonDays,
+                                onUnknownLookupChange = viewModel::setUnknownBarcodeLookup,
+                            )
 
-                        BasilTab.AUDIT -> AuditScreen(
-                            state = audit,
-                            onSwipe = viewModel::auditSwipe,
-                            onUndo = viewModel::auditUndo,
-                            onReview = viewModel::auditReview,
-                            onToggle = viewModel::auditToggle,
-                            onApply = viewModel::applyAudit,
-                            onClose = { closeAudit() },
-                        )
+                            BasilTab.AUDIT -> AuditScreen(
+                                state = audit,
+                                onSwipe = viewModel::auditSwipe,
+                                onUndo = viewModel::auditUndo,
+                                onReview = viewModel::auditReview,
+                                onToggle = viewModel::auditToggle,
+                                onApply = viewModel::applyAudit,
+                                onClose = { closeAudit() },
+                            )
+                        }
                     }
-                }
+                    }
                 }
             }
         }

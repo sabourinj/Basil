@@ -84,16 +84,24 @@ class MealSuggestionsTest {
     }
 
     @Test
-    fun `the plan note puts the name first, then what it uses, then the steps`() {
-        val note = MealSuggestion(
+    fun `the instructions give what it is and uses, then the steps after a blank line`() {
+        val instructions = MealSuggestion(
             title = "Omelette",
+            summary = "A quick omelette that uses up the spinach.",
             uses = listOf("Eggs", "Spinach"),
             missing = listOf("Feta"),
             steps = listOf("Whisk the eggs", "Cook with spinach"),
-        ).asPlanNote()
+        ).asInstructions()
         assertEquals(
-            "Omelette\nUses: Eggs, Spinach\nAlso needs: Feta\n1. Whisk the eggs\n2. Cook with spinach",
-            note,
+            "A quick omelette that uses up the spinach.\nUses: Eggs, Spinach\nAlso needs: Feta\n\n" +
+                "1. Whisk the eggs\n2. Cook with spinach",
+            instructions,
         )
+    }
+
+    @Test
+    fun `instructions with only steps have no leading blank line`() {
+        val instructions = MealSuggestion(title = "Toast", steps = listOf("Toast the bread")).asInstructions()
+        assertEquals("1. Toast the bread", instructions)
     }
 }

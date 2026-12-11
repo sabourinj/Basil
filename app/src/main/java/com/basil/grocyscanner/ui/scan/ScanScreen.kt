@@ -1,5 +1,11 @@
 package com.basil.grocyscanner.ui.scan
 
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -63,15 +69,13 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.ShoppingCartCheckout
 import androidx.compose.material.icons.filled.TakeoutDining
 import androidx.compose.material.icons.filled.WarningAmber
+import com.basil.grocyscanner.ui.components.StockIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -133,6 +137,8 @@ import com.basil.grocyscanner.viewmodel.ScannerViewModel
 import com.basil.grocyscanner.viewmodel.ScannerViewModel.AppState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import com.basil.grocyscanner.ui.components.ActionPill
+import com.basil.grocyscanner.ui.components.trimVertically
 
 private val ConsumeAmber = Color(0xFFFFB74D)
 private val InventoryBlue = Color(0xFF81D4FA)
@@ -164,6 +170,9 @@ fun ScanScreen(
     vibrationEnabled: Boolean,
     // Volume-button presses that turn the camera on or off; null when not in use
     cameraTriggers: Flow<Unit>?,
+    // A dedicated scanner: no typing a barcode, and a third mode, Stock, that opens the
+    // scanned product's stock sheet
+    scanOnly: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
@@ -171,6 +180,17 @@ fun ScanScreen(
     val deviceLocationId by viewModel.deviceLocationId.collectAsState()
     val locations by viewModel.locations.collectAsState()
     val deviceLocationName = deviceLocationId?.let { id -> locations.find { it.id == id }?.name }
+
+    // A new product with no picture from its source: offer to take one, once the scan's
+    // own questions (the date) are out of the way
+    val photoPrompt by viewModel.photoPrompt.collectAsState()
+    photoPrompt?.takeIf { state !is AppState.Loading && state !is AppState.NeedsDate }?.let { prompt ->
+        ProductPhotoPrompt(
+            prompt = prompt,
+            onPhotoTaken = viewModel::onProductPhotoTaken,
+            onDismiss = viewModel::dismissPhotoPrompt,
+        )
+    }
     val context = LocalContext.current
     val soundOn by rememberUpdatedState(soundEnabled)
     val vibrationOn by rememberUpdatedState(vibrationEnabled)
@@ -247,15 +267,19 @@ fun ScanScreen(
         viewModel.setMode(AppMode.PURCHASE)
     }
 
-    // One even 12dp rhythm: header, entry, camera, modes, tab bar
+    // 12dp under the header, as on Stock, so the two boxes sit in the same place. Below
+    // that, one even 20dp gap between the entry, the camera, the modes and the tab bar:
+    // the 12dp spacing plus 8dp under the entry, 8dp over the modes and 20dp under them.
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Top: typing a barcode, for one that won't scan
-        ManualEntryRow(accent = accent, enabled = !paused, onSubmit = onManualScan)
+        // Top: typing a barcode, for one that won't scan (a dedicated scanner has no need)
+        if (!scanOnly) {
+            ManualEntryRow(accent = accent, enabled = !paused, onSubmit = onManualScan)
+        }
 
         // Middle: the camera, with results sliding up over its lower part
         BoxWithConstraints(
@@ -313,6 +337,10 @@ fun ScanScreen(
         }
 
         // Bottom, under the thumb: what a scan will do
+        Column(
+            modifier = Modifier.padding(top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
         when {
             currentMode == AppMode.BATCH_MOVE -> TransferBanner(
                 locationName = (state as? AppState.BatchMoveActive)?.locationName,
@@ -327,11 +355,12 @@ fun ScanScreen(
                         text = if (currentMode == AppMode.PURCHASE) "Purchases go to $deviceLocationName" else "Consumes from $deviceLocationName first",
                     )
                 }
-                ModeSelector(currentMode) { mode ->
+                ModeSelector(currentMode, withStock = scanOnly) { mode ->
                     if (mode != currentMode) tick()
                     viewModel.setMode(mode)
                 }
             }
+        }
         }
     }
 
@@ -387,12 +416,17 @@ fun ScanScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ModeSelector(current: AppMode, onSelect: (AppMode) -> Unit) {
-    val modes = listOf(
+private fun ModeSelector(current: AppMode, withStock: Boolean, onSelect: (AppMode) -> Unit) {
+    // The buttons pad themselves to a 48dp touch target around 40dp of button; trimming
+    // that 4dp keeps the target but lets the gaps above and below be the ones drawn
+    // Stock rides on the scanner's Inventory mode; MainActivity sends its scans to the
+    // product's stock sheet instead of the scanner
+    val modes = listOfNotNull(
         Triple(AppMode.PURCHASE, "Purchase", Icons.Filled.ShoppingCart),
         Triple(AppMode.CONSUME, "Consume", Icons.Filled.TakeoutDining),
+        Triple(AppMode.INVENTORY, "Stock", StockIcons.Filled).takeIf { withStock },
     )
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().trimVertically(4.dp)) {
         modes.forEachIndexed { index, (mode, label, icon) ->
             val accent = mode.accent()
             SegmentedButton(
@@ -601,41 +635,55 @@ private fun CardBanner(icon: ImageVector, text: String, color: Color, modifier: 
 private fun ManualEntryRow(accent: Color, enabled: Boolean, onSubmit: (String) -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
-    fun submit() {
+    fun submit(keepFocus: Boolean = false) {
         val trimmed = code.trim()
-        if (trimmed.isEmpty()) return
+        if (!enabled || trimmed.isEmpty()) return
         onSubmit(trimmed)
         code = ""
-        focus.clearFocus()
+        if (!keepFocus) focus.clearFocus()
     }
-    Row(
+    OutlinedTextField(
+        value = code,
+        onValueChange = { code = it },
+        placeholder = { Text("Type a barcode") },
+        leadingIcon = { Icon(Icons.Filled.Keyboard, contentDescription = null) },
+        trailingIcon = {
+            if (code.isNotBlank()) {
+                IconButton(onClick = { submit() }, enabled = enabled) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Look up barcode",
+                        tint = accent,
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        // Read-only, not disabled, while a result shows: a disabled field drops focus,
+        // which (after a key press) lands on the Transfer button for the next Enter
+        readOnly = !enabled,
+        // Drawn like Stock's search box: same shape and fill
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+        ),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = { submit() }),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        OutlinedTextField(
-            value = code,
-            onValueChange = { code = it },
-            placeholder = { Text("Type a barcode") },
-            leadingIcon = { Icon(Icons.Filled.Keyboard, contentDescription = null) },
-            singleLine = true,
-            enabled = enabled,
-            shape = RoundedCornerShape(16.dp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { submit() }),
-            modifier = Modifier.weight(1f),
-        )
-        FilledIconButton(
-            onClick = { submit() },
-            enabled = enabled && code.isNotBlank(),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = accent, contentColor = Color.Black),
-            modifier = Modifier.size(52.dp),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Look up barcode")
-        }
-    }
+            .padding(bottom = 8.dp)
+            .onPreviewKeyEvent { event ->
+                // A physical Enter (a keyboard, or a scanner typing into the field) is taken
+                // here, whole: submitted on release, with the field keeping focus for the next
+                // code. Left to the field, it cleared focus mid-press; out of touch mode
+                // Android then gave focus to the first button, Transfer, and the release
+                // clicked it.
+                if (event.key != Key.Enter && event.key != Key.NumPadEnter) return@onPreviewKeyEvent false
+                if (event.type == KeyEventType.KeyUp) submit(keepFocus = true)
+                true
+            },
+    )
 }
 
 // ---------------------------------------------------------------- Result sheet
@@ -684,7 +732,8 @@ private fun ResultSheet(
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 16.dp),
+                    // An error is one line beside a 48dp close button: as much below it as above
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = if (state is AppState.Error) 12.dp else 16.dp),
             ) {
                 when (state) {
                     is AppState.Success -> SuccessSheetContent(state, currentMode, viewModel, onChangeQuantity)
@@ -697,7 +746,9 @@ private fun ResultSheet(
                         )
                     }
                     is AppState.Error -> {
-                        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // Centred on the close button, so a one-line message isn't left at the top
+                        // of the button's 48dp with a blank line's worth of space below it
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = ErrorRed, modifier = Modifier.size(28.dp))
                             Text(
                                 state.error,
@@ -777,30 +828,31 @@ private fun ColumnScope.SuccessSheetContent(
     }
     if (product == null) return
 
-    // The mode's follow-up actions, with words, not just icons
+    // The mode's follow-up actions: the same one-word pills as the stock quick card
     val actions = buildList {
         if (currentMode == AppMode.PURCHASE && state.currentStock > 0.0) {
             if (state.stockId != null) {
                 val qty = state.addedAmount
-                add(SheetAction("×" + (if (qty % 1.0 == 0.0) qty.toInt().toString() else qty.toString()) + " Quantity", null, false, onChangeQuantity))
+                val count = if (qty % 1.0 == 0.0) qty.toInt().toString() else qty.toString()
+                add(SheetAction("×$count", null, false, description = "Quantity: $count, change", onClick = onChangeQuantity))
             }
-            add(SheetAction("Print label", Icons.Filled.Print, state.isPrinting) {
+            add(SheetAction("Print", Icons.Filled.Print, state.isPrinting) {
                 viewModel.performQuickAction(product.id, "print", state.stockId, state.addedAmount)
             })
-            add(SheetAction("Opened", Icons.Filled.TakeoutDining, state.isOpened) {
+            add(SheetAction("Open", Icons.Filled.TakeoutDining, state.isOpened) {
                 viewModel.performQuickAction(product.id, "open", state.stockId)
             })
             state.lastScannedBarcode?.let { code ->
-                add(SheetAction("Link single item", Icons.Filled.AddLink, false) { viewModel.startLinkingChild(product, code) })
+                add(SheetAction("Link", Icons.Filled.AddLink, false, description = "Link a single item") { viewModel.startLinkingChild(product, code) })
             }
         } else if (currentMode == AppMode.CONSUME && !state.isUndone) {
             if (state.transactionId != null) {
                 add(SheetAction("Undo", Icons.AutoMirrored.Filled.Undo, false) { viewModel.undoConsume() })
             }
-            add(SheetAction("Add to list", Icons.Filled.AddShoppingCart, state.isAddingToList) {
+            add(SheetAction("Shop", Icons.Filled.AddShoppingCart, state.isAddingToList, description = "Add to shopping list") {
                 viewModel.performQuickAction(product.id, "shopping_list")
             })
-            add(SheetAction("Do not buy", Icons.Filled.Block, state.isDoNotBuySet) {
+            add(SheetAction("Block", Icons.Filled.Block, state.isDoNotBuySet, description = "Mark do not buy") {
                 viewModel.performQuickAction(product.id, "do_not_buy")
             })
         }
@@ -813,25 +865,27 @@ private fun ColumnScope.SuccessSheetContent(
             modifier = Modifier.padding(end = 8.dp),
         ) {
             actions.forEach { action ->
-                FilledTonalButton(
-                    onClick = action.onClick,
-                    enabled = !action.busy,
-                ) {
-                    if (action.busy) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                    } else if (action.icon != null) {
-                        Icon(action.icon, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    Text(action.label)
-                }
+                ActionPill(
+                    label = action.label,
+                    icon = action.icon,
+                    onClick = { if (!action.busy) action.onClick() },
+                    busy = action.busy,
+                    description = action.description,
+                    modifier = Modifier.height(48.dp),
+                )
             }
         }
     }
 }
 
-private class SheetAction(val label: String, val icon: ImageVector?, val busy: Boolean, val onClick: () -> Unit)
+private class SheetAction(
+    val label: String,
+    val icon: ImageVector?,
+    val busy: Boolean,
+    // Read out instead of the one-word label where that's too terse
+    val description: String = label,
+    val onClick: () -> Unit,
+)
 
 @Composable
 private fun CountdownBar(

@@ -1,5 +1,22 @@
 package com.basil.grocyscanner.ui.screens
 
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,6 +95,8 @@ import com.basil.grocyscanner.ui.theme.DarkerHeaderPurple
 import com.basil.grocyscanner.ui.theme.DeepPurple
 import com.basil.grocyscanner.ui.theme.ErrorRed
 import com.basil.grocyscanner.ui.theme.SuccessGreen
+import com.basil.grocyscanner.ui.components.bleedHorizontally
+import com.basil.grocyscanner.ui.components.trimVertically
 
 @Composable
 fun InventoryScreen(
@@ -99,51 +118,26 @@ fun InventoryScreen(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
+      Column(
+          modifier = Modifier
+              .widthIn(max = 720.dp)
+              .fillMaxSize(),
+      ) {
+        // Pinned, not part of the list: it stays put while the list scrolls, in the same
+        // spot as the barcode field on Scan (12dp under the header, 16dp in from each side)
+        StockSearchField(
+            uiState = uiState,
+            onSearchQueryChange = onSearchQueryChange,
+            onOpenProduct = onOpenProduct,
+            onScanSearch = onScanSearch,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        )
         LazyColumn(
-            modifier = Modifier
-                .widthIn(max = 720.dp)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxSize(),
+            // Every gap down the screen is 12dp, the first one included
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "search") {
-                OutlinedTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    placeholder = {
-                        Text(if (onScanSearch != null) "Search or scan a barcode" else "Search, or scan to look up")
-                    },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        Row {
-                            if (uiState.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { onSearchQueryChange("") }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear search")
-                                }
-                            }
-                            if (onScanSearch != null) {
-                                IconButton(onClick = onScanSearch) {
-                                    Icon(
-                                        Icons.Default.QrCodeScanner,
-                                        contentDescription = "Scan a barcode to look it up",
-                                        tint = MaterialTheme.colorScheme.secondary,
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("inventory_search_input"),
-                )
-            }
-
             item(key = "header") {
                 BasilHeaderSection(
                     uiState = uiState,
@@ -157,10 +151,14 @@ fun InventoryScreen(
                     // Category / Grocy product group & low-stock chips
                     val isGrocy = uiState.settings.backendMode == DatabaseBackendMode.GROCY
                     val availableCategories: List<InventoryCategoryOption> = uiState.categories
+                    // The chips' 8dp of touch padding above and below is trimmed from the layout
+                    // (the touch target stays), so the gaps around this row match the others
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .trimVertically(8.dp)
+                            .bleedHorizontally(16.dp)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         // Which stock the list shows: what's on hand, or everything Grocy knows
@@ -305,6 +303,129 @@ fun InventoryScreen(
                 }
             }
         }
+      }
+    }
+}
+
+/**
+ * The Stock search. The list below narrows as you type; matching products also drop down
+ * under the field, and picking one opens its stock sheet.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StockSearchField(
+    uiState: BasilUiState,
+    onSearchQueryChange: (String) -> Unit,
+    onOpenProduct: (StockGroup) -> Unit,
+    onScanSearch: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val query = uiState.searchQuery
+    val focusManager = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    // The text a product was picked at: no list again until the text changes
+    var pickedAt by remember { mutableStateOf<String?>(null) }
+    val suggestions = remember(query, uiState.allItems) { StockGroup.suggest(uiState.allItems, query) }
+    // Typing a product's whole name needs no list to pick it from
+    val onlyExact = suggestions.size == 1 && suggestions[0].primary.name.equals(query.trim(), ignoreCase = true)
+    val expanded = focused && query != pickedAt && suggestions.isNotEmpty() && !onlyExact
+
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = {}, modifier = modifier) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onSearchQueryChange,
+            placeholder = {
+                Text(if (onScanSearch != null) "Search or scan a barcode" else "Search, or scan to look up")
+            },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                Row {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { onSearchQueryChange("") }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear search")
+                        }
+                    }
+                    if (onScanSearch != null) {
+                        IconButton(onClick = onScanSearch) {
+                            Icon(
+                                Icons.Default.QrCodeScanner,
+                                contentDescription = "Scan a barcode to look it up",
+                                tint = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
+                    }
+                }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(MenuAnchorType.PrimaryEditable)
+                .onFocusChanged { focused = it.isFocused }
+                .testTag("inventory_search_input"),
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { focusManager.clearFocus() },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            suggestions.forEach { group ->
+                val detail = if (group.isOutOfStock) {
+                    "Out of stock"
+                } else {
+                    listOfNotNull("${group.quantity} ${group.unit}".trim(), group.locationSummary).joinToString(" · ")
+                }
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(
+                                highlightMatch(group.primary.name, query.trim()),
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                detail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (group.isOutOfStock) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    onClick = {
+                        pickedAt = query
+                        focusManager.clearFocus()
+                        onOpenProduct(group)
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                    modifier = Modifier.testTag("inventory_search_suggestion_${group.productKey}"),
+                )
+            }
+        }
+    }
+}
+
+/** [name] with the typed part in bold, so it's clear why each product came up. */
+private fun highlightMatch(name: String, query: String): AnnotatedString = buildAnnotatedString {
+    val at = if (query.isEmpty()) -1 else name.indexOf(query, ignoreCase = true)
+    if (at < 0) {
+        append(name)
+    } else {
+        append(name.substring(0, at))
+        withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(name.substring(at, at + query.length)) }
+        append(name.substring(at + query.length))
     }
 }
 
@@ -353,8 +474,9 @@ private fun BasilHeaderSection(
         } else {
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .bleedHorizontally(16.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ZoneSummaryCard(

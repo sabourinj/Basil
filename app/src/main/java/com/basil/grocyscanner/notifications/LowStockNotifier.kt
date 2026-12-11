@@ -49,6 +49,7 @@ class LowStockNotifier(private val context: Context) {
         private const val BANNER_WIDTH = 960
         private const val BANNER_HEIGHT = 480
         private const val IMAGE_LOAD_TIMEOUT_MS = 4_000L
+        private const val PILL_HEIGHT = 54f
     }
 
     fun ensureChannel() {
@@ -105,7 +106,7 @@ class LowStockNotifier(private val context: Context) {
         val accentColor = if (item.quantity <= 0) Color.parseColor("#D9383A") else Color.parseColor("#D97706")
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setSmallIcon(R.drawable.ic_stat_basil)
             .setColor(accentColor)
             .setContentTitle(title)
             .setContentText(body)
@@ -150,7 +151,7 @@ class LowStockNotifier(private val context: Context) {
             val accentColor = if (single.quantity <= 0) Color.parseColor("#D9383A") else Color.parseColor("#D97706")
 
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_notify_error)
+                .setSmallIcon(R.drawable.ic_stat_basil)
                 .setColor(accentColor)
                 .setContentTitle(title)
                 .setContentText(body)
@@ -185,14 +186,20 @@ class LowStockNotifier(private val context: Context) {
         }
 
         val title = "${alertItems.size} items running low in Basil"
-        val summaryLine = alertItems.take(3).joinToString(" · ") { "${it.name} (${it.quantity})" }
-        val extraSuffix = if (alertItems.size > 3) " +${alertItems.size - 3} more" else ""
-        val contentText = "$summaryLine$extraSuffix"
+        // A picture notification shows one line of text collapsed and one expanded,
+        // so neither tries to list items: the picture names them.
+        val firstLow = alertItems.first()
+        val contentText = "${if (firstLow.quantity <= 0) "Out of stock" else "Running low"}: ${firstLow.name}"
+        val outCount = alertItems.count { it.quantity <= 0 }
+        val summaryText = listOfNotNull(
+            "$outCount out of stock".takeIf { outCount > 0 },
+            "${alertItems.size - outCount} running low".takeIf { alertItems.size > outCount },
+        ).joinToString(" · ")
         val firstPhoto = featuredBitmaps.firstOrNull { it != null }
             ?: renderAvatarThumbnail(featuredItems.first().name, Color.parseColor("#D97706"))
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setSmallIcon(R.drawable.ic_stat_basil)
             .setColor(Color.parseColor("#D97706"))
             .setContentTitle(title)
             .setContentText(contentText)
@@ -201,7 +208,7 @@ class LowStockNotifier(private val context: Context) {
                 NotificationCompat.BigPictureStyle()
                     .bigPicture(banner)
                     .bigLargeIcon(null as Bitmap?)
-                    .setSummaryText(contentText),
+                    .setSummaryText(summaryText),
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
@@ -245,7 +252,7 @@ class LowStockNotifier(private val context: Context) {
             val body = "${item.effectiveLocationName} • ${item.quantity} ${item.unit} • Best before ${item.bestBeforeDate}"
 
             val notification = NotificationCompat.Builder(context, CHANNEL_ID_EXPIRING)
-                .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setSmallIcon(R.drawable.ic_stat_basil)
                 .setColor(accentColor)
                 .setContentTitle(title)
                 .setContentText(body)
@@ -286,16 +293,24 @@ class LowStockNotifier(private val context: Context) {
             expiredCount > 0 -> "${expiringWithDays.size} items expired or expiring soon"
             else -> "${expiringWithDays.size} items expiring within ${windowDays}d"
         }
-        val summaryLine = featured.joinToString(" · ") { (item, days) ->
-            "${item.name} (${ExpirationHelper.formatCompactBadge(days).lowercase()})"
-        }
-        val extraSuffix = if (expiringWithDays.size > 3) " +${expiringWithDays.size - 3} more" else ""
-        val contentText = "$summaryLine$extraSuffix"
+        // One line each, collapsed and expanded: lead with what to use first, then
+        // break the rest down by urgency. The picture names the first three.
+        // Collapsed, the line has room for about 25 characters beside the thumbnail,
+        // so the urgency leads and only the end of the name gets cut.
+        val (firstItem, firstDays) = expiringWithDays.first()
+        val contentText = "${ExpirationHelper.formatExpirationLabel(firstDays)}: ${firstItem.name}"
+        val dueToday = expiringWithDays.count { it.second == 0 }
+        val dueLater = expiringWithDays.size - expiredCount - dueToday
+        val summaryText = listOfNotNull(
+            "$expiredCount expired".takeIf { expiredCount > 0 },
+            "$dueToday due today".takeIf { dueToday > 0 },
+            "$dueLater due within $windowDays days".takeIf { dueLater > 0 },
+        ).joinToString(" · ")
         val firstPhoto = featuredBitmaps.firstOrNull { it != null }
             ?: renderAvatarThumbnail(featured.first().first.name, accentColor)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID_EXPIRING)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setSmallIcon(R.drawable.ic_stat_basil)
             .setColor(accentColor)
             .setContentTitle(title)
             .setContentText(contentText)
@@ -304,7 +319,7 @@ class LowStockNotifier(private val context: Context) {
                 NotificationCompat.BigPictureStyle()
                     .bigPicture(banner)
                     .bigLargeIcon(null as Bitmap?)
-                    .setSummaryText(contentText),
+                    .setSummaryText(summaryText),
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
@@ -404,7 +419,7 @@ class LowStockNotifier(private val context: Context) {
         }
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#D8CFE3")
-            textSize = 28f
+            textSize = 32f
         }
         val subtitleText = TextUtils.ellipsize(
             subtitleParts.joinToString(" · "),
@@ -441,7 +456,7 @@ class LowStockNotifier(private val context: Context) {
 
         val countPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 30f
+            textSize = 34f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val countLabel = "${item.quantity} ${item.unit} left"
@@ -449,7 +464,7 @@ class LowStockNotifier(private val context: Context) {
 
         val minPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#C7BCD6")
-            textSize = 26f
+            textSize = 30f
             textAlign = Paint.Align.RIGHT
         }
         canvas.drawText("Min ${item.lowStockThreshold}", textRight, barTop + 62f, minPaint)
@@ -563,7 +578,7 @@ class LowStockNotifier(private val context: Context) {
 
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#EBD9C8")
-            textSize = 28f
+            textSize = 32f
         }
         val subtitleText = TextUtils.ellipsize(
             "${item.effectiveLocationName} · ${item.quantity} ${item.unit} in stock",
@@ -583,7 +598,7 @@ class LowStockNotifier(private val context: Context) {
 
             val datePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                textSize = 28f
+                textSize = 32f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             canvas.drawText(
@@ -680,22 +695,33 @@ class LowStockNotifier(private val context: Context) {
         headline: String,
         extraCount: Int,
     ) {
+        // The picture is shown about as wide as the screen, near 2.8 bitmap pixels
+        // to a dp, so text sizes here are roughly 2.8 times their size in sp.
+        val pillTop = 24f
         val pillEnd = drawPillBadge(
             canvas = canvas,
             text = badgeText,
-            left = 36f,
-            top = 30f,
+            left = 28f,
+            top = pillTop,
             bgColor = badgeBgColor,
             textColor = badgeTextColor,
         )
+        val headerCenterY = pillTop + PILL_HEIGHT / 2f
 
         val headlinePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 34f
+            textSize = 42f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val extraLabel = if (extraCount > 0) "+$extraCount more" else null
-        val rightLimit = if (extraLabel != null) BANNER_WIDTH - 190f else BANNER_WIDTH - 36f
+        val extraPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#E5DCF0")
+            textSize = 32f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.RIGHT
+        }
+        val extraWidth = extraLabel?.let { extraPaint.measureText(it) + 24f } ?: 0f
+        val rightLimit = BANNER_WIDTH - 28f - extraWidth
         val availableWidth = (rightLimit - (pillEnd + 20f)).coerceAtLeast(100f)
         val clippedHeadline = TextUtils.ellipsize(
             headline,
@@ -703,17 +729,16 @@ class LowStockNotifier(private val context: Context) {
             availableWidth,
             TextUtils.TruncateAt.END,
         ).toString()
-        canvas.drawText(clippedHeadline, pillEnd + 20f, 68f, headlinePaint)
+        canvas.drawText(clippedHeadline, pillEnd + 20f, centeredBaseline(headlinePaint, headerCenterY), headlinePaint)
 
         if (extraLabel != null) {
-            val extraPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#E5DCF0")
-                textSize = 24f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                textAlign = Paint.Align.RIGHT
-            }
-            canvas.drawText(extraLabel, BANNER_WIDTH - 36f, 65f, extraPaint)
+            canvas.drawText(extraLabel, BANNER_WIDTH - 28f, centeredBaseline(extraPaint, headerCenterY), extraPaint)
         }
+    }
+
+    private fun centeredBaseline(paint: Paint, centerY: Float): Float {
+        val fm = paint.fontMetrics
+        return centerY - (fm.ascent + fm.descent) / 2f
     }
 
     private fun drawProductCardStrip(
@@ -721,10 +746,10 @@ class LowStockNotifier(private val context: Context) {
         count: Int,
         drawCard: (index: Int, rect: RectF) -> Unit,
     ) {
-        val marginX = 36f
-        val gap = 22f
-        val top = 112f
-        val bottom = BANNER_HEIGHT - 32f
+        val marginX = 28f
+        val gap = 18f
+        val top = 96f
+        val bottom = BANNER_HEIGHT - 24f
         val usableWidth = BANNER_WIDTH - marginX * 2 - gap * (count - 1)
         val cardWidth = usableWidth / count.coerceAtLeast(1)
 
@@ -758,7 +783,7 @@ class LowStockNotifier(private val context: Context) {
         val clipPath = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
         canvas.save()
         canvas.clipPath(clipPath)
-        val scrimTop = rect.bottom - rect.height() * 0.48f
+        val scrimTop = rect.bottom - rect.height() * 0.62f
         val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f,
@@ -782,23 +807,30 @@ class LowStockNotifier(private val context: Context) {
             textColor = badgeTextColor,
         )
 
-        // Item title and subtitle at bottom of card
+        // Item name (up to two lines) and subtitle, anchored to the card's bottom
         val textPadding = 16f
         val maxTextWidth = (rect.width() - textPadding * 2).coerceAtLeast(40f)
+        val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#E4DCEE")
+            textSize = 28f
+        }
+        val subBaseline = rect.bottom - 18f
+        val clippedSub = TextUtils.ellipsize(subtitle, subPaint, maxTextWidth, TextUtils.TruncateAt.END).toString()
+        canvas.drawText(clippedSub, rect.left + textPadding, subBaseline, subPaint)
+
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 27f
+            textSize = 34f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val clippedTitle = TextUtils.ellipsize(title, titlePaint, maxTextWidth, TextUtils.TruncateAt.END).toString()
-        canvas.drawText(clippedTitle, rect.left + textPadding, rect.bottom - 44f, titlePaint)
-
-        val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#D4CBE0")
-            textSize = 21f
+        val titleLines = wrapLines(title, titlePaint, maxTextWidth, maxLines = 2)
+        val titleLineHeight = titlePaint.fontMetrics.let { it.descent - it.ascent }
+        var titleBaseline = subBaseline + subPaint.fontMetrics.ascent - 6f - titlePaint.fontMetrics.descent -
+            titleLineHeight * (titleLines.size - 1)
+        titleLines.forEach { line ->
+            canvas.drawText(line, rect.left + textPadding, titleBaseline, titlePaint)
+            titleBaseline += titleLineHeight
         }
-        val clippedSub = TextUtils.ellipsize(subtitle, subPaint, maxTextWidth, TextUtils.TruncateAt.END).toString()
-        canvas.drawText(clippedSub, rect.left + textPadding, rect.bottom - 16f, subPaint)
         canvas.restore()
 
         // Crisp card border
@@ -910,12 +942,12 @@ class LowStockNotifier(private val context: Context) {
     ): Float {
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColor
-            textSize = 24f
+            textSize = 30f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val textWidth = paint.measureText(text)
-        val padH = 20f
-        val height = 46f
+        val padH = 22f
+        val height = PILL_HEIGHT
         val rect = RectF(left, top, left + textWidth + padH * 2, top + height)
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor }
         canvas.drawRoundRect(rect, height / 2f, height / 2f, bgPaint)
@@ -936,12 +968,12 @@ class LowStockNotifier(private val context: Context) {
     ) {
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColor
-            textSize = 20f
+            textSize = 26f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val textWidth = paint.measureText(text)
-        val padH = 14f
-        val height = 34f
+        val padH = 16f
+        val height = 42f
         val rect = RectF(left, top, left + textWidth + padH * 2, top + height)
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor }
         canvas.drawRoundRect(rect, height / 2f, height / 2f, bgPaint)
@@ -961,49 +993,48 @@ class LowStockNotifier(private val context: Context) {
         maxLines: Int,
         lineSpacing: Float,
     ): Float {
-        val words = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        if (words.isEmpty()) return top
-
-        val lines = mutableListOf<String>()
-        var current = ""
-        for (word in words) {
-            val candidate = if (current.isEmpty()) word else "$current $word"
-            if (paint.measureText(candidate) <= maxWidth) {
-                current = candidate
-            } else {
-                if (current.isNotEmpty()) {
-                    lines += current
-                }
-                current = word
-                if (lines.size >= maxLines) break
-            }
-        }
-        if (current.isNotEmpty() && lines.size < maxLines) {
-            lines += current
-        } else if (lines.size == maxLines && current.isNotEmpty() && lines.last() != current) {
-            lines[maxLines - 1] = TextUtils.ellipsize(
-                "${lines.last()} $current",
-                paint,
-                maxWidth,
-                TextUtils.TruncateAt.END,
-            ).toString()
-        }
+        val lines = wrapLines(text, paint, maxWidth, maxLines)
+        if (lines.isEmpty()) return top
 
         val fm = paint.fontMetrics
         val lineHeight = (fm.descent - fm.ascent) + lineSpacing
         var baseline = top - fm.ascent
         lines.forEachIndexed { idx, line ->
-            val clipped = if (idx == lines.lastIndex) {
-                TextUtils.ellipsize(line, paint, maxWidth, TextUtils.TruncateAt.END).toString()
-            } else {
-                line
-            }
-            canvas.drawText(clipped, left, baseline, paint)
+            canvas.drawText(line, left, baseline, paint)
             if (idx < lines.lastIndex) {
                 baseline += lineHeight
             }
         }
         return baseline + fm.descent
+    }
+
+    /**
+     * Breaks [text] into at most [maxLines] lines that fit [maxWidth], word by word.
+     * Whatever doesn't fit is ellipsized onto the last line; a single word too long
+     * for a line is ellipsized on its own.
+     */
+    private fun wrapLines(text: String, paint: TextPaint, maxWidth: Float, maxLines: Int): List<String> {
+        val words = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+
+        val lines = mutableListOf<String>()
+        var current = ""
+        var index = 0
+        while (index < words.size && lines.size < maxLines - 1) {
+            val word = words[index]
+            val candidate = if (current.isEmpty()) word else "$current $word"
+            if (paint.measureText(candidate) <= maxWidth || current.isEmpty()) {
+                current = candidate
+                index++
+            } else {
+                lines += current
+                current = ""
+            }
+        }
+        // The last line takes everything left, ellipsized.
+        val rest = (listOf(current) + words.drop(index)).filter { it.isNotEmpty() }.joinToString(" ")
+        if (rest.isNotEmpty()) lines += rest
+        return lines.map { TextUtils.ellipsize(it, paint, maxWidth, TextUtils.TruncateAt.END).toString() }
     }
 
     private fun createRestockPendingIntent(requestCode: Int): PendingIntent {

@@ -6,7 +6,6 @@
     <string name="nav_restock">Shop</string>
     <string name="nav_settings">Settings</string>
     <string name="nav_audit">Audit</string>
-    <string name="nav_tools">Tools</string>
     <string name="notification_channel_low_stock_name">Low Stock Alerts</string>
     <string name="notification_channel_low_stock_desc">Alerts when products run low</string>
     <string name="notification_channel_expiring_name">Expiring Soon Alerts</string>

@@ -17,14 +17,17 @@ data class MealSuggestion(
     val steps: List<String> = emptyList(),
 ) {
     /**
-     * The text of a Grocy meal plan note: the name, then what it uses, then the how-to.
-     * The Plan tab shows a note's first lines, so the useful parts come first.
+     * What goes in the meal plan entry's Instructions: what it is, what it uses and still
+     * needs, then the steps. The dish name is the entry's note.
      */
-    fun asPlanNote(): String = buildList {
-        add(title)
+    fun asInstructions(): String = buildList {
+        if (summary.isNotBlank()) add(summary)
         if (uses.isNotEmpty()) add("Uses: ${uses.joinToString()}")
         if (missing.isNotEmpty()) add("Also needs: ${missing.joinToString()}")
-        steps.forEachIndexed { index, step -> add("${index + 1}. $step") }
+        if (steps.isNotEmpty()) {
+            if (isNotEmpty()) add("")
+            steps.forEachIndexed { index, step -> add("${index + 1}. $step") }
+        }
     }.joinToString("\n")
 }
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where a product photo waits between the camera app taking it and the upload job sending it -->
+<paths>
+    <files-path name="product_photos" path="product_photos/" />
+</paths>

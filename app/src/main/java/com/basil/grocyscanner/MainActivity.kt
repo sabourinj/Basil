@@ -58,6 +58,8 @@ import com.basil.grocyscanner.ui.CameraScanning
 import com.basil.grocyscanner.ui.inventory.ProductStockSheet
 import com.basil.grocyscanner.ui.scan.ScanScreen
 import com.basil.grocyscanner.ui.theme.DeepPurple
+import com.basil.grocyscanner.notifications.MealIdeasNotifier
+import com.basil.grocyscanner.viewmodel.AppMode
 import com.basil.grocyscanner.viewmodel.ScannerViewModel
 import com.basil.grocyscanner.work.EnrichmentScheduler
 import com.basil.grocyscanner.data.GeminiConfig
@@ -80,10 +82,13 @@ class MainActivity : ComponentActivity() {
 
     // Set when a low-stock or expiring notification is tapped: open the Shop tab
     private var openRestockRequest by mutableStateOf(false)
+    // A meal ideas notification was tapped: back to Plan, where the ideas sheet is
+    private var openMealIdeasRequest by mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(LowStockNotifier.EXTRA_OPEN_RESTOCK, false)) openRestockRequest = true
+        if (intent.getBooleanExtra(MealIdeasNotifier.EXTRA_OPEN_MEAL_IDEAS, false)) openMealIdeasRequest = true
     }
 
     // While scanning with the camera, either volume button turns the camera on or off.
@@ -190,6 +195,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this, homeBackCallback)
         openRestockRequest = intent?.getBooleanExtra(LowStockNotifier.EXTRA_OPEN_RESTOCK, false) == true
+        openMealIdeasRequest = intent?.getBooleanExtra(MealIdeasNotifier.EXTRA_OPEN_MEAL_IDEAS, false) == true
 
         val sharedPrefs = com.basil.grocyscanner.data.SecurePrefs.get(this)
         val savedUrl = sharedPrefs.getString("API_URL", null)
@@ -214,9 +220,16 @@ class MainActivity : ComponentActivity() {
                 var shellTab by rememberSaveable { mutableStateOf(BasilTab.SCAN) }
                 // The tab Settings returns to: the last one from the tab bar
                 var lastBarTab by rememberSaveable { mutableStateOf(BasilTab.SCAN) }
+                // Scan only, for a dedicated scanner: no tab bar, so nothing but Scan and Settings
+                var scanOnly by remember { mutableStateOf(sharedPrefs.getBoolean(SCAN_ONLY, false)) }
                 if (openRestockRequest) {
-                    shellTab = BasilTab.RESTOCK
+                    // A notification opens Shop, except where there are no tabs to leave it by
+                    if (!scanOnly) shellTab = BasilTab.RESTOCK
                     openRestockRequest = false
+                }
+                if (openMealIdeasRequest) {
+                    if (!scanOnly) shellTab = BasilTab.PLAN
+                    openMealIdeasRequest = false
                 }
                 var aiEnabledState by remember { mutableStateOf(sharedPrefs.getBoolean("AI_ENABLED", false)) }
                 var hasGeminiKey by remember { mutableStateOf(!sharedPrefs.getString("GEMINI_KEY", null).isNullOrBlank()) }
@@ -256,6 +269,7 @@ class MainActivity : ComponentActivity() {
                 val grocySetupScans = remember { MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 4) }
                 val extrasScans = remember { MutableSharedFlow<String>(extraBufferCapacity = 4) }
                 val inventoryScans = remember { MutableSharedFlow<String>(extraBufferCapacity = 4) }
+                val stockScans = remember { MutableSharedFlow<String>(extraBufferCapacity = 4) }
 
                 fun saveGemini(key: String?) {
                     sharedPrefs.edit {
@@ -300,6 +314,10 @@ class MainActivity : ComponentActivity() {
                             inventoryScans.tryEmit(scannedText)
                         } else if (shellTab == BasilTab.AUDIT) {
                             // Mid-audit a stray scan mustn't jump away and buy or consume
+                        } else if (scanOnly && viewModel?.currentMode?.value == AppMode.INVENTORY) {
+                            // Scan only's Stock mode: the product's stock sheet, with its quick buttons
+                            shellTab = BasilTab.SCAN
+                            stockScans.tryEmit(scannedText)
                         } else {
                             // A scan shows its result, so bring the scanner forward
                             shellTab = BasilTab.SCAN
@@ -482,6 +500,15 @@ class MainActivity : ComponentActivity() {
                                     sharedPrefs.edit { putString(ScreenOrientation.PREF_KEY, orientation.prefValue) }
                                     requestedOrientation = orientation.activityValue
                                 },
+                                isScanOnly = scanOnly,
+                                onToggleScanOnly = { enabled ->
+                                    scanOnly = enabled
+                                    sharedPrefs.edit { putBoolean(SCAN_ONLY, enabled) }
+                                    // Closing Settings then lands on Scan, the one screen left
+                                    if (enabled) lastBarTab = BasilTab.SCAN
+                                    // Stock mode is Scan only's; without it, back to Purchase
+                                    if (!enabled && it.currentMode.value == AppMode.INVENTORY) it.setMode(AppMode.PURCHASE)
+                                },
                                 locations = vmLocations,
                                 onStartBatchMove = { locId, locName ->
                                     it.startBatchMove(locId, locName)
@@ -513,8 +540,10 @@ class MainActivity : ComponentActivity() {
                                     // starts over from the first-run question
                                     sharedPrefs.edit {
                                         clear()
-                                        // How the screen is mounted isn't about the account; keep it
+                                        // How the screen is mounted, and whether it's a dedicated
+                                        // scanner, aren't about the account; keep them
                                         putString(ScreenOrientation.PREF_KEY, screenOrientation.prefValue)
+                                        putBoolean(SCAN_ONLY, scanOnly)
                                     }
                                     // Queued lookups read the server at run time, so one left
                                     // waiting could write into the next Grocy connected
@@ -556,6 +585,7 @@ class MainActivity : ComponentActivity() {
                                         ProductStockSheet(scanner = it, target = target, stock = stock, onEdit = onEdit, onDismiss = onDismiss)
                                     },
                                     inventoryScans = inventoryScans,
+                                    stockScans = stockScans,
                                     cameraSearch = cameraScanEnabled,
                                     scanContent = {
                                         ScanScreen(
@@ -566,6 +596,7 @@ class MainActivity : ComponentActivity() {
                                             soundEnabled = soundEnabled,
                                             vibrationEnabled = vibrationEnabled,
                                             cameraTriggers = if (volumeKeysActive) cameraTriggers else null,
+                                            scanOnly = scanOnly,
                                         )
                                     },
                                 )
@@ -595,6 +626,7 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val PURCHASE_LOCATION_ID = "PURCHASE_LOCATION_ID"
         const val PURCHASE_LOCATION_NAME = "PURCHASE_LOCATION_NAME"
+        const val SCAN_ONLY = "SCAN_ONLY"
     }
 
     private fun initializeApi(url: String, token: String, geminiKey: String?) {
@@ -645,7 +677,8 @@ class MainActivity : ComponentActivity() {
                 grocyApi,
                 geminiKey,
                 EnrichmentScheduler(applicationContext),
-                GeminiConfig.model(SecurePrefs.get(this@MainActivity))
+                GeminiConfig.model(SecurePrefs.get(this@MainActivity)),
+                (application as BasilApplication).inventoryRepository,
             ).apply { setDeviceLocationId(savedDeviceLocationId(SecurePrefs.get(this@MainActivity))) }
         }
     }
@@ -703,6 +736,29 @@ class MainActivity : ComponentActivity() {
                 caption = "Parent Product",
                 type = "checkbox",
                 entity = "products",
+                config = null
+            ))
+        }
+
+        // 5. Meal plan entries: instructions and a picture, for the meal ideas Basil plans.
+        // Grocy shows both on the entry, and Basil's Plan tab reads them back.
+        if (existingFields.none { it.name == "instructions" && it.entity == "meal_plan" }) {
+            Log.d("BasilDebug", "Injecting meal_plan instructions field...")
+            api.createUserfield(UserfieldCreateRequest(
+                name = "instructions",
+                caption = "Instructions",
+                type = "text-multi-line",
+                entity = "meal_plan",
+                config = null
+            ))
+        }
+        if (existingFields.none { it.name == "picture" && it.entity == "meal_plan" }) {
+            Log.d("BasilDebug", "Injecting meal_plan picture field...")
+            api.createUserfield(UserfieldCreateRequest(
+                name = "picture",
+                caption = "Picture",
+                type = "image",
+                entity = "meal_plan",
                 config = null
             ))
         }

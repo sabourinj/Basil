@@ -1,5 +1,6 @@
 package com.basil.grocyscanner.data.remote
 
+import com.basil.grocyscanner.domain.model.ShoppingListNote
 import com.basil.grocyscanner.data.local.BasilSettings
 import com.basil.grocyscanner.domain.model.ExpirationHelper
 import com.basil.grocyscanner.domain.model.InventoryCategoryOption
@@ -21,6 +22,7 @@ data class GrocySnapshot(
     val barcodesByProductId: Map<Int, List<GrocyProductBarcodeDto>>,
     val productGroups: List<GrocyProductGroupDto>,
     val quantityUnits: List<GrocyQuantityUnitDto>,
+    val shoppingListNotes: List<ShoppingListNote> = emptyList(),
 )
 
 data class GrocyConnectionTestResult(
@@ -63,6 +65,25 @@ object GrocyMapper {
 
     fun buildRecipePictureUrl(baseServerUrl: String, pictureFileName: String?): String? =
         buildPictureUrl(baseServerUrl, "recipepictures", pictureFileName)
+
+    /**
+     * A picture in an image userfield. Grocy stores the value as the base64 file name, an
+     * underscore and the base64 original name, and serves it by that whole value.
+     */
+    fun buildUserfilePictureUrl(baseServerUrl: String, userfieldValue: String?): String? {
+        val value = userfieldValue?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        val validated = GrocyUrlValidator.validateAndNormalize(baseServerUrl)
+        val normalizedBase = (validated as? GrocyUrlValidator.ValidationResult.Valid)?.normalizedBaseUrl
+            ?: return null
+        val parsedBase = normalizedBase.toHttpUrlOrNull() ?: return null
+        return parsedBase.newBuilder()
+            .addPathSegments("api/files/userfiles")
+            .addPathSegment(value)
+            .addQueryParameter("force_serve_as", "picture")
+            .addQueryParameter("best_fit_width", "256")
+            .build()
+            .toString()
+    }
 
     private fun buildPictureUrl(baseServerUrl: String, group: String, pictureFileName: String?): String? {
         val cleanFileName = pictureFileName?.trim()?.takeIf { it.isNotBlank() } ?: return null
@@ -341,6 +362,12 @@ object GrocyMapper {
             ?: autoCategory
     }
 
+    /** Every shopping list's Notes, empty ones too (so they can be written), by list id. */
+    fun toShoppingListNotes(lists: List<GrocyShoppingListDto>): List<ShoppingListNote> =
+        lists.sortedBy { it.id }.map { list ->
+            ShoppingListNote(list.id, list.name, list.description?.trim().orEmpty())
+        }
+
     fun toShoppingListItems(
         entries: List<GrocyShoppingListItemDto>,
         shoppingLists: List<GrocyShoppingListDto>,
@@ -349,8 +376,10 @@ object GrocyMapper {
         locations: List<GrocyLocationDto>,
         quantityUnits: List<GrocyQuantityUnitDto>,
         settings: BasilSettings,
+        productGroups: List<GrocyProductGroupDto> = emptyList(),
     ): List<ShoppingListItem> {
         val productsById = products.associateBy { it.id }
+        val groupsById = productGroups.associateBy { it.id }
         val stockByProductId = stockEntries.associateBy { it.productId }
         val locationsById = locations.associateBy { it.id }
         val unitsById = quantityUnits.associateBy { it.id }
@@ -409,6 +438,7 @@ object GrocyMapper {
                     currentStock = currentStock,
                     locationName = locationName,
                     doNotBuy = parseBooleanUserfield(product?.userfields, USERFIELD_DO_NOT_BUY),
+                    productGroupName = product?.productGroupId?.let { groupsById[it]?.name }?.takeIf { it.isNotBlank() },
                 )
             }
             .sortedWith(
@@ -420,4 +450,8 @@ object GrocyMapper {
 
     const val USERFIELD_DO_NOT_BUY = "do_not_buy"
     const val USERFIELD_PARENT_PRODUCT = "parent_product"
+
+    // On meal plan entries: a meal idea's instructions, and the picture Gemini drew of it
+    const val USERFIELD_MEAL_INSTRUCTIONS = "instructions"
+    const val USERFIELD_MEAL_PICTURE = "picture"
 }

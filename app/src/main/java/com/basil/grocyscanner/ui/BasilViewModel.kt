@@ -1,5 +1,8 @@
 package com.basil.grocyscanner.ui
 
+import com.basil.grocyscanner.domain.model.ShoppingListNote
+import com.basil.grocyscanner.data.local.UnknownBarcodeLookup
+import com.basil.grocyscanner.notifications.MealIdeasNotifier
 import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -35,6 +38,7 @@ import com.basil.grocyscanner.domain.model.StockAudit
 import com.basil.grocyscanner.domain.model.MealSuggestion
 import com.basil.grocyscanner.domain.model.MealSuggestions
 import com.basil.grocyscanner.data.GeminiConfig
+import com.basil.grocyscanner.data.GeminiImages
 import com.basil.grocyscanner.data.SecurePrefs
 import com.basil.grocyscanner.work.EnrichmentWorker
 import com.basil.grocyscanner.domain.model.StockAuditOutcome
@@ -141,14 +145,21 @@ data class MealIdeasUiState(
     val suggestions: List<MealSuggestion> = emptyList(),
     val error: String? = null,
     val adding: String? = null,
+    // What the meal being added is waiting on, e.g. "Drawing the dish…"
+    val addingStep: String? = null,
     val added: Set<String> = emptySet(),
+    // Swiped away while Gemini was still working: the work goes on, the sheet waits
+    val hidden: Boolean = false,
 ) {
-    val isOpen: Boolean get() = isLoading || suggestions.isNotEmpty() || error != null
+    val isOpen: Boolean get() = !hidden && (isLoading || suggestions.isNotEmpty() || error != null)
 }
 
 /** The stock audit: no session until one starts; an outcome once the review is applied. */
 data class StockAuditUiState(
     val session: StockAudit? = null,
+    // The Stock screen's location and product group when the audit began, e.g.
+    // "Fridge · Dairy"; null when it covers everything
+    val scope: String? = null,
     val isApplying: Boolean = false,
     val outcome: StockAuditOutcome? = null,
 )
@@ -201,6 +212,14 @@ class BasilViewModel(
                 emit(emptyList())
             }
     }
+
+    /** The shopping lists' Notes from Grocy, shown on Shop. */
+    val shoppingListNotes: StateFlow<List<ShoppingListNote>> = repository.observeShoppingListNotes()
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
 
     private val shoppingListStream = reloadTrigger.flatMapLatest {
         repository.observeShoppingList()
@@ -915,13 +934,6 @@ class BasilViewModel(
         }
     }
 
-    fun restockItemToSafeLevel(item: InventoryItem) {
-        val targetDelta = ((item.lowStockThreshold * 2).coerceAtLeast(item.lowStockThreshold + 2)) - item.quantity
-        if (targetDelta > 0) {
-            adjustItemQuantity(item.id, targetDelta)
-        }
-    }
-
     fun toggleShoppingListItemDone(item: ShoppingListItem) {
         viewModelScope.launch {
             repository.toggleShoppingListItemDone(item)
@@ -944,9 +956,26 @@ class BasilViewModel(
         }
     }
 
-    fun addLowStockItemToShoppingList(item: InventoryItem) {
+    fun saveShoppingListNotes(listId: Int, text: String) {
+        viewModelScope.launch {
+            repository.updateShoppingListNotes(listId, text)
+                .onSuccess { sheetState.update { it.copy(snackbarMessage = "Notes saved to Grocy") } }
+                .onFailure { error ->
+                    sheetState.update {
+                        it.copy(snackbarMessage = "Couldn't save the notes: ${error.localizedMessage ?: "Error"}")
+                    }
+                }
+        }
+    }
+
+    fun addLowStockItemToShoppingList(item: InventoryItem) =
+        addItemToShoppingList(item, item.restockAmount.toDouble())
+
+    /** An expiring product goes on the list to be replaced: one of it, as nothing says how many. */
+    fun addExpiringItemToShoppingList(item: InventoryItem) = addItemToShoppingList(item, 1.0)
+
+    private fun addItemToShoppingList(item: InventoryItem, needed: Double) {
         val productId = item.id.substringBefore('@').toIntOrNull() ?: return
-        val needed = item.restockAmount.toDouble()
         viewModelScope.launch {
             repository.addProductToShoppingList(productId = productId, amount = needed)
                 .onSuccess {
@@ -1116,47 +1145,8 @@ class BasilViewModel(
         viewModelScope.launch { repository.updateExpiringSoonDays(days) }
     }
 
-    fun setAutoLookupUnknown(enabled: Boolean) {
-        viewModelScope.launch { repository.updateAutoLookupUnknown(enabled) }
-    }
-
-    fun triggerLowStockCheckNotificationNow() {
-        viewModelScope.launch {
-            repository.sendLowStockDigestNow(currentUserId)
-                .onSuccess { count ->
-                    val message = if (count == 0) {
-                        "All tracked items with a minimum are well stocked!"
-                    } else {
-                        "Sent low-stock notification for $count item${if (count == 1) "" else "s"}"
-                    }
-                    sheetState.update { it.copy(snackbarMessage = message) }
-                }
-                .onFailure { error ->
-                    sheetState.update {
-                        it.copy(snackbarMessage = "Failed to check stock: ${error.localizedMessage ?: "Error"}")
-                    }
-                }
-        }
-    }
-
-    fun triggerExpiringCheckNotificationNow() {
-        viewModelScope.launch {
-            val windowDays = uiState.value.settings.expiringSoonDays
-            repository.sendExpiringSoonDigestNow(currentUserId)
-                .onSuccess { count ->
-                    val message = if (count == 0) {
-                        "No items expiring within the next ${windowDays}d!"
-                    } else {
-                        "Sent expiring-soon alert for $count item${if (count == 1) "" else "s"}"
-                    }
-                    sheetState.update { it.copy(snackbarMessage = message) }
-                }
-                .onFailure { error ->
-                    sheetState.update {
-                        it.copy(snackbarMessage = "Failed to check expiring items: ${error.localizedMessage ?: "Error"}")
-                    }
-                }
-        }
+    fun setUnknownBarcodeLookup(lookup: UnknownBarcodeLookup) {
+        viewModelScope.launch { repository.updateUnknownBarcodeLookup(lookup) }
     }
 
     // ---- Meal ideas from stock ----
@@ -1188,34 +1178,64 @@ class BasilViewModel(
                     EnrichmentWorker.askGeminiJsonText(key, model, prompt, temperature = 0.7f)
                 }
                 val suggestions = MealSuggestions.parse(reply)
-                _mealIdeas.value = if (suggestions.isEmpty()) {
-                    MealIdeasUiState(error = "Gemini didn't come up with anything. Try again.")
+                if (suggestions.isEmpty()) {
+                    _mealIdeas.value = MealIdeasUiState(error = "Gemini didn't come up with anything. Try again.")
+                    if (!planOnScreen) mealNotifier.ideasFailed("Gemini didn't come up with anything. Try again.")
                 } else {
-                    MealIdeasUiState(suggestions = suggestions)
+                    _mealIdeas.value = MealIdeasUiState(suggestions = suggestions)
+                    if (!planOnScreen) mealNotifier.ideasReady(suggestions.map { it.title })
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
                 Log.w(TAG, "Meal ideas failed", e)
-                _mealIdeas.value = MealIdeasUiState(error = "Couldn't get meal ideas: ${e.localizedMessage ?: "Gemini didn't answer"}")
+                val reason = e.localizedMessage ?: "Gemini didn't answer"
+                _mealIdeas.value = MealIdeasUiState(error = "Couldn't get meal ideas: $reason")
+                if (!planOnScreen) mealNotifier.ideasFailed(reason)
             }
         }
     }
 
-    /** Puts [suggestion] on the meal plan on [day], as a note, and shows it there. */
-    fun addMealIdeaToPlan(suggestion: MealSuggestion, day: LocalDate) {
+    /**
+     * Plans [suggestion] on [day] in [sectionId] (null: no section): Gemini draws the dish
+     * first, then it goes in Grocy as a note with its instructions and picture.
+     */
+    fun addMealIdeaToPlan(suggestion: MealSuggestion, day: LocalDate, sectionId: Int?, sectionName: String?) {
         if (_mealIdeas.value.adding != null) return
-        _mealIdeas.update { it.copy(adding = suggestion.title) }
+        _mealIdeas.update { it.copy(adding = suggestion.title, addingStep = "Drawing the dish…") }
         viewModelScope.launch {
-            repository.addMealPlanNote(day, suggestion.asPlanNote())
-                .onSuccess {
-                    _mealIdeas.update { it.copy(adding = null, added = it.added + suggestion.title) }
-                    val dayName = day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
-                    sheetState.update { it.copy(snackbarMessage = "Added ${suggestion.title} to $dayName") }
+            val prefs = SecurePrefs.get(appContext)
+            val key = prefs.getString("GEMINI_KEY", null)?.takeIf { prefs.getBoolean("AI_ENABLED", false) && it.isNotBlank() }
+            // A picture is a nicety: the meal is planned without one if Gemini can't draw it
+            val picture = key?.let {
+                try {
+                    GeminiImages.drawDish(it, suggestion.title, suggestion.summary)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    Log.w(TAG, "Dish picture failed: ${e.message}")
+                    null
+                }
+            }
+            _mealIdeas.update { it.copy(addingStep = "Adding to the plan…") }
+            repository.addMealPlanIdea(day, sectionId, suggestion.title, suggestion.asInstructions(), picture)
+                .onSuccess { outcome ->
+                    _mealIdeas.update { it.copy(adding = null, addingStep = null, added = it.added + suggestion.title) }
+                    val today = LocalDate.now()
+                    val dayName = when (day) {
+                        today -> "today"
+                        today.plusDays(1) -> "tomorrow"
+                        else -> day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
+                    }
+                    val where = listOfNotNull(dayName, sectionName?.lowercase()).joinToString(" ")
+                    val note = if (!outcome.pictureSaved) " (no picture this time)" else ""
+                    val message = "Planned ${suggestion.title} for $where$note"
+                    sheetState.update { it.copy(snackbarMessage = message) }
+                    if (!planOnScreen) mealNotifier.mealPlanned(message)
                     loadMealPlan()
                 }
                 .onFailure { error ->
-                    _mealIdeas.update { it.copy(adding = null) }
+                    _mealIdeas.update { it.copy(adding = null, addingStep = null) }
                     sheetState.update {
                         it.copy(snackbarMessage = "Failed to add to the meal plan: ${error.localizedMessage ?: "Error"}")
                     }
@@ -1224,8 +1244,23 @@ class BasilViewModel(
     }
 
     fun dismissMealIdeas() {
+        val ideas = _mealIdeas.value
+        if (ideas.isLoading || ideas.adding != null) {
+            // Still working: keep going out of sight, and say so when it's done
+            _mealIdeas.update { it.copy(hidden = true) }
+            return
+        }
         mealIdeasJob?.cancel()
         _mealIdeas.value = MealIdeasUiState()
+    }
+
+    // Plan is on screen with Basil in front: news about meal ideas shows there, not as a notification
+    private var planOnScreen = false
+    private val mealNotifier by lazy { MealIdeasNotifier(appContext) }
+
+    fun setPlanOnScreen(onScreen: Boolean) {
+        planOnScreen = onScreen
+        if (onScreen) mealNotifier.clear()
     }
 
     // ---- Stock audit ----
@@ -1234,8 +1269,29 @@ class BasilViewModel(
     val audit: StateFlow<StockAuditUiState> = _audit.asStateFlow()
 
     /** Deals a fresh deck from what's in stock now. */
+    /**
+     * Deals the audit from what the Stock screen is narrowed to: its location and product
+     * group, as they are now. Search and the low-stock chip don't narrow it.
+     */
     fun startAudit() {
-        _audit.value = StockAuditUiState(session = StockAudit(deck = StockAudit.deal(uiState.value.allItems)))
+        val state = uiState.value
+        val locationId = state.selectedLocationId
+        val categoryId = state.selectedCategoryId
+        val isGrocy = state.settings.backendMode == DatabaseBackendMode.GROCY
+        val items = state.allItems.filter { item ->
+            val inLocation = locationId == null || item.locationId.orEmpty() == locationId
+            val inGroup = categoryId == null || when {
+                !isGrocy -> item.category.name == categoryId
+                categoryId == UNGROUPED_CATEGORY_ID -> item.productGroupId == null
+                else -> item.productGroupId == categoryId
+            }
+            inLocation && inGroup
+        }
+        val scope = listOfNotNull(
+            state.selectedLocationFilter?.name,
+            categoryId?.let { id -> state.categories.firstOrNull { it.id == id }?.name },
+        ).joinToString(" · ").ifEmpty { null }
+        _audit.value = StockAuditUiState(session = StockAudit(deck = StockAudit.deal(items)), scope = scope)
     }
 
     fun auditSwipe(gone: Boolean) = _audit.update { state ->

@@ -1,7 +1,6 @@
 package com.basil.grocyscanner.ui.scan
 
 import android.util.Size
-import android.widget.Toast
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -60,6 +59,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.hypot
 import androidx.compose.ui.geometry.Size as GeoSize
+import com.basil.grocyscanner.ui.components.rememberBasilMessage
 
 private val LIVE_SCAN_FORMATS = intArrayOf(
     Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E,
@@ -87,6 +87,7 @@ fun LiveScanCamera(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val showMessage = rememberBasilMessage()
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnScan by rememberUpdatedState(onScan)
     val pausedFlag = remember { AtomicBoolean(paused) }
@@ -176,7 +177,7 @@ fun LiveScanCamera(
                     camera = it.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
                 }
             } catch (e: Exception) {
-                Toast.makeText(context, "Couldn't open the camera", Toast.LENGTH_SHORT).show()
+                showMessage("Couldn't open the camera", true)
             }
         }, mainExecutor)
 

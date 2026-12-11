@@ -3,6 +3,7 @@ package com.basil.grocyscanner.data.remote
 import com.basil.grocyscanner.domain.model.MealPlanDay
 import com.basil.grocyscanner.domain.model.MealPlanEntry
 import com.basil.grocyscanner.domain.model.MealPlanKind
+import com.basil.grocyscanner.domain.model.MealPlanSection
 import com.basil.grocyscanner.domain.model.MealPlanSectionEntries
 import com.basil.grocyscanner.domain.model.MealPlanWeek
 import java.time.LocalDate
@@ -59,7 +60,12 @@ object MealPlanMapper {
                 .filter { it.entries.isNotEmpty() }
             MealPlanDay(date = date, sections = grouped)
         }
-        return MealPlanWeek(start = start, days = days)
+        // The sections a meal can go in: Grocy's named ones, in its order
+        val named = sections
+            .filter { !it.name.isNullOrBlank() }
+            .sortedWith(compareBy({ it.sortNumber ?: 0 }, { it.id }))
+            .map { MealPlanSection(id = it.id, name = it.name!!.trim(), timeInfo = it.timeInfo?.takeIf { t -> t.isNotBlank() }) }
+        return MealPlanWeek(start = start, days = days, sections = named)
     }
 
     private fun toEntry(
@@ -109,14 +115,19 @@ object MealPlanMapper {
             }
             "note" -> {
                 val note = row.note?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+                val userfields = row.userfields.orEmpty()
                 MealPlanEntry(
                     id = row.id,
                     kind = MealPlanKind.NOTE,
                     title = note,
                     detail = null,
-                    imageUrl = null,
+                    imageUrl = GrocyMapper.buildUserfilePictureUrl(
+                        serverUrl,
+                        userfields[GrocyMapper.USERFIELD_MEAL_PICTURE]?.toString(),
+                    ),
                     missingCount = null,
                     done = done,
+                    instructions = userfields[GrocyMapper.USERFIELD_MEAL_INSTRUCTIONS]?.toString()?.trim()?.takeIf { it.isNotEmpty() },
                 )
             }
             else -> null

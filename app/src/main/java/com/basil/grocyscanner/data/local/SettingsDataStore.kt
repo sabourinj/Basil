@@ -19,11 +19,21 @@ enum class DatabaseBackendMode {
     GROCY,
 }
 
+/** Who looks up a barcode Grocy doesn't know yet. */
+enum class UnknownBarcodeLookup(val label: String) {
+    // Nobody: a new product is added by hand
+    OFF("No"),
+    // Grocy's own barcode lookup plugin, which also creates the product
+    GROCY("Grocy"),
+    // Basil asks Open Food Facts, Open Products Facts and UPCitemdb itself
+    BASIL("Basil"),
+}
+
 data class BasilSettings(
     val notificationsEnabled: Boolean = true,
     val expiringAlertsEnabled: Boolean = true,
     val expiringSoonDays: Int = 5,
-    val autoLookupUnknownBarcodes: Boolean = true,
+    val unknownBarcodeLookup: UnknownBarcodeLookup = UnknownBarcodeLookup.GROCY,
     val backendMode: DatabaseBackendMode = DatabaseBackendMode.GROCY,
     val grocyServerUrl: String = "",
     val grocyApiKey: String = "",
@@ -37,7 +47,9 @@ class SettingsDataStore(private val context: Context) {
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val EXPIRING_ALERTS_ENABLED = booleanPreferencesKey("expiring_alerts_enabled")
         val EXPIRING_SOON_DAYS = intPreferencesKey("expiring_soon_days")
+        // The old on/off switch: read only to carry an "off" over
         val AUTO_LOOKUP_UNKNOWN = booleanPreferencesKey("auto_lookup_unknown")
+        val UNKNOWN_BARCODE_LOOKUP = stringPreferencesKey("unknown_barcode_lookup")
         val BACKEND_MODE = stringPreferencesKey("database_backend_mode")
         val GROCY_SERVER_URL = stringPreferencesKey("grocy_server_url")
         val GROCY_API_KEY = stringPreferencesKey("grocy_api_key")
@@ -51,7 +63,9 @@ class SettingsDataStore(private val context: Context) {
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             expiringAlertsEnabled = prefs[Keys.EXPIRING_ALERTS_ENABLED] ?: true,
             expiringSoonDays = (prefs[Keys.EXPIRING_SOON_DAYS] ?: 5).coerceIn(1, 30),
-            autoLookupUnknownBarcodes = prefs[Keys.AUTO_LOOKUP_UNKNOWN] ?: true,
+            unknownBarcodeLookup = prefs[Keys.UNKNOWN_BARCODE_LOOKUP]
+                ?.let { saved -> UnknownBarcodeLookup.entries.firstOrNull { it.name == saved } }
+                ?: if (prefs[Keys.AUTO_LOOKUP_UNKNOWN] == false) UnknownBarcodeLookup.OFF else UnknownBarcodeLookup.GROCY,
             backendMode = DatabaseBackendMode.GROCY,
             grocyServerUrl = serverUrl,
             grocyApiKey = apiKey,
@@ -72,8 +86,8 @@ class SettingsDataStore(private val context: Context) {
         context.basilSettingsStore.edit { it[Keys.EXPIRING_SOON_DAYS] = days.coerceIn(1, 30) }
     }
 
-    suspend fun setAutoLookupUnknown(enabled: Boolean) {
-        context.basilSettingsStore.edit { it[Keys.AUTO_LOOKUP_UNKNOWN] = enabled }
+    suspend fun setUnknownBarcodeLookup(lookup: UnknownBarcodeLookup) {
+        context.basilSettingsStore.edit { it[Keys.UNKNOWN_BARCODE_LOOKUP] = lookup.name }
     }
 
     suspend fun setBackendMode(mode: DatabaseBackendMode) {

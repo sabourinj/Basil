@@ -1,5 +1,7 @@
 package com.basil.grocyscanner.ui.components
 
+import androidx.compose.ui.text.style.TextAlign
+import com.basil.grocyscanner.ui.PromptDialog
 import com.basil.grocyscanner.ui.sheetBelowStatusBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -553,10 +555,10 @@ fun EditItemSheet(
     var category by remember(item.id) { mutableStateOf(item.category) }
     var quantity by remember(item.id) { mutableIntStateOf(item.quantity) }
     var threshold by remember(item.id) { mutableIntStateOf(item.lowStockThreshold) }
-    var unit by remember(item.id) { mutableStateOf(item.unit) }
     var notes by remember(item.id) { mutableStateOf(item.notes) }
 
     var showLocationPicker by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     var showGroupPicker by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
 
@@ -646,7 +648,7 @@ fun EditItemSheet(
                         }
                     }
                     TextButton(
-                        onClick = { onDelete(item) },
+                        onClick = { confirmDelete = true },
                         enabled = !isSaving,
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.testTag("edit_delete_button"),
@@ -871,25 +873,13 @@ fun EditItemSheet(
                     )
                 }
 
-                Row(
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notes") },
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    OutlinedTextField(
-                        value = unit,
-                        onValueChange = { unit = it },
-                        label = { Text("Unit") },
-                        singleLine = true,
-                        modifier = Modifier.weight(0.4f),
-                    )
-                    OutlinedTextField(
-                        value = notes,
-                        onValueChange = { notes = it },
-                        label = { Text("Notes") },
-                        singleLine = true,
-                        modifier = Modifier.weight(0.6f),
-                    )
-                }
+                )
             }
 
             // Sticky footer keeps Cancel and Save Changes visible at all times while scrolling
@@ -911,7 +901,6 @@ fun EditItemSheet(
                             productGroupName = productGroupName,
                             category = category,
                             quantity = quantity,
-                            unit = unit.trim().ifBlank { category.defaultUnit },
                             lowStockThreshold = threshold,
                             notes = notes.trim(),
                         ),
@@ -919,6 +908,17 @@ fun EditItemSheet(
                 },
             )
         }
+    }
+
+    if (confirmDelete) {
+        DeleteProductPrompt(
+            productName = name.ifBlank { item.name },
+            onConfirm = {
+                confirmDelete = false
+                onDelete(item)
+            },
+            onCancel = { confirmDelete = false },
+        )
     }
 
     if (showLocationPicker) {
@@ -1362,6 +1362,7 @@ private fun SheetErrorBanner(message: String) {
 @Composable
 private fun SourceBadge(source: LookupSource) {
     val label = when (source) {
+        LookupSource.Grocy -> "Looked up via Grocy"
         LookupSource.OpenFoodFacts -> "Looked up via Open Food Facts"
         LookupSource.OpenProductsFacts -> "Looked up via Open Products Facts"
         LookupSource.UpcItemDb -> "Looked up via UPCitemdb"
@@ -1426,4 +1427,71 @@ fun QuantityStepperBox(
             }
         }
     }
+}
+
+/**
+ * Deleting takes the whole product out of Grocy, so it asks first. It slides up like the
+ * Do Not Buy warning: Cancel is the easy way out, Delete is in the warning colour.
+ */
+@Composable
+private fun DeleteProductPrompt(
+    productName: String,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val warning = MaterialTheme.colorScheme.error
+    PromptDialog(
+        onDismissRequest = onCancel,
+        padding = 20.dp,
+        highlight = warning,
+        top = {
+            Icon(
+                Icons.Default.Delete,
+                contentDescription = null,
+                tint = warning,
+                modifier = Modifier.size(48.dp),
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Delete $productName?",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "This removes the product and all its stock from Grocy. It can't be undone.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        },
+        bottom = { sideBySide ->
+            if (!sideBySide) Spacer(Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onCancel,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("delete_cancel_button"),
+                ) { Text("Cancel") }
+                Button(
+                    onClick = onConfirm,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = warning,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("delete_confirm_button"),
+                ) { Text(stringResource(R.string.delete_action)) }
+            }
+        },
+    )
 }

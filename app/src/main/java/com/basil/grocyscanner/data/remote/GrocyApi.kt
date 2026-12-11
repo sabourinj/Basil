@@ -185,13 +185,23 @@ data class GrocyMealPlanEntryDto(
     @Json(name = "product_qu_id") val productQuId: Int? = null,
     @Json(name = "section_id") val sectionId: Int? = null,
     val done: Int? = null,
+    // Grocy adds the entry's userfields, e.g. Basil's instructions and picture
+    val userfields: Map<String, Any?>? = null,
 )
 
-// A note on a day of the meal planner, in no particular section
+// A note on a day of the meal planner, in a section or none
 data class GrocyMealPlanNoteRequest(
     val day: String,
     val note: String,
     val type: String = "note",
+    @Json(name = "section_id") val sectionId: Int? = null,
+)
+
+// A userfield's definition: which entity it's on and its name there
+data class GrocyUserfieldDto(
+    val id: Int = 0,
+    val name: String = "",
+    val entity: String = "",
 )
 
 data class GrocyMealPlanSectionDto(
@@ -221,6 +231,10 @@ data class GrocyShoppingListDto(
     val id: Int = 0,
     val name: String = "",
     val description: String? = null,
+)
+
+data class GrocyShoppingListNotesRequest(
+    val description: String,
 )
 
 data class GrocyShoppingListItemDto(
@@ -313,6 +327,13 @@ interface GrocyApi {
     @DELETE("api/objects/products/{id}")
     suspend fun deleteProduct(@Path("id") id: Int): Response<ResponseBody>
 
+    // Grocy's barcode lookup plugin; with add=false it only says what it found (or null)
+    @GET("api/stock/barcodes/external-lookup/{barcode}")
+    suspend fun externalBarcodeLookup(
+        @Path("barcode") barcode: String,
+        @Query("add") add: Boolean = false,
+    ): Response<ResponseBody>
+
     @GET("api/stock/products/by-barcode/{barcode}")
     suspend fun getProductByBarcode(@Path("barcode") barcode: String): Response<GrocyStockProductDetailsDto>
 
@@ -350,6 +371,25 @@ interface GrocyApi {
     @POST("api/objects/meal_plan")
     suspend fun createMealPlanEntry(@Body body: GrocyMealPlanNoteRequest): Response<ResponseBody>
 
+    // Userfield definitions, e.g. "entity=meal_plan"
+    @GET("api/objects/userfields")
+    suspend fun getUserfieldDefinitions(@Query("query[]") filters: List<String>): List<GrocyUserfieldDto>
+
+    @PUT("api/userfields/{entity}/{objectId}")
+    suspend fun setUserfields(
+        @Path("entity") entity: String,
+        @Path("objectId") objectId: Int,
+        @Body values: @JvmSuppressWildcards Map<String, Any?>,
+    ): Response<ResponseBody>
+
+    // A file in one of Grocy's file groups; the name is base64, as Grocy wants it
+    @PUT("api/files/{group}/{fileNameBase64}")
+    suspend fun uploadFile(
+        @Path("group") group: String,
+        @Path("fileNameBase64") fileNameBase64: String,
+        @Body body: okhttp3.RequestBody,
+    ): Response<ResponseBody>
+
     @GET("api/objects/recipes")
     suspend fun getRecipes(): List<GrocyRecipeDto>
 
@@ -361,6 +401,13 @@ interface GrocyApi {
 
     @GET("api/objects/shopping_lists")
     suspend fun getShoppingLists(): List<GrocyShoppingListDto>
+
+    // A shopping list's own fields; Basil writes only its Notes (description)
+    @PUT("api/objects/shopping_lists/{id}")
+    suspend fun updateShoppingListNotes(
+        @Path("id") id: Int,
+        @Body body: GrocyShoppingListNotesRequest,
+    ): Response<ResponseBody>
 
     @POST("api/objects/shopping_list")
     suspend fun createShoppingListItem(@Body body: GrocyShoppingListCreateRequest): GrocyCreatedObjectResponse

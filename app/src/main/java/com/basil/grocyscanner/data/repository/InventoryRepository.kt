@@ -1,5 +1,7 @@
 package com.basil.grocyscanner.data.repository
 
+import com.basil.grocyscanner.domain.model.ShoppingListNote
+import com.basil.grocyscanner.data.local.UnknownBarcodeLookup
 import com.basil.grocyscanner.data.local.BasilSettings
 import com.basil.grocyscanner.data.local.DatabaseBackendMode
 import com.basil.grocyscanner.data.local.SettingsDataStore
@@ -29,7 +31,7 @@ class InventoryRepository(
     private val lookupRepository: BarcodeLookupRepository,
     private val settingsStore: SettingsDataStore,
     lowStockNotifier: LowStockNotifier,
-) {
+) : UnknownProductLookup {
 
     private val grocyDataSource = GrocyInventoryDataSource(
         lookupRepository = lookupRepository,
@@ -72,6 +74,15 @@ class InventoryRepository(
             .distinctUntilChanged()
             .flatMapLatest {
                 grocyDataSource.observeShoppingList()
+            }
+    }
+
+    fun observeShoppingListNotes(): Flow<List<ShoppingListNote>> {
+        return settingsStore.settingsFlow
+            .map { it.grocyServerUrl }
+            .distinctUntilChanged()
+            .flatMapLatest {
+                grocyDataSource.observeShoppingListNotes()
             }
     }
 
@@ -179,17 +190,12 @@ class InventoryRepository(
         return grocyDataSource.clearScanHistory()
     }
 
-    suspend fun sendLowStockDigestNow(userId: String): Result<Int> {
-        return grocyDataSource.sendLowStockDigestNow()
-    }
-
-    suspend fun sendExpiringSoonDigestNow(userId: String): Result<Int> {
-        return grocyDataSource.sendExpiringSoonDigestNow()
-    }
-
     suspend fun toggleShoppingListItemDone(item: ShoppingListItem): Result<Unit> {
         return grocyDataSource.toggleShoppingListItemDone(item)
     }
+
+    suspend fun updateShoppingListNotes(listId: Int, text: String): Result<Unit> =
+        grocyDataSource.updateShoppingListNotes(listId, text)
 
     suspend fun updateShoppingListItem(
         item: ShoppingListItem,
@@ -226,7 +232,13 @@ class InventoryRepository(
 
     suspend fun fetchMealPlanWeek(start: java.time.LocalDate) = grocyDataSource.fetchMealPlanWeek(start)
 
-    suspend fun addMealPlanNote(day: java.time.LocalDate, note: String) = grocyDataSource.addMealPlanNote(day, note)
+    suspend fun addMealPlanIdea(
+        day: java.time.LocalDate,
+        sectionId: Int?,
+        title: String,
+        instructions: String,
+        picture: ByteArray?,
+    ) = grocyDataSource.addMealPlanIdea(day, sectionId, title, instructions, picture)
 
     suspend fun addProductsToShoppingList(products: List<Pair<Int, Double>>): Result<Int> =
         grocyDataSource.addProductsToShoppingList(products)
@@ -245,7 +257,14 @@ class InventoryRepository(
         settingsStore.setExpiringSoonDays(days)
     }
 
-    suspend fun updateAutoLookupUnknown(enabled: Boolean) {
-        settingsStore.setAutoLookupUnknown(enabled)
+    suspend fun updateUnknownBarcodeLookup(lookup: UnknownBarcodeLookup) {
+        settingsStore.setUnknownBarcodeLookup(lookup)
     }
+
+    // The Scan screen's side of the setting: which lookup to use, and Basil's own
+    override suspend fun unknownBarcodeLookup(): UnknownBarcodeLookup =
+        settingsStore.getCurrentSettings().unknownBarcodeLookup
+
+    override suspend fun createProductFromBasilLookup(barcode: String): BasilLookupProduct? =
+        grocyDataSource.createProductFromBasilLookup(barcode)
 }

@@ -1,5 +1,6 @@
 package com.basil.grocyscanner.ui.screens
 
+import com.basil.grocyscanner.data.local.UnknownBarcodeLookup
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -111,6 +112,9 @@ class DeviceSettings(
     val onUseCameraChange: (Boolean) -> Unit,
     val screenOrientation: ScreenOrientation,
     val onScreenOrientationChange: (ScreenOrientation) -> Unit,
+    // A dedicated scanner (PDA): only the Scan screen, without the tab bar
+    val isScanOnly: Boolean,
+    val onToggleScanOnly: (Boolean) -> Unit,
     val locations: List<GrocyLocation>,
     // Null id is "Item defaults"; the name is what was saved, for showing a location
     // that has since been deleted in Grocy
@@ -134,9 +138,7 @@ fun SettingsScreen(
     onToggleNotifications: (Boolean) -> Unit,
     onToggleExpiringAlerts: (Boolean) -> Unit,
     onChangeExpiringSoonDays: (Int) -> Unit,
-    onToggleAutoLookup: (Boolean) -> Unit,
-    onTriggerNotificationTest: () -> Unit,
-    onTriggerExpiringNotificationTest: () -> Unit,
+    onUnknownLookupChange: (UnknownBarcodeLookup) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showModelPicker by remember { mutableStateOf(false) }
@@ -315,14 +317,7 @@ fun SettingsScreen(
                         )
                     }
                     RowDivider()
-                    SwitchRow(
-                        icon = Icons.Default.TravelExplore,
-                        title = "Look up unknown barcodes",
-                        subtitle = "Ask Open Food Facts, Open Products Facts and UPCitemdb",
-                        checked = uiState.settings.autoLookupUnknownBarcodes,
-                        onCheckedChange = onToggleAutoLookup,
-                        testTag = "settings_lookup_switch",
-                    )
+                    UnknownLookupRow(uiState.settings.unknownBarcodeLookup, onUnknownLookupChange)
                 }
             }
 
@@ -348,6 +343,15 @@ fun SettingsScreen(
                         },
                         valueColor = if (locationMissing) MaterialTheme.colorScheme.error else null,
                         onClick = { showDeviceLocationPicker = true },
+                    )
+                    RowDivider()
+                    SwitchRow(
+                        icon = Icons.Default.QrCodeScanner,
+                        title = "Scan only",
+                        subtitle = "For a dedicated scanner: just the Scan screen, with no tab bar. Settings stays behind the gear.",
+                        checked = device.isScanOnly,
+                        onCheckedChange = device.onToggleScanOnly,
+                        testTag = "settings_scan_only_switch",
                     )
                     RowDivider()
                     OrientationRow(device.screenOrientation, device.onScreenOrientationChange)
@@ -381,14 +385,6 @@ fun SettingsScreen(
                         onCheckedChange = onToggleNotifications,
                         testTag = "settings_notifications_switch",
                     )
-                    TextButton(
-                        onClick = onTriggerNotificationTest,
-                        modifier = Modifier
-                            .padding(start = 54.dp, bottom = 4.dp)
-                            .testTag("settings_test_notification_button"),
-                    ) {
-                        Text("Check now")
-                    }
                     RowDivider()
                     SwitchRow(
                         icon = Icons.Default.Event,
@@ -405,14 +401,6 @@ fun SettingsScreen(
                         onDecrease = { onChangeExpiringSoonDays(uiState.settings.expiringSoonDays - 1) },
                         onIncrease = { onChangeExpiringSoonDays(uiState.settings.expiringSoonDays + 1) },
                     )
-                    TextButton(
-                        onClick = onTriggerExpiringNotificationTest,
-                        modifier = Modifier
-                            .padding(start = 54.dp, bottom = 4.dp)
-                            .testTag("settings_test_expiring_notification_button"),
-                    ) {
-                        Text("Check now")
-                    }
                 }
             }
 
@@ -422,7 +410,7 @@ fun SettingsScreen(
                     ValueRow(
                         icon = Icons.Default.Info,
                         title = "Basil",
-                        subtitle = "Developed with ❤️ in Massachusetts by Justin Sabourin",
+                        subtitle = "Developed with ❤️ in Massachusetts\nby Justin Sabourin",
                         value = "v${BuildConfig.VERSION_NAME}",
                         onClick = null,
                     )
@@ -682,6 +670,49 @@ private fun OrientationRow(current: ScreenOrientation, onChange: (ScreenOrientat
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 38.dp),
+        ) {
+            options.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = option == current,
+                    onClick = { onChange(option) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                ) {
+                    Text(option.label, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnknownLookupRow(current: UnknownBarcodeLookup, onChange: (UnknownBarcodeLookup) -> Unit) {
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            RowIcon(Icons.Default.TravelExplore)
+            Column {
+                Text("Look up unknown barcodes", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    when (current) {
+                        UnknownBarcodeLookup.OFF -> "No: a barcode Grocy doesn't know is added by hand"
+                        UnknownBarcodeLookup.GROCY -> "Using Grocy's own barcode lookup"
+                        UnknownBarcodeLookup.BASIL -> "Using Basil: Open Food Facts, Open Products Facts and UPCitemdb"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        val options = UnknownBarcodeLookup.entries
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 38.dp)
+                .testTag("settings_lookup_choice"),
         ) {
             options.forEachIndexed { index, option ->
                 SegmentedButton(

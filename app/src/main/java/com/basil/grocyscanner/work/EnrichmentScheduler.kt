@@ -61,6 +61,27 @@ class EnrichmentScheduler(context: Context) {
 
     fun observe(id: UUID): Flow<WorkInfo?> = workManager.getWorkInfoByIdFlow(id)
 
+    /**
+     * Gives [productId] its picture in the background: a photo taken on this phone
+     * ([photoPath], deleted once it's up) or a barcode source's picture ([imageUrl]).
+     */
+    fun enqueueProductPicture(productId: Int, photoPath: String? = null, imageUrl: String? = null) {
+        if (photoPath == null && imageUrl == null) return
+        val work = OneTimeWorkRequestBuilder<ProductPictureWorker>()
+            .setInputData(
+                workDataOf(
+                    ProductPictureWorker.KEY_PRODUCT_ID to productId,
+                    ProductPictureWorker.KEY_FILE_PATH to photoPath,
+                    ProductPictureWorker.KEY_IMAGE_URL to imageUrl,
+                )
+            )
+            .setConstraints(networkConstraint)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        // Its own queue: a picture shouldn't wait behind Gemini, nor hold it up
+        workManager.enqueueUniqueWork("basil-picture-$productId", ExistingWorkPolicy.REPLACE, work)
+    }
+
     // Called on Undo: the stock entry is gone, so its pending fix has nothing to do.
     fun cancelStockEntryFix(stockId: String) {
         workManager.cancelUniqueWork(StockEntryFixWorker.uniqueName(stockId))

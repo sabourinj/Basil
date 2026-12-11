@@ -1,5 +1,9 @@
 package com.basil.grocyscanner.data.repository
 
+import com.basil.grocyscanner.data.remote.GrocyShoppingListNotesRequest
+import com.basil.grocyscanner.domain.model.ShoppingListNote
+import org.json.JSONObject
+import com.basil.grocyscanner.data.local.UnknownBarcodeLookup
 import android.util.Log
 import com.basil.grocyscanner.data.local.BasilSettings
 import com.basil.grocyscanner.data.local.SettingsDataStore
@@ -39,6 +43,7 @@ import com.basil.grocyscanner.domain.model.ScanEvent
 import com.basil.grocyscanner.domain.model.ScanMode
 import com.basil.grocyscanner.domain.model.ScanOutcome
 import com.basil.grocyscanner.domain.model.ShoppingListItem
+import com.basil.grocyscanner.domain.model.MealPlanIdeaOutcome
 import com.basil.grocyscanner.domain.model.StockAuditOutcome
 import com.basil.grocyscanner.domain.model.UNGROUPED_CATEGORY_ID
 import com.basil.grocyscanner.notifications.LowStockNotifier
@@ -55,6 +60,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.ResponseBody
 import retrofit2.HttpException
 import retrofit2.Response
@@ -74,6 +81,7 @@ class GrocyInventoryDataSource(
     private val locationsFlow = MutableStateFlow<List<InventoryLocationOption>>(emptyList())
     private val categoriesFlow = MutableStateFlow<List<InventoryCategoryOption>>(emptyList())
     private val shoppingListFlow = MutableStateFlow<List<ShoppingListItem>>(emptyList())
+    private val shoppingNotesFlow = MutableStateFlow<List<ShoppingListNote>>(emptyList())
     private val scanEventsFlow = MutableStateFlow<List<ScanEvent>>(emptyList())
 
     @Volatile
@@ -92,6 +100,8 @@ class GrocyInventoryDataSource(
     fun observeCategories(): Flow<List<InventoryCategoryOption>> = categoriesFlow.asStateFlow()
 
     fun observeShoppingList(): Flow<List<ShoppingListItem>> = shoppingListFlow.asStateFlow()
+
+    fun observeShoppingListNotes(): Flow<List<ShoppingListNote>> = shoppingNotesFlow.asStateFlow()
 
     fun observeRecentScanEvents(): Flow<List<ScanEvent>> = scanEventsFlow.asStateFlow()
 
@@ -251,22 +261,13 @@ class GrocyInventoryDataSource(
                 return Result.success(ScanOutcome.UnknownForRemove(cleanCode))
             }
 
-            val draft = if (settings.autoLookupUnknownBarcodes) {
-                lookupRepository.lookupBarcode(barcode = cleanCode)
-            } else {
-                val cat = ItemCategorizer.categorize(name = "")
-                NewItemDraft(
-                    barcode = cleanCode,
-                    name = "",
-                    category = cat.category,
-                    quantity = 1,
-                    unit = cat.suggestedUnit,
-                    lowStockThreshold = cat.suggestedThreshold,
-                    imageUrl = null,
-                    notes = "",
-                    categorizationReason = cat.reason,
-                    source = LookupSource.ManualEntry,
+            val draft = when (settings.unknownBarcodeLookup) {
+                UnknownBarcodeLookup.BASIL -> lookupRepository.lookupBarcode(barcode = cleanCode)
+                UnknownBarcodeLookup.GROCY -> grocyLookupDraft(api, cleanCode) ?: manualDraft(
+                    cleanCode,
+                    warning = "Grocy's barcode lookup didn't know it. Enter the details once and Basil will remember it.",
                 )
+                UnknownBarcodeLookup.OFF -> manualDraft(cleanCode)
             }
 
             val suggestedLoc = snapshot.locationOptions.firstOrNull()
@@ -291,6 +292,75 @@ class GrocyInventoryDataSource(
             Log.w(TAG, "Grocy scan error: ${e.message}")
             Result.failure(IllegalStateException(formatErrorMessage(e), e))
         }
+    }
+
+    /** A blank new product for [barcode], for the user to fill in. */
+    private fun manualDraft(barcode: String, warning: String? = null): NewItemDraft {
+        val cat = ItemCategorizer.categorize(name = "")
+        return NewItemDraft(
+            barcode = barcode,
+            name = "",
+            category = cat.category,
+            quantity = 1,
+            unit = cat.suggestedUnit,
+            lowStockThreshold = cat.suggestedThreshold,
+            imageUrl = null,
+            notes = "",
+            categorizationReason = cat.reason,
+            source = LookupSource.ManualEntry,
+            lookupWarning = warning,
+        )
+    }
+
+    /**
+     * Asks Grocy's barcode lookup plugin about [barcode] without adding anything: the
+     * name and picture fill the new product sheet. Null when it found nothing.
+     */
+    private suspend fun grocyLookupDraft(api: GrocyApi, barcode: String): NewItemDraft? {
+        val json = withContext(Dispatchers.IO) {
+            runCatching {
+                val resp = api.externalBarcodeLookup(barcode, add = false)
+                if (resp.isSuccessful) resp.body()?.string() else null
+            }.getOrNull()
+        } ?: return null
+        val found = runCatching { JSONObject(json) }.getOrNull() ?: return null
+        val name = found.optString("name").trim().takeIf { it.isNotEmpty() && it != "null" } ?: return null
+        val imageUrl = found.optString("__image_url").trim().takeIf { it.startsWith("http") }
+        val cat = ItemCategorizer.categorize(name = name)
+        return NewItemDraft(
+            barcode = barcode,
+            name = name,
+            category = cat.category,
+            quantity = 1,
+            unit = cat.suggestedUnit,
+            lowStockThreshold = cat.suggestedThreshold,
+            imageUrl = imageUrl,
+            notes = "",
+            categorizationReason = cat.reason,
+            source = LookupSource.Grocy,
+        )
+    }
+
+    /**
+     * The Scan screen's "Basil" lookup: Basil's own sources name [barcode], then the
+     * product goes in Grocy with that barcode and no stock, for the scan to buy. Null
+     * when no source knew it. The source's picture comes back for the caller to queue:
+     * downloading it here would keep the scan waiting.
+     */
+    suspend fun createProductFromBasilLookup(barcode: String): BasilLookupProduct? {
+        val cleanCode = barcode.trim().take(64)
+        val draft = lookupRepository.lookupBarcode(barcode = cleanCode)
+        if (draft.source == LookupSource.ManualEntry || draft.name.isBlank()) return null
+        val saved = saveItem(
+            barcode = cleanCode,
+            name = draft.name,
+            category = draft.category,
+            quantity = 0,
+            unit = draft.unit,
+            lowStockThreshold = draft.lowStockThreshold,
+            notes = draft.notes,
+        )
+        return if (saved.isSuccess) BasilLookupProduct(imageUrl = draft.imageUrl) else null
     }
 
     suspend fun saveItem(
@@ -727,6 +797,27 @@ class GrocyInventoryDataSource(
         }
     }
 
+    /** Replaces shopping list [listId]'s Notes in Grocy with [text]. */
+    suspend fun updateShoppingListNotes(listId: Int, text: String): Result<Unit> {
+        return try {
+            val settings = settingsStore.getCurrentSettings()
+            val api = createConfiguredClient(settings)
+            val html = ShoppingListNote.plainTextToHtml(text.take(5000))
+            syncMutex.withLock {
+                val resp = withContext(Dispatchers.IO) {
+                    api.updateShoppingListNotes(listId, GrocyShoppingListNotesRequest(description = html))
+                }
+                ensureSuccess(resp, "Failed to save the shopping list notes in Grocy")
+                fetchAndStoreSnapshotLocked(api, settings)
+            }
+            Result.success(Unit)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(formatErrorMessage(e), e))
+        }
+    }
+
     suspend fun updateShoppingListItem(
         item: ShoppingListItem,
         amount: Double,
@@ -977,20 +1068,88 @@ class GrocyInventoryDataSource(
     }
 
     /** Adds [note] to the meal planner on [day]. */
-    suspend fun addMealPlanNote(day: LocalDate, note: String): Result<Unit> {
+    /**
+     * Plans a meal idea on [day], in [sectionId] (null: no section), as a note titled
+     * [title]. Its [instructions] and [picture] (a JPEG) go in the meal plan's Instructions
+     * and Picture userfields, which Basil creates when it connects. On a Grocy without
+     * them the instructions go in the note instead and the picture is dropped.
+     */
+    suspend fun addMealPlanIdea(
+        day: LocalDate,
+        sectionId: Int?,
+        title: String,
+        instructions: String,
+        picture: ByteArray?,
+    ): Result<MealPlanIdeaOutcome> {
         return try {
             val settings = settingsStore.getCurrentSettings()
             val api = createConfiguredClient(settings)
             val outcome = withContext(Dispatchers.IO) {
-                readWriteOutcome(api.createMealPlanEntry(GrocyMealPlanNoteRequest(day = day.toString(), note = note)))
+                val fields = runCatching {
+                    api.getUserfieldDefinitions(listOf("entity=meal_plan")).map { it.name }.toSet()
+                }.getOrElse { emptySet() }
+                val hasInstructions = GrocyMapper.USERFIELD_MEAL_INSTRUCTIONS in fields
+                val hasPicture = GrocyMapper.USERFIELD_MEAL_PICTURE in fields
+
+                val note = if (hasInstructions || instructions.isBlank()) title else "$title\n\n$instructions"
+                val created = readWriteOutcome(
+                    api.createMealPlanEntry(GrocyMealPlanNoteRequest(day = day.toString(), note = note, sectionId = sectionId)),
+                    captureBody = true,
+                )
+                ensureWriteSuccess(created, "Failed to add to the meal plan")
+                val entryId = created.responseBodyText
+                    ?.let { runCatching { org.json.JSONObject(it).optInt("created_object_id", 0) }.getOrNull() }
+                    ?.takeIf { it > 0 }
+                    ?: return@withContext MealPlanIdeaOutcome(instructionsSaved = !hasInstructions, pictureSaved = false)
+
+                val values = mutableMapOf<String, Any?>()
+                if (hasInstructions && instructions.isNotBlank()) {
+                    values[GrocyMapper.USERFIELD_MEAL_INSTRUCTIONS] = instructions
+                }
+                if (hasPicture && picture != null) {
+                    uploadUserfile(api, picture, "jpg", "$title.jpg")?.let { values[GrocyMapper.USERFIELD_MEAL_PICTURE] = it }
+                }
+                if (values.isNotEmpty()) {
+                    val saved = readWriteOutcome(api.setUserfields("meal_plan", entryId, values))
+                    if (!saved.isSuccessful) {
+                        Log.w(TAG, "Meal plan userfields not saved: ${saved.errorMessage}")
+                        return@withContext MealPlanIdeaOutcome(instructionsSaved = !hasInstructions, pictureSaved = false)
+                    }
+                }
+                MealPlanIdeaOutcome(
+                    instructionsSaved = true,
+                    pictureSaved = GrocyMapper.USERFIELD_MEAL_PICTURE in values,
+                )
             }
-            ensureWriteSuccess(outcome, "Failed to add to the meal plan")
-            Result.success(Unit)
+            Result.success(outcome)
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
             Result.failure(IllegalStateException(formatErrorMessage(e), e))
         }
+    }
+
+    /**
+     * Puts [bytes] in Grocy's userfiles and returns the value an image or file userfield
+     * holds for it: the base64 stored name, an underscore, the base64 original name, as
+     * Grocy's own form saves it. The stored name is picked so its base64 has no "/" or
+     * "+", which would break the file's URL. Null if the upload fails.
+     */
+    private suspend fun uploadUserfile(api: GrocyApi, bytes: ByteArray, extension: String, originalName: String): String? {
+        val encoder = java.util.Base64.getEncoder()
+        fun b64(text: String) = encoder.encodeToString(text.toByteArray(Charsets.UTF_8))
+        var storedName: String
+        do {
+            storedName = "basil-" + java.util.UUID.randomUUID().toString().replace("-", "").take(12) + "." + extension
+        } while (b64(storedName).any { it == '/' || it == '+' })
+        val cleanOriginal = originalName.replace(Regex("[^A-Za-z0-9 ._-]"), "").trim().ifEmpty { storedName }
+        val body = bytes.toRequestBody("application/octet-stream".toMediaType())
+        val upload = readWriteOutcome(api.uploadFile("userfiles", b64(storedName), body))
+        if (!upload.isSuccessful) {
+            Log.w(TAG, "Picture upload failed: ${upload.errorMessage}")
+            return null
+        }
+        return b64(storedName) + "_" + b64(cleanOriginal)
     }
 
     /**
@@ -1063,43 +1222,6 @@ class GrocyInventoryDataSource(
         return Result.success(Unit)
     }
 
-    suspend fun sendLowStockDigestNow(): Result<Int> {
-        return try {
-            val snapshot = syncMutex.withLock {
-                fetchAndStoreSnapshotLocked()
-            }
-            val lowItems = snapshot.items.filter { it.isLowStock }.distinctBy { it.productKey }
-            if (lowItems.isNotEmpty()) {
-                lowStockNotifier.notifyLowStockSummary(lowItems)
-            }
-            Result.success(lowItems.size)
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (e: Exception) {
-            Result.failure(IllegalStateException(formatErrorMessage(e), e))
-        }
-    }
-
-    suspend fun sendExpiringSoonDigestNow(): Result<Int> {
-        return try {
-            val settings = settingsStore.getCurrentSettings()
-            val snapshot = syncMutex.withLock {
-                fetchAndStoreSnapshotLocked(existingSettings = settings)
-            }
-            val expiring = snapshot.items.filter {
-                com.basil.grocyscanner.domain.model.ExpirationHelper.isExpiringSoon(it, settings.expiringSoonDays)
-            }
-            if (expiring.isNotEmpty()) {
-                lowStockNotifier.notifyExpiringSoonSummary(expiring, settings.expiringSoonDays)
-            }
-            Result.success(expiring.size)
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (e: Exception) {
-            Result.failure(IllegalStateException(formatErrorMessage(e), e))
-        }
-    }
-
     private suspend fun fetchAndStoreSnapshotLocked(
         existingClient: GrocyApi? = null,
         existingSettings: BasilSettings? = null,
@@ -1170,6 +1292,7 @@ class GrocyInventoryDataSource(
                     locations = locations,
                     quantityUnits = units,
                     settings = settings,
+                    productGroups = groups,
                 )
 
                 GrocySnapshot(
@@ -1182,6 +1305,7 @@ class GrocyInventoryDataSource(
                     barcodesByProductId = barcodes.groupBy { it.productId },
                     productGroups = groups,
                     quantityUnits = units,
+                    shoppingListNotes = GrocyMapper.toShoppingListNotes(shoppingLists),
                 )
             }
         }
@@ -1189,6 +1313,7 @@ class GrocyInventoryDataSource(
         locationsFlow.value = snapshot.locationOptions
         categoriesFlow.value = snapshot.categoryOptions
         shoppingListFlow.value = snapshot.shoppingListItems
+        shoppingNotesFlow.value = snapshot.shoppingListNotes
         itemsFlow.value = snapshot.items
         return snapshot
     }

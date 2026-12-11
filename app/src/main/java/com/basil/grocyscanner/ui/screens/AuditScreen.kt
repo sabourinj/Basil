@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -123,7 +122,7 @@ fun AuditScreen(
                 session.deck.isEmpty() -> DoneView(
                     icon = Icons.Default.Inventory2,
                     title = "Nothing to audit",
-                    body = "Grocy has nothing in stock yet.",
+                    body = state.scope?.let { "Nothing is in stock in $it." } ?: "Grocy has nothing in stock yet.",
                     onDone = onClose,
                 )
                 session.isFinished && session.goneCount == 0 -> DoneView(
@@ -140,7 +139,12 @@ fun AuditScreen(
                     onUndo = onUndo,
                     onApply = onApply,
                 )
-                else -> SwipeView(session = session, onSwipe = onSwipe, onUndo = onUndo, onReview = { onReview(true) })
+                else -> SwipeView(
+                    session = session,
+                    auditScope = state.scope,
+                    onSwipe = onSwipe,
+                    onReview = { onReview(true) },
+                )
             }
         }
     }
@@ -151,26 +155,47 @@ fun AuditScreen(
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.SwipeView(
     session: StockAudit,
+    auditScope: String?,
     onSwipe: (gone: Boolean) -> Unit,
-    onUndo: () -> Unit,
     onReview: () -> Unit,
 ) {
     val current = session.current ?: return
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    // A new card for each item; Undo brings the last one back to the middle
+    // A new card for each item; "Back to last card" brings the last one back to the middle
     val offsetX = remember(current.id, session.position) { Animatable(0f) }
 
     // Progress and the running score
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "${session.position + 1} of ${session.deck.size}",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f),
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                "${session.position + 1} of ${session.deck.size}",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                auditScope ?: "All stock",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         ScoreChip(Icons.Default.Check, "${session.keptCount}", MaterialTheme.colorScheme.secondary)
         Spacer(modifier = Modifier.width(8.dp))
         ScoreChip(Icons.Default.Close, "${session.goneCount}", MaterialTheme.colorScheme.error)
+        // Up with the score, so the cards and buttons keep the rest of the screen.
+        // No undo: a card swiped gone by mistake is unticked in the review
+        if (session.goneCount > 0) {
+            TextButton(
+                onClick = onReview,
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                modifier = Modifier
+                    .padding(start = 4.dp)
+                    .testTag("audit_review"),
+            ) {
+                Text("Review ${session.goneCount} gone")
+            }
+        }
     }
     Spacer(modifier = Modifier.height(8.dp))
     LinearProgressIndicator(
@@ -283,24 +308,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SwipeView(
             }
         }
     }
-
     Spacer(modifier = Modifier.height(12.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TextButton(onClick = onUndo, enabled = session.position > 0, modifier = Modifier.testTag("audit_undo")) {
-            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Undo")
-        }
-        Spacer(modifier = Modifier.weight(1f))
-        if (session.goneCount > 0) {
-            TextButton(onClick = onReview, modifier = Modifier.testTag("audit_review")) {
-                Text("Review ${session.goneCount} gone")
-            }
-        }
-    }
 }
 
 @Composable

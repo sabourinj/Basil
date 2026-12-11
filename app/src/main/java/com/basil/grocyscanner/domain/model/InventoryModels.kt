@@ -39,6 +39,54 @@ data class InventoryLocationOption(
     val lowCount: Int = 0,
 )
 
+/** A Grocy shopping list's Notes, as Grocy keeps them: a bit of HTML (empty when none). */
+data class ShoppingListNote(
+    val listId: Int,
+    val listName: String,
+    val html: String,
+) {
+    /** The notes as plain text, for editing: paragraphs and line breaks become new lines. */
+    val plainText: String get() = htmlToPlainText(html)
+
+    val isEmpty: Boolean get() = plainText.isBlank()
+
+    companion object {
+        fun htmlToPlainText(html: String): String = html
+            // A <br> closing a paragraph (Grocy's blank line is <p><br></p>) is that paragraph's end
+            .replace(Regex("(?i)<br\\s*/?>\\s*</p>"), "</p>")
+            .replace(Regex("(?i)<br\\s*/?>"), "\n")
+            .replace(Regex("(?i)</(p|div|li|h[1-6])>"), "\n")
+            .replace(Regex("(?i)<li[^>]*>"), "• ")
+            .replace(Regex("<[^>]*>"), "")
+            .replace("&nbsp;", " ")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&amp;", "&")
+            .lines()
+            .joinToString("\n") { it.trimEnd() }
+            .trim()
+
+        /** Plain text back to the paragraphs Grocy's own editor writes, one per line. */
+        fun plainTextToHtml(text: String): String = text.trim()
+            .takeIf { it.isNotEmpty() }
+            ?.lines()
+            ?.joinToString("") { line ->
+                if (line.isBlank()) {
+                    "<p><br></p>"
+                } else {
+                    val escaped = line.trimEnd()
+                        .replace("&", "&amp;")
+                        .replace("<", "&lt;")
+                        .replace(">", "&gt;")
+                    "<p>$escaped</p>"
+                }
+            }
+            .orEmpty()
+    }
+}
+
 data class ShoppingListItem(
     val id: Int,
     val productId: Int? = null,
@@ -53,6 +101,8 @@ data class ShoppingListItem(
     val currentStock: Int? = null,
     val locationName: String? = null,
     val doNotBuy: Boolean = false,
+    // The product's group in Grocy; null for notes and ungrouped products
+    val productGroupName: String? = null,
 ) {
     val displayTitle: String
         get() = productName?.takeIf { it.isNotBlank() }
@@ -244,6 +294,7 @@ data class CategorizationResult(
 
 sealed interface LookupSource {
     data object LocalDatabase : LookupSource
+    data object Grocy : LookupSource
     data object OpenFoodFacts : LookupSource
     data object OpenProductsFacts : LookupSource
     data object UpcItemDb : LookupSource

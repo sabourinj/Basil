@@ -9,7 +9,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.util.Size
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
@@ -95,6 +94,7 @@ import kotlinx.coroutines.flow.Flow
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.hypot
+import com.basil.grocyscanner.ui.components.rememberBasilMessage
 
 /**
  * Whether this device scans with its camera instead of a hardware scanner.
@@ -118,6 +118,7 @@ private const val VIEWFINDER_TIMEOUT_MS = 30_000L
 @Composable
 fun rememberCameraPermission(onGranted: () -> Unit): () -> Unit {
     val context = LocalContext.current
+    val showMessage = rememberBasilMessage()
     val currentOnGranted by rememberUpdatedState(onGranted)
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -127,10 +128,10 @@ fun rememberCameraPermission(onGranted: () -> Unit): () -> Unit {
             val activity = context.findActivity()
             val canAskAgain = activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true
             if (canAskAgain) {
-                Toast.makeText(context, "Basil needs the camera to scan barcodes", Toast.LENGTH_LONG).show()
+                showMessage("Basil needs the camera to scan barcodes", true)
             } else {
                 // Refused for good: the only way back is the app's system settings
-                Toast.makeText(context, "Allow camera access in Basil's settings to scan", Toast.LENGTH_LONG).show()
+                showMessage("Allow camera access in Basil's settings to scan", true)
                 context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -358,6 +359,7 @@ private fun Barcode.is2D() = format == Barcode.FORMAT_QR_CODE || format == Barco
 @Composable
 fun CameraViewfinder(onResult: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val showMessage = rememberBasilMessage()
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnResult by rememberUpdatedState(onResult)
     var camera by remember { mutableStateOf<Camera?>(null) }
@@ -434,7 +436,7 @@ fun CameraViewfinder(onResult: (String) -> Unit, modifier: Modifier = Modifier) 
                     camera = it.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
                 }
             } catch (e: Exception) {
-                Toast.makeText(context, "Couldn't open the camera", Toast.LENGTH_SHORT).show()
+                showMessage("Couldn't open the camera", true)
             }
         }, mainExecutor)
 

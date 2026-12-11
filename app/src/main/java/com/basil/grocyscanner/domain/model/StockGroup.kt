@@ -46,5 +46,31 @@ data class StockGroup(
         /** Groups rows by product, keeping the order the first row of each product had. */
         fun of(items: List<InventoryItem>): List<StockGroup> =
             items.groupBy { it.productKey }.values.map { StockGroup(it) }
+
+        /**
+         * Products to offer while [query] is typed in the Stock search, best first: names
+         * starting with it, then names with a word starting with it, then names holding it
+         * anywhere, then products whose barcode starts with it. Each set is A-Z.
+         */
+        fun suggest(items: List<InventoryItem>, query: String, limit: Int = 6): List<StockGroup> {
+            val q = query.trim()
+            if (q.isEmpty()) return emptyList()
+            return of(items)
+                .mapNotNull { group ->
+                    val name = group.primary.name
+                    val at = name.indexOf(q, ignoreCase = true)
+                    val rank = when {
+                        at == 0 -> 0
+                        at > 0 && !name[at - 1].isLetterOrDigit() -> 1
+                        at > 0 -> 2
+                        group.rows.any { it.barcode?.startsWith(q) == true } -> 3
+                        else -> return@mapNotNull null
+                    }
+                    rank to group
+                }
+                .sortedWith(compareBy({ it.first }, { it.second.primary.name.lowercase() }))
+                .take(limit)
+                .map { it.second }
+        }
     }
 }

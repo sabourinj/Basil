@@ -1,5 +1,7 @@
 package com.basil.grocyscanner.viewmodel
 
+import com.basil.grocyscanner.data.repository.UnknownProductLookup
+import com.basil.grocyscanner.data.local.UnknownBarcodeLookup
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
@@ -33,6 +36,9 @@ enum class ScanSound { ERROR, SERVER_ERROR, PRINTED, UNDONE }
 
 // What a shopping-mode purchase did to the shopping list
 enum class ListStatus { CHECKED_OFF, REDUCED, NOT_ON_LIST }
+
+/** A product a scan just created with no picture from its source: Basil offers to take one. */
+data class PhotoPrompt(val productId: Int, val productName: String)
 
 data class PurchaseSheet(
     // Distinguishes one purchase's sheet from the next, even for the same product
@@ -57,9 +63,17 @@ class ScannerViewModel(
     private val api: GrocyApi,
     private val geminiApiKey: String?,
     private val enrichment: EnrichmentScheduler? = null,
-    private val geminiModelName: String = GeminiConfig.DEFAULT_MODEL
+    private val geminiModelName: String = GeminiConfig.DEFAULT_MODEL,
+    // Settings' "Look up unknown barcodes"; without it, Grocy's lookup as before
+    private val unknownProducts: UnknownProductLookup? = null,
 ) : ViewModel() {
     private val categoriesRequiringDate = listOf(3, 5, 8)
+
+    private val _photoPrompt = MutableStateFlow<PhotoPrompt?>(null)
+    val photoPrompt: StateFlow<PhotoPrompt?> = _photoPrompt.asStateFlow()
+
+    // The picture Basil's lookup found for the product it just created, until it's queued
+    private var lookupImageUrl: String? = null
     private var cachedGroups = listOf<GrocyProductGroup>()
     private var isProcessingAction = false
 
@@ -333,10 +347,9 @@ class ScannerViewModel(
             api.getProductByBarcode(barcode) to false
         } catch (e: HttpException) {
             if (e.code() != 400) throw e
-            try {
-                api.externalBarcodeLookup(barcode, true)
-            } catch (ex: Exception) {
-                Log.w("BasilDebug", "External lookup failed: ${ex.message}")
+            if (lookUpUnknownBarcode(barcode) == UnknownBarcodeLookup.OFF) {
+                flagShoppingScanError("Barcode not in Grocy", null, rearmAddOnFail)
+                return null
             }
             try {
                 api.getProductByBarcode(barcode) to true
@@ -503,6 +516,7 @@ class ScannerViewModel(
             )
             _state.value = AppState.ShoppingList(items = items, newlyAddedProductId = match?.product_id, sheet = sheet, addNextScan = armedForAdd())
             if (doNotBuy) playSound(ScanSound.ERROR)
+            if (isNew) pictureForNewProduct(product)
 
             if (workId != null && needsParent) watchEnrichment(workId, sheetId, product.id)
         } catch (e: HttpException) {
@@ -830,16 +844,21 @@ class ScannerViewModel(
                 return
             }
 
+            val lookup = unknownProducts?.unknownBarcodeLookup() ?: UnknownBarcodeLookup.GROCY
+            if (lookup == UnknownBarcodeLookup.OFF) {
+                showError("Barcode not in Grocy.\n(Looking up unknown barcodes is off in Settings.)")
+                return
+            }
             _state.value = AppState.Loading("Looking up externally...", showOff = true)
             var externalLookupError: String? = null
             try {
-                api.externalBarcodeLookup(barcode, true)
+                lookUpUnknownBarcode(barcode, lookup)
             } catch (ex: Exception) {
                 Log.w("BasilDebug", "External lookup failed: ${ex.message}")
                 if (ex is java.io.IOException) {
                     externalLookupError = "Network error during external lookup."
                 } else if (ex is HttpException) {
-                    externalLookupError = "OpenFoodFacts lookup failed (HTTP ${ex.code()})."
+                    externalLookupError = "Barcode lookup failed (HTTP ${ex.code()})."
                 }
             }
 
@@ -869,6 +888,7 @@ class ScannerViewModel(
         }
 
         currentProduct?.let { product ->
+            if (isNewlyAdded) pictureForNewProduct(product)
             if (isNewlyAdded && geminiApiKey != null) {
                 _state.value = AppState.Loading("Analyzing product...", showGemini = true)
                 estimateNewProductDetails(product)
@@ -884,6 +904,60 @@ class ScannerViewModel(
                 processFoundProduct(product, knownPrice, scanAmount, barcodeId, barcode)
             }
         }
+    }
+
+    /**
+     * Has whoever Settings picked look up [barcode], which Grocy doesn't know: Grocy's
+     * barcode lookup plugin or Basil's own sources, either of which creates the product
+     * in Grocy when it finds it. Returns the lookup used; OFF does nothing.
+     */
+    private suspend fun lookUpUnknownBarcode(
+        barcode: String,
+        lookup: UnknownBarcodeLookup? = null,
+    ): UnknownBarcodeLookup {
+        val which = lookup ?: unknownProducts?.unknownBarcodeLookup() ?: UnknownBarcodeLookup.GROCY
+        lookupImageUrl = null
+        when (which) {
+            UnknownBarcodeLookup.OFF -> Unit
+            UnknownBarcodeLookup.GROCY -> try {
+                api.externalBarcodeLookup(barcode, true)
+            } catch (ex: Exception) {
+                // Only the purchase scan reports why; it passes the lookup in and catches
+                if (lookup != null) throw ex
+                Log.w("BasilDebug", "External lookup failed: ${ex.message}")
+            }
+            UnknownBarcodeLookup.BASIL -> {
+                val created = unknownProducts?.createProductFromBasilLookup(barcode)
+                lookupImageUrl = created?.imageUrl
+                Log.d("BasilDebug", "Basil lookup for $barcode created a product: ${created != null}")
+            }
+        }
+        return which
+    }
+
+    /**
+     * A scan just created [product]. Grocy's own lookup already stored any picture its
+     * source had; Basil's lookup hands back a link, which the background queue fetches.
+     * With no picture from anywhere, the Scan screen offers to take one.
+     */
+    private fun pictureForNewProduct(product: ProductDetails) {
+        val sourcePicture = lookupImageUrl.also { lookupImageUrl = null }
+        if (!product.picture_file_name.isNullOrBlank()) return
+        if (sourcePicture != null && enrichment != null) {
+            enrichment.enqueueProductPicture(product.id, imageUrl = sourcePicture)
+            return
+        }
+        if (enrichment != null) _photoPrompt.value = PhotoPrompt(product.id, product.name)
+    }
+
+    /** The photo for [prompt] is saved at [photoPath]: the background queue sends it to Grocy. */
+    fun onProductPhotoTaken(prompt: PhotoPrompt, photoPath: String) {
+        _photoPrompt.value = null
+        enrichment?.enqueueProductPicture(prompt.productId, photoPath = photoPath)
+    }
+
+    fun dismissPhotoPrompt() {
+        _photoPrompt.value = null
     }
 
     private suspend fun fetchBarcodeDetails(barcode: String): BarcodeDetails? {
