@@ -1,52 +1,18 @@
 package com.basil.grocyscanner.bazel.domain.model
 
-enum class LocationZone(
-    val displayName: String,
-    val shortLabel: String,
-    val description: String,
-) {
-    HOUSE_GROCERIES(
-        displayName = "House · Groceries",
-        shortLabel = "House",
-        description = "Kitchen pantry, fridge & household staples",
-    ),
-    WORKSHOP_BATTERIES(
-        displayName = "Workshop · Batteries",
-        shortLabel = "Workshop",
-        description = "Bench cells, coin cells & power tool packs",
-    ),
-}
-
 enum class ItemCategory(
     val displayName: String,
-    val zone: LocationZone,
     val defaultUnit: String,
     val defaultLowThreshold: Int,
 ) {
-    // House · Groceries
-    PANTRY("Pantry & Dry Goods", LocationZone.HOUSE_GROCERIES, "item", 2),
-    DAIRY_EGGS("Dairy & Eggs", LocationZone.HOUSE_GROCERIES, "item", 1),
-    PRODUCE("Fresh Produce", LocationZone.HOUSE_GROCERIES, "item", 2),
-    BEVERAGES("Beverages", LocationZone.HOUSE_GROCERIES, "bottle", 2),
-    SNACKS("Snacks & Bars", LocationZone.HOUSE_GROCERIES, "pack", 2),
-    FROZEN("Frozen", LocationZone.HOUSE_GROCERIES, "box", 1),
-    CONDIMENTS("Condiments & Spices", LocationZone.HOUSE_GROCERIES, "jar", 1),
-    OTHER_GROCERY("Other Groceries", LocationZone.HOUSE_GROCERIES, "item", 2),
-
-    // Workshop · Batteries
-    AA_CELLS("AA Batteries", LocationZone.WORKSHOP_BATTERIES, "cells", 4),
-    AAA_CELLS("AAA Batteries", LocationZone.WORKSHOP_BATTERIES, "cells", 4),
-    NINE_VOLT("9V Batteries", LocationZone.WORKSHOP_BATTERIES, "cells", 2),
-    COIN_BUTTON("Coin & Button Cells", LocationZone.WORKSHOP_BATTERIES, "cells", 2),
-    LITHIUM_ION("18650 / Li-Ion Cells", LocationZone.WORKSHOP_BATTERIES, "cells", 2),
-    C_D_CELLS("C & D Cells", LocationZone.WORKSHOP_BATTERIES, "cells", 2),
-    TOOL_PACKS("Power Tool Packs", LocationZone.WORKSHOP_BATTERIES, "packs", 1),
-    OTHER_BATTERY("Other Batteries", LocationZone.WORKSHOP_BATTERIES, "cells", 2);
-
-    companion object {
-        fun forZone(zone: LocationZone): List<ItemCategory> =
-            entries.filter { it.zone == zone }
-    }
+    PANTRY("Pantry & Dry Goods", "item", 2),
+    DAIRY_EGGS("Dairy & Eggs", "item", 1),
+    PRODUCE("Fresh Produce", "item", 2),
+    BEVERAGES("Beverages", "bottle", 2),
+    SNACKS("Snacks & Bars", "pack", 2),
+    FROZEN("Frozen", "box", 1),
+    CONDIMENTS("Condiments & Spices", "jar", 1),
+    OTHER_GROCERY("Other Groceries", "item", 2),
 }
 
 enum class ScanMode(val label: String) {
@@ -56,10 +22,12 @@ enum class ScanMode(val label: String) {
 
 const val UNGROUPED_CATEGORY_ID = "__ungrouped__"
 
+/** Shown where an item or event has no Grocy location attached. */
+const val NO_LOCATION_LABEL = "No location"
+
 data class InventoryCategoryOption(
     val id: String,
     val name: String,
-    val zoneHint: LocationZone? = null,
     val itemCount: Int = 0,
 )
 
@@ -69,7 +37,6 @@ data class InventoryLocationOption(
     val description: String = "",
     val itemCount: Int = 0,
     val lowCount: Int = 0,
-    val zoneHint: LocationZone = LocationZone.HOUSE_GROCERIES,
 )
 
 data class ShoppingListItem(
@@ -109,7 +76,6 @@ data class InventoryItem(
     val barcode: String? = null,
     val name: String,
     val brand: String = "",
-    val zone: LocationZone,
     val category: ItemCategory,
     val quantity: Int,
     val unit: String,
@@ -123,12 +89,21 @@ data class InventoryItem(
     val autoCategorizedReason: String = "",
     val doNotBuy: Boolean = false,
     val bestBeforeDate: String? = null,
+    /** Purchase date of the stock entry that [bestBeforeDate] came from, when Grocy reports it. */
+    val purchasedDate: String? = null,
+    /** How much of [quantity] Grocy has marked opened. */
+    val openedQuantity: Int = 0,
+    /** The product's stock across every location; -1 when only this row is known. */
+    val productQuantity: Int = -1,
+    /** The stock unit's own names, for showing a total that isn't this row's [quantity]. */
+    val unitSingular: String = "",
+    val unitPlural: String = "",
     val lastScannedAt: Long = System.currentTimeMillis(),
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
 ) {
     val effectiveLocationName: String
-        get() = locationName?.takeIf { it.isNotBlank() } ?: zone.shortLabel
+        get() = locationName?.takeIf { it.isNotBlank() } ?: NO_LOCATION_LABEL
 
     val effectiveCategoryName: String
         get() = productGroupName?.takeIf { it.isNotBlank() } ?: category.displayName
@@ -139,8 +114,20 @@ data class InventoryItem(
     val isOutOfStock: Boolean
         get() = quantity <= 0
 
+    /** Grocy's min stock is for the product, so a product split across locations is judged on its total. */
     val isLowStock: Boolean
-        get() = lowStockThreshold > 0 && quantity <= lowStockThreshold
+        get() = lowStockThreshold > 0 && (if (productQuantity >= 0) productQuantity else quantity) <= lowStockThreshold
+
+    /** Grocy's product id: rows for other locations carry it before an "@". */
+    val productKey: String
+        get() = id.substringBefore('@')
+
+    fun unitFor(amount: Int): String = when {
+        amount == 1 && unitSingular.isNotBlank() -> unitSingular
+        amount != 1 && unitPlural.isNotBlank() -> unitPlural
+        unitSingular.isNotBlank() -> unitSingular
+        else -> unit
+    }
 }
 
 object ExpirationHelper {
@@ -235,16 +222,14 @@ data class ScanEvent(
     val barcode: String?,
     val delta: Int,
     val resultingQuantity: Int,
-    val zone: LocationZone,
     val timestamp: Long,
     val locationName: String? = null,
 ) {
     val effectiveLocationName: String
-        get() = locationName?.takeIf { it.isNotBlank() } ?: zone.shortLabel
+        get() = locationName?.takeIf { it.isNotBlank() } ?: NO_LOCATION_LABEL
 }
 
 data class CategorizationResult(
-    val zone: LocationZone,
     val category: ItemCategory,
     val suggestedUnit: String,
     val suggestedThreshold: Int,
@@ -263,7 +248,6 @@ data class NewItemDraft(
     val barcode: String?,
     val name: String,
     val brand: String,
-    val zone: LocationZone,
     val category: ItemCategory,
     val quantity: Int,
     val unit: String,

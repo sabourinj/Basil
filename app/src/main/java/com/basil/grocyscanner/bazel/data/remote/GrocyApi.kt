@@ -25,6 +25,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -95,6 +96,9 @@ data class GrocyLocationStockEntryDto(
     @Json(name = "location_id") val locationId: Int? = null,
     @Json(name = "stock_id") val stockId: String? = null,
     @Json(name = "best_before_date") val bestBeforeDate: String? = null,
+    @Json(name = "purchased_date") val purchasedDate: String? = null,
+    // 1 once opened in Grocy
+    val open: Int? = null,
 )
 
 data class GrocyStockProductDetailsDto(
@@ -166,6 +170,44 @@ data class GrocyCreateBarcodeRequest(
 
 data class GrocyCreatedObjectResponse(
     @Json(name = "created_object_id") val createdObjectId: Int? = null,
+)
+
+// Meal planner: one entry is a recipe, a product or a note on a day
+data class GrocyMealPlanEntryDto(
+    val id: Int = 0,
+    val day: String = "",
+    val type: String? = null,
+    @Json(name = "recipe_id") val recipeId: Int? = null,
+    @Json(name = "recipe_servings") val recipeServings: Double? = null,
+    val note: String? = null,
+    @Json(name = "product_id") val productId: Int? = null,
+    @Json(name = "product_amount") val productAmount: Double? = null,
+    @Json(name = "product_qu_id") val productQuId: Int? = null,
+    @Json(name = "section_id") val sectionId: Int? = null,
+    val done: Int? = null,
+)
+
+data class GrocyMealPlanSectionDto(
+    val id: Int = 0,
+    // Grocy leaves some blank, e.g. its built-in sections and meal plan helper recipes
+    val name: String? = null,
+    @Json(name = "sort_number") val sortNumber: Int? = null,
+    @Json(name = "time_info") val timeInfo: String? = null,
+)
+
+data class GrocyRecipeDto(
+    val id: Int = 0,
+    // Grocy leaves some blank, e.g. its built-in sections and meal plan helper recipes
+    val name: String? = null,
+    @Json(name = "picture_file_name") val pictureFileName: String? = null,
+    @Json(name = "base_servings") val baseServings: Double? = null,
+    val type: String? = null,
+)
+
+data class GrocyRecipeFulfillmentDto(
+    @Json(name = "recipe_id") val recipeId: Int = 0,
+    @Json(name = "need_fulfilled") val needFulfilled: Int? = null,
+    @Json(name = "missing_products_count") val missingProductsCount: Int? = null,
 )
 
 data class GrocyShoppingListDto(
@@ -290,6 +332,19 @@ interface GrocyApi {
         @Path("productId") productId: Int,
         @Body body: GrocyStockTransferRequest,
     ): Response<ResponseBody>
+
+    // Grocy filters, e.g. "day>=2026-12-07"
+    @GET("api/objects/meal_plan")
+    suspend fun getMealPlan(@Query("query[]") filters: List<String>): List<GrocyMealPlanEntryDto>
+
+    @GET("api/objects/meal_plan_sections")
+    suspend fun getMealPlanSections(): List<GrocyMealPlanSectionDto>
+
+    @GET("api/objects/recipes")
+    suspend fun getRecipes(): List<GrocyRecipeDto>
+
+    @GET("api/recipes/fulfillment")
+    suspend fun getRecipesFulfillment(): List<GrocyRecipeFulfillmentDto>
 
     @GET("api/objects/shopping_list")
     suspend fun getShoppingList(): List<GrocyShoppingListItemDto>

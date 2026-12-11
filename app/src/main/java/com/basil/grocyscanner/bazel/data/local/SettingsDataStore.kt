@@ -23,8 +23,6 @@ data class BazelSettings(
     val notificationsEnabled: Boolean = true,
     val expiringAlertsEnabled: Boolean = true,
     val expiringSoonDays: Int = 5,
-    val defaultGroceryThreshold: Int = 2,
-    val defaultBatteryThreshold: Int = 4,
     val autoLookupUnknownBarcodes: Boolean = true,
     val backendMode: DatabaseBackendMode = DatabaseBackendMode.GROCY,
     val grocyServerUrl: String = "",
@@ -39,8 +37,6 @@ class SettingsDataStore(private val context: Context) {
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val EXPIRING_ALERTS_ENABLED = booleanPreferencesKey("expiring_alerts_enabled")
         val EXPIRING_SOON_DAYS = intPreferencesKey("expiring_soon_days")
-        val DEFAULT_GROCERY_THRESHOLD = intPreferencesKey("default_grocery_threshold")
-        val DEFAULT_BATTERY_THRESHOLD = intPreferencesKey("default_battery_threshold")
         val AUTO_LOOKUP_UNKNOWN = booleanPreferencesKey("auto_lookup_unknown")
         val BACKEND_MODE = stringPreferencesKey("database_backend_mode")
         val GROCY_SERVER_URL = stringPreferencesKey("grocy_server_url")
@@ -55,8 +51,6 @@ class SettingsDataStore(private val context: Context) {
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             expiringAlertsEnabled = prefs[Keys.EXPIRING_ALERTS_ENABLED] ?: true,
             expiringSoonDays = (prefs[Keys.EXPIRING_SOON_DAYS] ?: 5).coerceIn(1, 30),
-            defaultGroceryThreshold = prefs[Keys.DEFAULT_GROCERY_THRESHOLD] ?: 2,
-            defaultBatteryThreshold = prefs[Keys.DEFAULT_BATTERY_THRESHOLD] ?: 4,
             autoLookupUnknownBarcodes = prefs[Keys.AUTO_LOOKUP_UNKNOWN] ?: true,
             backendMode = DatabaseBackendMode.GROCY,
             grocyServerUrl = serverUrl,
@@ -76,14 +70,6 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setExpiringSoonDays(days: Int) {
         context.bazelSettingsStore.edit { it[Keys.EXPIRING_SOON_DAYS] = days.coerceIn(1, 30) }
-    }
-
-    suspend fun setDefaultGroceryThreshold(threshold: Int) {
-        context.bazelSettingsStore.edit { it[Keys.DEFAULT_GROCERY_THRESHOLD] = threshold.coerceIn(1, 50) }
-    }
-
-    suspend fun setDefaultBatteryThreshold(threshold: Int) {
-        context.bazelSettingsStore.edit { it[Keys.DEFAULT_BATTERY_THRESHOLD] = threshold.coerceIn(1, 50) }
     }
 
     suspend fun setAutoLookupUnknown(enabled: Boolean) {

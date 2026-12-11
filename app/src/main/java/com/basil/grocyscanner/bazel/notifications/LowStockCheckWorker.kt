@@ -95,7 +95,7 @@ class LowStockCheckWorker(
     private suspend fun dispatchAlerts(items: List<InventoryItem>, settings: BazelSettings) {
         val notifier = LowStockNotifier(applicationContext)
         if (settings.notificationsEnabled) {
-            val lowItems = items.filter { it.isLowStock }
+            val lowItems = items.filter { it.isLowStock }.distinctBy { it.productKey }
             if (lowItems.isNotEmpty()) {
                 notifier.notifyLowStockSummary(lowItems)
             }

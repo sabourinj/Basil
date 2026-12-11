@@ -242,407 +242,80 @@ fun RowScope.ModeButton(title: String, isSelected: Boolean, large: Boolean = fal
     }
 }
 
-/** A Settings row with a label and an on/off switch, styled like Enable Gemini AI. */
+/** Open source licenses, generated at build time by the AboutLibraries plugin. */
 @Composable
-private fun SettingsSwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(0.8f),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
+    Dialog(
+        onDismissRequest = { onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Text(label, style = MaterialTheme.typography.titleMedium, color = Color.White)
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = DeepPurple, checkedTrackColor = Color.LightGray)
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SettingsScreen(
-    isAiEnabled: Boolean,
-    onToggleAi: (Boolean) -> Unit,
-    geminiModel: String,
-    onGeminiModelChange: (String) -> Unit,
-    loadGeminiModels: suspend () -> List<GeminiModelOption>,
-    resetDurationSeconds: Int,
-    onResetDurationChange: (Int) -> Unit,
-    isSoundEnabled: Boolean,
-    onToggleSound: (Boolean) -> Unit,
-    isVibrationEnabled: Boolean,
-    onToggleVibration: (Boolean) -> Unit,
-    // Null hides the switch (hardware scanner devices)
-    isVolumeScanEnabled: Boolean?,
-    onToggleVolumeScan: (Boolean) -> Unit,
-    screenOrientation: ScreenOrientation,
-    onScreenOrientationChange: (ScreenOrientation) -> Unit,
-    // Device location: null id is "Item defaults"; the name is what was saved, for
-    // showing a location that has since been deleted in Grocy
-    deviceLocationId: Int? = null,
-    deviceLocationName: String? = null,
-    onDeviceLocationChange: (GrocyLocation?) -> Unit = {},
-    viewModel: ScannerViewModel,
-    onStartBatchMove: (Int, String) -> Unit,
-    // Basil is Android's Home app (kiosk); offers the way back out
-    isDefaultHome: Boolean = false,
-    onOpenAndroidSettings: () -> Unit = {},
-    onChangeHomeApp: () -> Unit = {},
-    onLogout: () -> Unit,
-    onNavigateBack: () -> Unit
-) {
-    var showCreditsDialog by remember { mutableStateOf(false) }
-    var showBatchModal by remember { mutableStateOf(false) }
-    var showModelPicker by remember { mutableStateOf(false) }
-    var showDeviceLocationPicker by remember { mutableStateOf(false) }
-    val scrollState = rememberScrollState()
-    val locations by viewModel.locations.collectAsState()
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.Bold) },
-                navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkerHeaderPurple, titleContentColor = Color.White)
-            )
-        },
-        containerColor = DeepPurple
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(scrollState)
-                .padding(16.dp)
-                // A readable column in the middle on tablets and landscape screens
-                .wrapContentWidth()
-                .widthIn(max = 600.dp)
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Top
+        Surface(
+            modifier = Modifier.fillMaxSize(0.8f),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.LightGray
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
-            Image(painter = painterResource(id = R.drawable.basil_logo), contentDescription = "Basil Logo", modifier = Modifier.size(80.dp))
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(text = "Basil", style = MaterialTheme.typography.headlineLarge, color = Color.White, fontWeight = FontWeight.Bold)
-            Text(text = "v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, color = Color.LightGray)
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Settings Group 1: Behavior
-            //Text("App Behavior", style = MaterialTheme.typography.labelLarge, color = SuccessGreen, modifier = Modifier.fillMaxWidth(0.8f))
-            //Spacer(modifier = Modifier.height(8.dp))
-            
-            Row(
-                modifier = Modifier.fillMaxWidth(0.8f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Enable Gemini AI", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                Switch(
-                    checked = isAiEnabled,
-                    onCheckedChange = { onToggleAi(it) },
-                    colors = SwitchDefaults.colors(checkedThumbColor = DeepPurple, checkedTrackColor = Color.LightGray)
-                )
-            }
-
-            if (isAiEnabled) {
-                Spacer(modifier = Modifier.height(8.dp))
+            Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth(0.8f)
-                        .clickable { showModelPicker = true }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Gemini Model", style = MaterialTheme.typography.titleMedium, color = Color.White)
                     Text(
-                        text = modelLabel(geminiModel),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = SuccessGreen,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 16.dp)
+                        text = "Open Source Licenses",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.Black
                     )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            SettingsSwitchRow("Sounds", isSoundEnabled, onToggleSound)
-            Spacer(modifier = Modifier.height(8.dp))
-            SettingsSwitchRow("Vibration", isVibrationEnabled, onToggleVibration)
-            isVolumeScanEnabled?.let {
-                Spacer(modifier = Modifier.height(8.dp))
-                SettingsSwitchRow("Volume Buttons Scan", it, onToggleVolumeScan)
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            // Where this device's purchases go
-            val deviceLocation = deviceLocationId?.let { id -> locations.find { it.id == id } }
-            val locationMissing = deviceLocationId != null && deviceLocation == null && locations.isNotEmpty()
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth(0.8f)
-                    .clickable { showDeviceLocationPicker = true }
-                    .padding(vertical = 8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Device Location", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                    Text(
-                        text = when {
-                            deviceLocationId == null -> "Item defaults"
-                            deviceLocation != null -> deviceLocation.name
-                            else -> deviceLocationName ?: "Item defaults"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (locationMissing) ErrorRed else SuccessGreen,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 16.dp)
-                    )
-                }
-                if (locationMissing) {
-                    Text(
-                        "No longer in Grocy; using item defaults",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ErrorRed
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Column(modifier = Modifier.fillMaxWidth(0.8f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Auto-Reset Delay", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                    Text("${resetDurationSeconds}s", style = MaterialTheme.typography.titleMedium, color = SuccessGreen, fontWeight = FontWeight.Bold)
-                }
-                Slider(
-                    value = resetDurationSeconds.toFloat(),
-                    onValueChange = { onResetDurationChange(it.toInt()) },
-                    valueRange = 2f..10f,
-                    steps = 7,
-                    colors = SliderDefaults.colors(
-                        thumbColor = SuccessGreen,
-                        activeTrackColor = SuccessGreen,
-                        inactiveTrackColor = Color.Gray
-                    )
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Column(modifier = Modifier.fillMaxWidth(0.8f)) {
-                Text("Screen Orientation", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ScreenOrientation.entries.forEach { option ->
-                        ModeButton(option.label, option == screenOrientation) { onScreenOrientationChange(option) }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-            HorizontalDivider(color = Color.Gray.copy(alpha = 0.3f), modifier = Modifier.fillMaxWidth(0.8f))
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Settings Group 2: Advanced Tools
-            Text("Advanced Tools", style = MaterialTheme.typography.labelLarge, color = SuccessGreen, modifier = Modifier.fillMaxWidth(0.8f))
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Button(
-                onClick = { showBatchModal = true },
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = DeepPurple),
-                modifier = Modifier.fillMaxWidth(0.8f).height(56.dp)
-            ) {
-                Icon(imageVector = Icons.Default.MoveDown, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(12.dp))
-                Text("Transfer Mode", fontWeight = FontWeight.Bold)
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // The way out to the rest of Android, which matters when Basil is the Home app
-            OutlinedButton(
-                onClick = onOpenAndroidSettings,
-                border = BorderStroke(1.dp, Color.LightGray),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                modifier = Modifier.fillMaxWidth(0.8f).height(56.dp)
-            ) {
-                Icon(imageVector = Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(12.dp))
-                Text("Android Settings", fontWeight = FontWeight.Bold)
-            }
-
-            if (isDefaultHome) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    "Basil is this device's Home app, so it opens on startup and when Home is pressed.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.LightGray,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(0.8f)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onChangeHomeApp,
-                    border = BorderStroke(1.dp, Color.LightGray),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    modifier = Modifier.fillMaxWidth(0.8f).height(56.dp)
-                ) {
-                    Icon(imageVector = Icons.Filled.Home, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text("Change Home App", fontWeight = FontWeight.Bold)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(48.dp))
-
-            // Settings Group 3: Account
-            Button(
-                onClick = onLogout,
-                colors = ButtonDefaults.buttonColors(containerColor = ErrorRed, contentColor = Color.White),
-                modifier = Modifier.fillMaxWidth(0.8f)
-            ) {
-                Text("Logout / Disconnect", fontWeight = FontWeight.Bold)
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = "Developed with ❤️ in Massachusetts\nby Justin Sabourin",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.Gray,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-            TextButton(onClick = { showCreditsDialog = true }) { Text("Open Source Licenses", color = Color.Gray) }
-            Spacer(modifier = Modifier.height(32.dp))
-        }
-    }
-
-    if (showDeviceLocationPicker) {
-        DeviceLocationPicker(
-            locations = locations,
-            currentId = deviceLocationId,
-            onPick = { location ->
-                showDeviceLocationPicker = false
-                onDeviceLocationChange(location)
-            },
-            onDismiss = { showDeviceLocationPicker = false }
-        )
-    }
-
-    if (showBatchModal) {
-        BatchMoveModal(
-            locations = locations,
-            onConfirm = { locId, locName ->
-                showBatchModal = false
-                onStartBatchMove(locId, locName)
-            },
-            onDismiss = { showBatchModal = false }
-        )
-    }
-
-    if (showModelPicker) {
-        GeminiModelPicker(
-            current = geminiModel,
-            loadModels = loadGeminiModels,
-            onSelect = { model ->
-                showModelPicker = false
-                if (model != geminiModel) onGeminiModelChange(model)
-            },
-            onDismiss = { showModelPicker = false }
-        )
-    }
-
-    if (showCreditsDialog) {
-        Dialog(
-            onDismissRequest = { showCreditsDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxSize(0.8f),
-                shape = RoundedCornerShape(16.dp),
-                color = Color.LightGray
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Open Source Licenses",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = Color.Black
+                    IconButton(onClick = { onDismiss() }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close Credits",
+                            tint = Color.Black
                         )
-                        IconButton(onClick = { showCreditsDialog = false }) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Close Credits",
-                                tint = Color.Black
-                            )
-                        }
                     }
+                }
 
-                    // Generated at build time by the AboutLibraries plugin from Basil's
-                    // dependencies; the hand-kept list only covers a build without it
-                    val context = LocalContext.current
-                    val credits = remember(context) {
-                        val generated = try {
-                            Libs.Builder().withContext(context).build().libraries
-                        } catch (_: Exception) {
-                            emptyList()
-                        }
-                        if (generated.isEmpty()) {
-                            FALLBACK_CREDITS
-                        } else {
-                            generated
-                                .map { lib ->
-                                    Credit(
-                                        // Some Google libraries are named only "common" or "image":
-                                        // show their full ID so it's clear what they are
-                                        name = if (lib.name == lib.uniqueId.substringAfter(':')) lib.uniqueId else lib.name,
-                                        license = lib.licenses.joinToString { it.name }.ifBlank { "License not listed" },
-                                        version = lib.artifactVersion
-                                    )
-                                }
-                                .distinctBy { it.name to it.version }
-                                .sortedBy { it.name.lowercase() }
-                        }
+                // Generated at build time by the AboutLibraries plugin from Basil's
+                // dependencies; the hand-kept list only covers a build without it
+                val context = LocalContext.current
+                val credits = remember(context) {
+                    val generated = try {
+                        Libs.Builder().withContext(context).build().libraries
+                    } catch (_: Exception) {
+                        emptyList()
                     }
-
-                    // The dialog's own title already heads this list
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp)
-                    ) {
-                        items(credits) { credit ->
-                            Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                                Text(credit.name, fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 14.sp)
-                                Text(
-                                    listOfNotNull(credit.license, credit.version).joinToString(" · "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.DarkGray
+                    if (generated.isEmpty()) {
+                        FALLBACK_CREDITS
+                    } else {
+                        generated
+                            .map { lib ->
+                                Credit(
+                                    // Some Google libraries are named only "common" or "image":
+                                    // show their full ID so it's clear what they are
+                                    name = if (lib.name == lib.uniqueId.substringAfter(':')) lib.uniqueId else lib.name,
+                                    license = lib.licenses.joinToString { it.name }.ifBlank { "License not listed" },
+                                    version = lib.artifactVersion
                                 )
                             }
+                            .distinctBy { it.name to it.version }
+                            .sortedBy { it.name.lowercase() }
+                    }
+                }
+
+                // The dialog's own title already heads this list
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp)
+                ) {
+                    items(credits) { credit ->
+                        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                            Text(credit.name, fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 14.sp)
+                            Text(
+                                listOfNotNull(credit.license, credit.version).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.DarkGray
+                            )
                         }
                     }
                 }
@@ -807,11 +480,13 @@ private val FALLBACK_CREDITS = listOf(
     Credit("AndroidX Security", "Apache 2.0"),
     Credit("CameraX", "Apache 2.0"),
     Credit("Coil", "Apache 2.0"),
+    Credit("DataStore", "Apache 2.0"),
     Credit("Google Gemini AI", "Apache 2.0"),
     Credit("Gson", "Apache 2.0"),
     Credit("Jetpack Compose", "Apache 2.0"),
     Credit("Kotlin Coroutines", "Apache 2.0"),
     Credit("Material Design 3", "Apache 2.0"),
+    Credit("Moshi", "Apache 2.0"),
     Credit("ML Kit Barcode Scanning", "ML Kit Terms of Service"),
     Credit("OkHttp", "Apache 2.0"),
     Credit("Retrofit", "Apache 2.0"),

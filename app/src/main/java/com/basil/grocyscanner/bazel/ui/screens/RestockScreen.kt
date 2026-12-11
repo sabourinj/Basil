@@ -147,71 +147,6 @@ fun RestockScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "restock_header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Shop",
-                            style = MaterialTheme.typography.headlineMedium,
-                        )
-                        val lowCount = uiState.lowStockItems.size
-                        val expiringCount = uiState.expiringSoonItems.size
-                        val subtitle = buildList {
-                            if (isGrocy) add("$remainingShoppingCount to buy")
-                            add("$lowCount low stock")
-                            if (expiringCount > 0) add("$expiringCount expiring soon")
-                        }.joinToString(" • ")
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (isGrocy) {
-                            IconButton(
-                                onClick = onRefreshBackend,
-                                enabled = !uiState.isRefreshingBackend,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("restock_grocy_refresh_button"),
-                            ) {
-                                if (uiState.isRefreshingBackend) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.Refresh,
-                                        contentDescription = "Sync shopping list from Grocy",
-                                    )
-                                }
-                            }
-                        }
-                        if (hasNotificationPermission) {
-                            OutlinedButton(
-                                onClick = onTriggerNotificationNow,
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("restock_notify_now_button"),
-                            ) {
-                                Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Notify")
-                            }
-                        }
-                    }
-                }
-            }
-
             if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 item(key = "notification_permission_card") {
                     Card(
@@ -756,7 +691,7 @@ private fun AddShoppingListItemDialog(
                     value = note,
                     onValueChange = { note = it },
                     label = { Text("Item or Note") },
-                    placeholder = { Text("e.g., Paper towels or AA batteries") },
+                    placeholder = { Text("e.g., Paper towels or olive oil") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(

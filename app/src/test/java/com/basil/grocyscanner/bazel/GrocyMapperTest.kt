@@ -23,7 +23,6 @@ import com.basil.grocyscanner.bazel.domain.model.InventoryCategoryOption
 import com.basil.grocyscanner.bazel.domain.model.InventoryItem
 import com.basil.grocyscanner.bazel.domain.model.InventoryLocationOption
 import com.basil.grocyscanner.bazel.domain.model.ItemCategory
-import com.basil.grocyscanner.bazel.domain.model.LocationZone
 import com.basil.grocyscanner.bazel.domain.model.SmartOptionRanker
 import okhttp3.Call
 import okhttp3.Connection
@@ -72,15 +71,15 @@ class GrocyMapperTest {
     fun mapper_mapsGrocyProductsStockLocationsAndThresholds() {
         val locations = listOf(
             GrocyLocationDto(id = 1, name = "House Pantry"),
-            GrocyLocationDto(id = 2, name = "Workshop Bench"),
+            GrocyLocationDto(id = 2, name = "Top Shelf"),
         )
         val groups = listOf(
             GrocyProductGroupDto(id = 10, name = "Dairy & Eggs"),
-            GrocyProductGroupDto(id = 11, name = "AA Batteries"),
+            GrocyProductGroupDto(id = 11, name = "Pantry & Dry Goods"),
         )
         val units = listOf(
             GrocyQuantityUnitDto(id = 1, name = "carton", namePlural = "cartons"),
-            GrocyQuantityUnitDto(id = 2, name = "cell", namePlural = "cells"),
+            GrocyQuantityUnitDto(id = 2, name = "bag", namePlural = "bags"),
         )
         val products = listOf(
             GrocyProductDto(
@@ -96,8 +95,8 @@ class GrocyMapperTest {
             ),
             GrocyProductDto(
                 id = 102,
-                name = "Alkaline AA 8-Pack",
-                description = "Brand: Duracell\nBench drawer",
+                name = "Basmati Rice 2kg",
+                description = "Brand: Tilda\nBack of the shelf",
                 locationId = 2,
                 productGroupId = 11,
                 quIdStock = 2,
@@ -105,7 +104,7 @@ class GrocyMapperTest {
                 minStockAmount = 4.0,
             ),
         )
-        // Only Whole Milk has positive stock; AA 8-Pack is out of stock (0)
+        // Only Whole Milk has positive stock; the rice is out of stock (0)
         val stock = listOf(
             GrocyStockEntryDto(productId = 101, amount = 3.0),
         )
@@ -126,22 +125,21 @@ class GrocyMapperTest {
 
         assertEquals(2, items.size)
         // Out-of-stock / low-stock items sort first
-        val battery = items.first { it.id == "102" }
-        assertEquals(LocationZone.WORKSHOP_BATTERIES, battery.zone)
-        assertEquals(ItemCategory.AA_CELLS, battery.category)
-        assertEquals("2", battery.locationId)
-        assertEquals("Workshop Bench", battery.locationName)
-        assertEquals("Workshop Bench", battery.effectiveLocationName)
-        assertEquals(null, battery.imageUrl)
-        assertEquals(0, battery.quantity)
-        assertTrue(battery.isLowStock)
-        assertTrue(battery.isOutOfStock)
-        assertEquals("Duracell", battery.brand)
-        assertEquals("Bench drawer", battery.notes)
-        assertEquals("041333415017", battery.barcode)
+        assertEquals("102", items.first().id)
+        val rice = items.first { it.id == "102" }
+        assertEquals(ItemCategory.PANTRY, rice.category)
+        assertEquals("2", rice.locationId)
+        assertEquals("Top Shelf", rice.locationName)
+        assertEquals("Top Shelf", rice.effectiveLocationName)
+        assertEquals(null, rice.imageUrl)
+        assertEquals(0, rice.quantity)
+        assertTrue(rice.isLowStock)
+        assertTrue(rice.isOutOfStock)
+        assertEquals("Tilda", rice.brand)
+        assertEquals("Back of the shelf", rice.notes)
+        assertEquals("041333415017", rice.barcode)
 
         val milk = items.first { it.id == "101" }
-        assertEquals(LocationZone.HOUSE_GROCERIES, milk.zone)
         assertEquals(ItemCategory.DAIRY_EGGS, milk.category)
         assertEquals("1", milk.locationId)
         assertEquals("House Pantry", milk.locationName)
@@ -200,7 +198,7 @@ class GrocyMapperTest {
     }
 
     @Test
-    fun mapper_buildsDynamicLocationOptionsWithoutHardcodedHouseOrWorkshop() {
+    fun mapper_buildsLocationOptionsFromGrocyLocationsSortedByName() {
         val locations = listOf(
             GrocyLocationDto(id = 5, name = "Storage Room"),
             GrocyLocationDto(id = 1, name = "Basement"),
@@ -236,7 +234,7 @@ class GrocyMapperTest {
         val json = """
             {
               "id": "42",
-              "name": "CR2032 Coin Cells",
+              "name": "Peanut Butter",
               "location_id": "2",
               "min_stock_amount": "4.0"
             }
@@ -280,7 +278,6 @@ class GrocyMapperTest {
         val noMinimumZeroQty = InventoryItem(
             id = "1",
             name = "Spare Sugar",
-            zone = LocationZone.HOUSE_GROCERIES,
             category = ItemCategory.PANTRY,
             quantity = 0,
             unit = "bag",
@@ -678,7 +675,6 @@ class GrocyMapperTest {
         val expiringItem = InventoryItem(
             id = "1",
             name = "Yogurt",
-            zone = LocationZone.HOUSE_GROCERIES,
             category = ItemCategory.DAIRY_EGGS,
             quantity = 2,
             unit = "cup",
@@ -720,6 +716,50 @@ class GrocyMapperTest {
     }
 
     @Test
+    fun mapper_carriesPurchasedDateOfTheSoonestDueStockEntry() {
+        val locations = listOf(GrocyLocationDto(id = 1, name = "Fridge"))
+        val products = listOf(
+            GrocyProductDto(id = 10, name = "Greek Yogurt", locationId = 1),
+            GrocyProductDto(id = 11, name = "Butter", locationId = 1),
+        )
+        val locationEntries = listOf(
+            GrocyLocationStockEntryDto(
+                id = 1, productId = 10, amount = 1.0, locationId = 1,
+                bestBeforeDate = "2026-12-18", purchasedDate = "2026-12-08",
+            ),
+            GrocyLocationStockEntryDto(
+                id = 2, productId = 10, amount = 1.0, locationId = 1,
+                bestBeforeDate = "2026-12-12", purchasedDate = "2026-12-01",
+            ),
+            // Never expires: no due date, so no purchase date carried either
+            GrocyLocationStockEntryDto(
+                id = 3, productId = 11, amount = 1.0, locationId = 1,
+                bestBeforeDate = "2999-12-31", purchasedDate = "2026-12-01",
+            ),
+        )
+        val items = GrocyMapper.toDomainItems(
+            products = products,
+            stockEntries = emptyList(),
+            locations = locations,
+            productGroups = emptyList(),
+            quantityUnits = emptyList(),
+            productBarcodes = emptyList(),
+            settings = BazelSettings(),
+            locationStockEntries = locationEntries,
+        )
+        val yogurt = items.first { it.id == "10" }
+        assertEquals("2026-12-12", yogurt.bestBeforeDate)
+        assertEquals("2026-12-01", yogurt.purchasedDate)
+        val butter = items.first { it.id == "11" }
+        assertNull(butter.bestBeforeDate)
+        assertNull(butter.purchasedDate)
+
+        val json = """{"id":"5","product_id":"10","amount":"1","location_id":"1","best_before_date":"2026-12-12","purchased_date":"2026-12-01"}"""
+        val parsed = GrocyClientFactory.moshi.adapter(GrocyLocationStockEntryDto::class.java).fromJson(json)!!
+        assertEquals("2026-12-01", parsed.purchasedDate)
+    }
+
+    @Test
     fun smartOptionRanker_pinsSelectedOptionAndRanksContextualMatchesFirst() {
         val locations = listOf(
             InventoryLocationOption(id = "1", name = "Attic", itemCount = 2),
@@ -727,7 +767,7 @@ class GrocyMapperTest {
             InventoryLocationOption(id = "3", name = "Garage Freezer", itemCount = 5),
             InventoryLocationOption(id = "4", name = "Kitchen Fridge", itemCount = 12),
             InventoryLocationOption(id = "5", name = "Main Pantry", itemCount = 15),
-            InventoryLocationOption(id = "6", name = "Workshop Bench", itemCount = 6, zoneHint = LocationZone.WORKSHOP_BATTERIES),
+            InventoryLocationOption(id = "6", name = "Hall Closet", itemCount = 6),
         )
 
         val milkRanked = SmartOptionRanker.rankLocations(
@@ -749,13 +789,13 @@ class GrocyMapperTest {
         )
         assertEquals("1", pinnedSelection.first().id)
 
-        val batteryRanked = SmartOptionRanker.rankLocations(
-            itemName = "Duracell AA Batteries",
-            category = ItemCategory.AA_CELLS,
+        val frozenRanked = SmartOptionRanker.rankLocations(
+            itemName = "Frozen Garden Peas",
+            category = ItemCategory.FROZEN,
             allLocations = locations,
             maxCount = 4,
         )
-        assertEquals("Workshop Bench", batteryRanked.first().name)
+        assertEquals("Garage Freezer", frozenRanked.first().name)
 
         val groups = listOf(
             InventoryCategoryOption(id = "10", name = "Cleaning", itemCount = 5),

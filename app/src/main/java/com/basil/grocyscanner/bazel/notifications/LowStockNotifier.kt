@@ -130,6 +130,7 @@ class LowStockNotifier(private val context: Context) {
     suspend fun notifyLowStockSummary(lowItems: List<InventoryItem>) {
         val alertItems = lowItems
             .filter { it.hasDefinedMinimum && it.isLowStock }
+            .distinctBy { it.productKey }
             .sortedWith(compareBy<InventoryItem> { it.quantity }.thenBy { it.name.lowercase() })
         if (alertItems.isEmpty() || !hasNotificationPermission()) return
         ensureChannel()
@@ -183,7 +184,7 @@ class LowStockNotifier(private val context: Context) {
             )
         }
 
-        val title = "${alertItems.size} items running low in Bazel"
+        val title = "${alertItems.size} items running low in Basil"
         val summaryLine = alertItems.take(3).joinToString(" · ") { "${it.name} (${it.quantity})" }
         val extraSuffix = if (alertItems.size > 3) " +${alertItems.size - 3} more" else ""
         val contentText = "$summaryLine$extraSuffix"
@@ -281,7 +282,7 @@ class LowStockNotifier(private val context: Context) {
 
         val expiredCount = expiringWithDays.count { it.second < 0 }
         val title = when {
-            expiredCount == expiringWithDays.size -> "$expiredCount expired items in Bazel"
+            expiredCount == expiringWithDays.size -> "$expiredCount expired items in Basil"
             expiredCount > 0 -> "${expiringWithDays.size} items expired or expiring soon"
             else -> "${expiringWithDays.size} items expiring within ${windowDays}d"
         }

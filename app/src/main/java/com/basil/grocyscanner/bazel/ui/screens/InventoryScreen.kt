@@ -1,6 +1,5 @@
 package com.basil.grocyscanner.bazel.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,8 +7,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,9 +24,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -53,6 +50,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,7 +69,9 @@ import com.basil.grocyscanner.bazel.data.local.DatabaseBackendMode
 import com.basil.grocyscanner.bazel.domain.model.ExpirationHelper
 import com.basil.grocyscanner.bazel.domain.model.InventoryCategoryOption
 import com.basil.grocyscanner.bazel.domain.model.InventoryItem
-import com.basil.grocyscanner.bazel.domain.model.LocationZone
+import com.basil.grocyscanner.bazel.domain.model.StockGroup
+import com.basil.grocyscanner.bazel.domain.model.LifespanState
+import com.basil.grocyscanner.bazel.domain.model.LifespanStatus
 import com.basil.grocyscanner.bazel.ui.BazelUiState
 import com.basil.grocyscanner.bazel.ui.theme.BasilGreenDarkText
 import com.basil.grocyscanner.ui.theme.DarkerHeaderPurple
@@ -87,11 +87,12 @@ fun InventoryScreen(
     onSearchQueryChange: (String) -> Unit,
     onToggleLowStockOnly: () -> Unit,
     onToggleShowOutOfStock: () -> Unit,
-    onAdjustQuantity: (String, Int) -> Unit,
-    onEditItem: (InventoryItem) -> Unit,
+    onOpenProduct: (StockGroup) -> Unit,
     onOpenScanner: () -> Unit,
     onAddManualItem: (String?) -> Unit,
     onRefreshBackend: () -> Unit,
+    // Opens the camera to search by barcode; null on hardware scanner devices, where a scan searches
+    onScanSearch: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -105,6 +106,44 @@ fun InventoryScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item(key = "search") {
+                OutlinedTextField(
+                    value = uiState.searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    placeholder = {
+                        Text(if (onScanSearch != null) "Search or scan a barcode" else "Search, or scan to look up")
+                    },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        Row {
+                            if (uiState.searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { onSearchQueryChange("") }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear search")
+                                }
+                            }
+                            if (onScanSearch != null) {
+                                IconButton(onClick = onScanSearch) {
+                                    Icon(
+                                        Icons.Default.QrCodeScanner,
+                                        contentDescription = "Scan a barcode to look it up",
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("inventory_search_input"),
+                )
+            }
+
             item(key = "header") {
                 BasilHeaderSection(
                     uiState = uiState,
@@ -113,31 +152,8 @@ fun InventoryScreen(
                 )
             }
 
-            item(key = "search_and_filters") {
+            item(key = "filters") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = uiState.searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        placeholder = { Text("Search groceries, batteries, or barcode...") },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (uiState.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { onSearchQueryChange("") }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear search")
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("inventory_search_input"),
-                    )
-
                     // Category / Grocy product group & low-stock chips
                     val isGrocy = uiState.settings.backendMode == DatabaseBackendMode.GROCY
                     val availableCategories: List<InventoryCategoryOption> = uiState.categories
@@ -147,6 +163,28 @@ fun InventoryScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        // Which stock the list shows: what's on hand, or everything Grocy knows
+                        FilterChip(
+                            selected = uiState.showOutOfStock,
+                            onClick = onToggleShowOutOfStock,
+                            label = {
+                                Text(
+                                    if (uiState.showOutOfStock) "All items" else "In stock",
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    if (uiState.showOutOfStock) Icons.Default.Inventory2 else Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            trailingIcon = {
+                                Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.testTag("inventory_show_all_toggle"),
+                        )
+
                         FilterChip(
                             selected = uiState.showLowStockOnly,
                             onClick = onToggleLowStockOnly,
@@ -194,37 +232,6 @@ fun InventoryScreen(
                         }
                     }
 
-                    // Subtle in-stock vs show-all toggle row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = if (uiState.showOutOfStock) {
-                                "Showing all ${uiState.allItems.size} items"
-                            } else if (uiState.outOfStockCount > 0) {
-                                "In stock only (${uiState.outOfStockCount} out of stock hidden)"
-                            } else {
-                                "In stock only"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        androidx.compose.material3.TextButton(
-                            onClick = onToggleShowOutOfStock,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier
-                                .height(48.dp)
-                                .testTag("inventory_show_all_toggle"),
-                        ) {
-                            Text(
-                                text = if (uiState.showOutOfStock) "In stock only" else "Show all",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                    }
                 }
             }
 
@@ -281,17 +288,16 @@ fun InventoryScreen(
                     )
                 }
             } else {
+                // One card per product, however many locations hold it
                 items(
-                    items = uiState.filteredItems,
-                    key = { it.id },
-                ) { item ->
+                    items = StockGroup.of(uiState.filteredItems),
+                    key = { it.productKey },
+                ) { group ->
                     InventoryItemCard(
-                        item = item,
+                        group = group,
                         isGrocyMode = uiState.settings.backendMode == DatabaseBackendMode.GROCY,
                         expiringSoonDays = uiState.settings.expiringSoonDays,
-                        onIncrement = { onAdjustQuantity(item.id, 1) },
-                        onDecrement = { onAdjustQuantity(item.id, -1) },
-                        onClick = { onEditItem(item) },
+                        onClick = { onOpenProduct(group) },
                     )
                 }
                 item(key = "bottom_spacer") {
@@ -310,89 +316,8 @@ private fun BasilHeaderSection(
 ) {
     val isGrocy = uiState.settings.backendMode == DatabaseBackendMode.GROCY
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Brand & summary banner using Basil's DarkerHeaderPurple -> DeepPurple gradient
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = Color.Transparent,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(DarkerHeaderPurple, DeepPurple),
-                        ),
-                    )
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Bazel",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = Color.White,
-                    )
-                    Text(
-                        text = if (isGrocy) {
-                            "Synced with Grocy server"
-                        } else {
-                            "House groceries & workshop batteries"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.82f),
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (isGrocy) {
-                        IconButton(
-                            onClick = onRefreshBackend,
-                            enabled = !uiState.isRefreshingBackend,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("inventory_grocy_refresh_button"),
-                        ) {
-                            if (uiState.isRefreshingBackend) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                    color = Color.White,
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.Refresh,
-                                    contentDescription = "Refresh from Grocy",
-                                    tint = Color.White,
-                                )
-                            }
-                        }
-                    }
-                    val totalLow = uiState.lowStockItems.size
-                    Surface(
-                        color = if (totalLow > 0) ErrorRed else SuccessGreen,
-                        shape = RoundedCornerShape(14.dp),
-                    ) {
-                        Text(
-                            text = when {
-                                totalLow > 0 -> "$totalLow low"
-                                uiState.showOutOfStock -> "${uiState.visibleScopeCount} tracked"
-                                else -> "${uiState.visibleScopeCount} in stock"
-                            },
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (totalLow > 0) DarkerHeaderPurple else BasilGreenDarkText,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        // Dynamic location switcher cards (All + Firestore zones or all Grocy locations)
-        val locations = uiState.locations
+        // Location switcher cards (All + each Grocy location)
+        val locations = uiState.stockLocations
         if (locations.size <= 2) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -400,8 +325,8 @@ private fun BasilHeaderSection(
             ) {
                 ZoneSummaryCard(
                     title = "All",
-                    count = uiState.visibleScopeCount,
-                    lowCount = uiState.lowStockItems.size,
+                    count = uiState.searchScopeCount,
+                    lowCount = uiState.searchLowCount,
                     selected = uiState.selectedLocationId == null,
                     accentColor = MaterialTheme.colorScheme.primary,
                     icon = Icons.Default.Inventory2,
@@ -411,20 +336,13 @@ private fun BasilHeaderSection(
                         .testTag("zone_tab_all"),
                 )
                 locations.forEach { loc ->
-                    val isWorkshop = loc.zoneHint == LocationZone.WORKSHOP_BATTERIES
-                    val icon = when {
-                        isGrocy -> Icons.Default.LocationOn
-                        isWorkshop -> Icons.Default.BatteryChargingFull
-                        else -> Icons.Default.Home
-                    }
-                    val accent = if (isWorkshop) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
                     ZoneSummaryCard(
                         title = loc.name,
                         count = loc.itemCount,
                         lowCount = loc.lowCount,
                         selected = uiState.selectedLocationId == loc.id,
-                        accentColor = accent,
-                        icon = icon,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        icon = Icons.Default.LocationOn,
                         onClick = { onSelectLocation(loc.id) },
                         modifier = Modifier
                             .weight(1f)
@@ -441,8 +359,8 @@ private fun BasilHeaderSection(
             ) {
                 ZoneSummaryCard(
                     title = "All",
-                    count = uiState.visibleScopeCount,
-                    lowCount = uiState.lowStockItems.size,
+                    count = uiState.searchScopeCount,
+                    lowCount = uiState.searchLowCount,
                     selected = uiState.selectedLocationId == null,
                     accentColor = MaterialTheme.colorScheme.primary,
                     icon = Icons.Default.Inventory2,
@@ -452,70 +370,17 @@ private fun BasilHeaderSection(
                         .testTag("zone_tab_all"),
                 )
                 locations.forEach { loc ->
-                    val isWorkshop = loc.zoneHint == LocationZone.WORKSHOP_BATTERIES
-                    val accent = if (isWorkshop) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
                     ZoneSummaryCard(
                         title = loc.name,
                         count = loc.itemCount,
                         lowCount = loc.lowCount,
                         selected = uiState.selectedLocationId == loc.id,
-                        accentColor = accent,
+                        accentColor = MaterialTheme.colorScheme.primary,
                         icon = Icons.Default.LocationOn,
                         onClick = { onSelectLocation(loc.id) },
                         modifier = Modifier
                             .widthIn(min = 116.dp, max = 168.dp)
                             .testTag("location_tab_${loc.id}"),
-                    )
-                }
-            }
-        }
-
-        // Contextual editorial banner for House or Workshop in Firestore mode
-        AnimatedVisibility(visible = !isGrocy && uiState.selectedZoneFilter != null) {
-            val zone = uiState.selectedZoneFilter ?: LocationZone.HOUSE_GROCERIES
-            val bannerRes = if (zone == LocationZone.HOUSE_GROCERIES) {
-                R.drawable.img_house_pantry_banner
-            } else {
-                R.drawable.img_workshop_battery_banner
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(104.dp)
-                    .clip(RoundedCornerShape(18.dp)),
-            ) {
-                AsyncImage(
-                    model = bannerRes,
-                    contentDescription = zone.displayName,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color.Black.copy(alpha = 0.72f),
-                                    Color.Black.copy(alpha = 0.22f),
-                                ),
-                            ),
-                        ),
-                )
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(horizontal = 16.dp),
-                ) {
-                    Text(
-                        text = zone.displayName,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White,
-                    )
-                    Text(
-                        text = zone.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.88f),
                     )
                 }
             }
@@ -586,22 +451,28 @@ private fun ZoneSummaryCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InventoryItemCard(
-    item: InventoryItem,
+    group: StockGroup,
     isGrocyMode: Boolean,
     expiringSoonDays: Int,
-    onIncrement: () -> Unit,
-    onDecrement: () -> Unit,
     onClick: () -> Unit,
 ) {
-    val isWorkshop = item.zone == LocationZone.WORKSHOP_BATTERIES
-    val zoneTint = if (isWorkshop) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+    val item = group.primary
+    // Due date and lifespan come from whichever location's stock is due soonest
+    val due = group.soonestDue ?: item
+    val badgeTint = MaterialTheme.colorScheme.primary
+    val lifespan = remember(due.purchasedDate, due.bestBeforeDate, expiringSoonDays) {
+        LifespanState.compute(
+            purchasedDate = due.purchasedDate,
+            dueDate = due.bestBeforeDate,
+            warningDays = expiringSoonDays,
+        )
+    }
     val borderColor = when {
-        item.doNotBuy -> MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
-        item.isOutOfStock -> MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
-        item.isLowStock -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f)
+        group.doNotBuy -> MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
+        group.isOutOfStock -> MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
+        group.isLowStock -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f)
         else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
     }
 
@@ -612,31 +483,27 @@ private fun InventoryItemCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .testTag("inventory_item_card_${item.id}"),
+            .testTag("inventory_item_card_${group.productKey}"),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Product photo (from Grocy or catalog lookup) with zone/location fallback
+                // Product photo (from Grocy or catalog lookup) with a plain fallback badge
                 val fallbackBadge: @Composable () -> Unit = {
                     Box(
                         modifier = Modifier
                             .size(52.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(zoneTint.copy(alpha = 0.14f)),
+                            .background(badgeTint.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = when {
-                                !item.locationName.isNullOrBlank() -> Icons.Default.Inventory2
-                                isWorkshop -> Icons.Default.BatteryChargingFull
-                                else -> Icons.Default.Home
-                            },
+                            imageVector = Icons.Default.Inventory2,
                             contentDescription = item.effectiveLocationName,
-                            tint = zoneTint,
+                            tint = badgeTint,
                             modifier = Modifier.size(26.dp),
                         )
                     }
@@ -665,7 +532,7 @@ private fun InventoryItemCard(
                     Text(
                         text = item.name,
                         style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     val categoryLabel = when {
@@ -675,7 +542,7 @@ private fun InventoryItemCard(
                     }
                     val subtitleParts = buildList {
                         if (item.brand.isNotBlank()) add(item.brand)
-                        if (!item.locationName.isNullOrBlank()) add(item.locationName)
+                        group.locationSummary?.let { add(it) }
                         add(categoryLabel)
                     }
                     Text(
@@ -685,22 +552,23 @@ private fun InventoryItemCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    FlowRow(
+                    // One line: the count, then the status chips together
+                    Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (!item.barcode.isNullOrBlank()) {
-                            Text(
-                                text = item.barcode,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (item.doNotBuy) {
+                        Text(
+                            text = "${group.quantity} ${group.unit}".trim(),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.testTag("item_qty_${group.productKey}"),
+                        )
+                        if (group.doNotBuy) {
                             Surface(
                                 color = MaterialTheme.colorScheme.errorContainer,
                                 shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.testTag("item_do_not_buy_badge_${item.id}"),
+                                modifier = Modifier.testTag("item_do_not_buy_badge_${group.productKey}"),
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -721,9 +589,25 @@ private fun InventoryItemCard(
                                 }
                             }
                         }
-                        if (item.isOutOfStock || item.isLowStock) {
+                        if (group.openedQuantity > 0) {
                             Surface(
-                                color = if (item.isOutOfStock) {
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.testTag("item_opened_badge_${group.productKey}"),
+                            ) {
+                                Text(
+                                    text = if (group.quantity > 1) "${group.openedQuantity} OPENED" else "OPENED",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        if (group.isOutOfStock || group.isLowStock) {
+                            Surface(
+                                color = if (group.isOutOfStock) {
                                     MaterialTheme.colorScheme.errorContainer
                                 } else {
                                     MaterialTheme.colorScheme.secondaryContainer
@@ -731,9 +615,11 @@ private fun InventoryItemCard(
                                 shape = RoundedCornerShape(6.dp),
                             ) {
                                 Text(
-                                    text = if (item.isOutOfStock) "OUT OF STOCK" else "LOW STOCK",
+                                    text = if (group.isOutOfStock) "OUT OF STOCK" else "LOW STOCK",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (item.isOutOfStock) {
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    color = if (group.isOutOfStock) {
                                         MaterialTheme.colorScheme.onErrorContainer
                                     } else {
                                         MaterialTheme.colorScheme.onSecondaryContainer
@@ -742,8 +628,9 @@ private fun InventoryItemCard(
                                 )
                             }
                         }
-                        if (ExpirationHelper.isExpiringSoon(item, expiringSoonDays)) {
-                            val expDays = ExpirationHelper.daysUntilExpiration(item.bestBeforeDate) ?: 0
+                        // With a lifespan bar, the bar's own label carries the due date instead
+                        if (lifespan == null && ExpirationHelper.isExpiringSoon(due, expiringSoonDays)) {
+                            val expDays = ExpirationHelper.daysUntilExpiration(due.bestBeforeDate) ?: 0
                             val isExpired = expDays < 0
                             Surface(
                                 color = if (isExpired) {
@@ -752,11 +639,13 @@ private fun InventoryItemCard(
                                     MaterialTheme.colorScheme.tertiaryContainer
                                 },
                                 shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.testTag("item_expiring_badge_${item.id}"),
+                                modifier = Modifier.testTag("item_expiring_badge_${group.productKey}"),
                             ) {
                                 Text(
                                     text = ExpirationHelper.formatExpirationLabel(expDays).uppercase(),
                                     style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     color = if (isExpired) {
                                         MaterialTheme.colorScheme.onErrorContainer
                                     } else {
@@ -768,73 +657,48 @@ private fun InventoryItemCard(
                         }
                     }
                 }
-
-                // Tactile - qty + stepper
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    IconButton(
-                        onClick = onDecrement,
-                        enabled = item.quantity > 0,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .testTag("item_dec_${item.id}"),
-                    ) {
-                        Icon(Icons.Default.Remove, contentDescription = "Consume one ${item.name}")
-                    }
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.width(40.dp),
-                    ) {
-                        Text(
-                            text = item.quantity.toString(),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        )
-                        Text(
-                            text = item.unit,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onIncrement,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .testTag("item_inc_${item.id}"),
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = "Purchase one ${item.name}")
-                    }
-                }
             }
 
-            if (item.lowStockThreshold > 0) {
-                Spacer(modifier = Modifier.height(10.dp))
-                val targetMax = (item.lowStockThreshold * 2).coerceAtLeast(4).toFloat()
-                val progress = (item.quantity / targetMax).coerceIn(0f, 1f)
-                LinearProgressIndicator(
-                    progress = { progress },
-                    color = when {
-                        item.isOutOfStock -> MaterialTheme.colorScheme.error
-                        item.isLowStock -> MaterialTheme.colorScheme.secondary
-                        else -> zoneTint
-                    },
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            // Lifespan: how much of the time from purchase to due date has passed
+            if (lifespan != null) {
+                val lifespanColor = when (lifespan.status) {
+                    LifespanStatus.FRESH -> MaterialTheme.colorScheme.secondary
+                    LifespanStatus.ENDING_SOON -> LifespanWarningAmber
+                    LifespanStatus.DUE -> MaterialTheme.colorScheme.error
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                )
+                        .testTag("item_lifespan_${group.productKey}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    LinearProgressIndicator(
+                        progress = { lifespan.fraction },
+                        color = lifespanColor,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        // One continuous bar: no gap or end dot
+                        gapSize = 0.dp,
+                        drawStopIndicator = {},
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                    )
+                    Text(
+                        text = lifespan.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = lifespanColor,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
 }
+
+private val LifespanWarningAmber = Color(0xFFFFB74D)
 
 @Composable
 private fun InventoryEmptyCard(
@@ -873,7 +737,7 @@ private fun InventoryEmptyCard(
                 } else if (hasAnyItems) {
                     "No matching items"
                 } else {
-                    "Your Bazel inventory is empty"
+                    "Your Basil inventory is empty"
                 },
                 style = MaterialTheme.typography.titleLarge,
             )
@@ -883,7 +747,7 @@ private fun InventoryEmptyCard(
                 } else if (hasAnyItems) {
                     "Try clearing your search or category filter."
                 } else {
-                    "Scan any grocery or battery barcode with your camera—Bazel looks up unknown items and organizes them into your locations."
+                    "Scan any barcode with your camera—Basil looks up unknown items and organizes them into your locations."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

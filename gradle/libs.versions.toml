@@ -1,6 +1,6 @@
 [versions]
-app-version-name = "2.1.0"
-app-version-code = "21"
+app-version-name = "3.0.0"
+app-version-code = "30"
 agp = "9.5.0"
 coreKtx = "1.10.1"
 junit = "4.13.2"

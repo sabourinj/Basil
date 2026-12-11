@@ -980,35 +980,79 @@ class ScannerViewModel(
     private fun expirationStrategy(product: ProductDetails): String =
         cachedGroups.find { it.id == product.product_group_id }?.userfields?.expiration_strategy ?: "ai_estimate"
 
+    /**
+     * A product's stock, batch by batch, with its label and open actions: what an
+     * Inventory scan shows, and the Inventory tab's product sheet.
+     */
+    private suspend fun loadInventoryResult(product: ProductDetails, quiet: Boolean = false) {
+        try {
+            if (!quiet) _state.value = AppState.Loading("Checking inventory...", showGrocy = true)
+            val rawEntries = api.getStockEntries(product.id)
+            val canOpen = rawEntries.any { it.open == 0 }
+            val canPrint = rawEntries.isNotEmpty()
+            val groupedEntries = rawEntries
+                .groupBy { if (it.best_before_date.isNullOrBlank()) "2999-12-31" else it.best_before_date }
+                .map { mapEntry ->
+                    StockEntry(
+                        id = mapEntry.value.first().id,
+                        amount = mapEntry.value.sumOf { it.amount },
+                        best_before_date = mapEntry.key,
+                        open = if (mapEntry.value.all { it.open == 1 }) 1 else 0,
+                        location_id = mapEntry.value.first().location_id
+                    )
+                }
+                .sortedBy { it.best_before_date }
+            val parentStock = fetchParentStock(product, rawEntries.sumOf { it.amount })
+            _state.value = AppState.InventoryResult(
+                product, groupedEntries, canOpen = canOpen, canPrint = canPrint, parentStock = parentStock,
+                labelEntries = rawEntries.sortedWith(labelEntryOrder)
+            )
+        } catch (e: Exception) {
+            showError("Failed to fetch stock entries.", e)
+        }
+    }
+
+    /** Reloads the open product sheet's batches in place, after its stock changed. */
+    fun refreshProductStock(productId: Int) {
+        val shown = _state.value as? AppState.InventoryResult ?: return
+        if (shown.product.id != productId) return
+        viewModelScope.launch {
+            try {
+                loadInventoryResult(api.getProductById(productId).product, quiet = true)
+            } catch (e: Exception) {
+                Log.w("ScannerViewModel", "Couldn't refresh product $productId", e)
+            }
+        }
+    }
+
+    /** The Inventory tab's product sheet, for a product picked from the list. */
+    fun showProductStock(productId: Int) {
+        viewModelScope.launch {
+            _state.value = AppState.Loading("Checking inventory...", showGrocy = true)
+            try {
+                loadInventoryResult(api.getProductById(productId).product)
+            } catch (e: Exception) {
+                showError("Couldn't load this product from Grocy.", e)
+            }
+        }
+    }
+
+    /** The Inventory tab's scan-to-search: the product with this barcode, any of its barcodes. */
+    fun showProductStockByBarcode(barcode: String) {
+        viewModelScope.launch {
+            _state.value = AppState.Loading("Looking up $barcode...", showGrocy = true)
+            try {
+                loadInventoryResult(api.getProductByBarcode(barcode).product)
+            } catch (e: Exception) {
+                val notFound = (e as? retrofit2.HttpException)?.code() in listOf(400, 404)
+                showError(if (notFound) "Nothing in Grocy has barcode $barcode." else "Couldn't look up $barcode in Grocy.", e)
+            }
+        }
+    }
+
     private suspend fun processFoundProduct(product: ProductDetails, knownPrice: Double? = null, amount: Double = 1.0, barcodeId: Int? = null, scannedBarcode: String? = null) {
         when (_currentMode.value) {
-            AppMode.INVENTORY -> {
-                try {
-                    _state.value = AppState.Loading("Checking inventory...", showGrocy = true)
-                    val rawEntries = api.getStockEntries(product.id)
-                    val canOpen = rawEntries.any { it.open == 0 }
-                    val canPrint = rawEntries.isNotEmpty()
-                    val groupedEntries = rawEntries
-                        .groupBy { if (it.best_before_date.isNullOrBlank()) "2999-12-31" else it.best_before_date }
-                        .map { mapEntry ->
-                            StockEntry(
-                                id = mapEntry.value.first().id,
-                                amount = mapEntry.value.sumOf { it.amount },
-                                best_before_date = mapEntry.key,
-                                open = if (mapEntry.value.all { it.open == 1 }) 1 else 0,
-                                location_id = mapEntry.value.first().location_id
-                            )
-                        }
-                        .sortedBy { it.best_before_date }
-                    val parentStock = fetchParentStock(product, rawEntries.sumOf { it.amount })
-                    _state.value = AppState.InventoryResult(
-                        product, groupedEntries, canOpen = canOpen, canPrint = canPrint, parentStock = parentStock,
-                        labelEntries = rawEntries.sortedWith(labelEntryOrder)
-                    )
-                } catch (e: Exception) {
-                    showError("Failed to fetch stock entries.", e)
-                }
-            }
+            AppMode.INVENTORY -> loadInventoryResult(product)
             AppMode.CONSUME -> confirmAction(product.id, amount, null, null)
             AppMode.PURCHASE -> {
                 // Both lookups at once rather than one after the other

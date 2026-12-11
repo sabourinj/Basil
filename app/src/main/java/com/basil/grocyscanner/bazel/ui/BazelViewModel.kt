@@ -15,7 +15,6 @@ import com.basil.grocyscanner.bazel.domain.model.InventoryItem
 import com.basil.grocyscanner.bazel.domain.model.InventoryLocationOption
 import com.basil.grocyscanner.bazel.domain.model.ItemCategorizer
 import com.basil.grocyscanner.bazel.domain.model.ItemCategory
-import com.basil.grocyscanner.bazel.domain.model.LocationZone
 import com.basil.grocyscanner.bazel.domain.model.LookupSource
 import com.basil.grocyscanner.bazel.domain.model.NewItemDraft
 import com.basil.grocyscanner.bazel.domain.model.ScanEvent
@@ -27,6 +26,13 @@ import com.basil.grocyscanner.bazel.notifications.LowStockCheckWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Job
+import com.basil.grocyscanner.bazel.domain.model.MealPlanWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
+import java.time.temporal.WeekFields
+import java.util.Locale
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -65,13 +71,16 @@ data class BazelUiState(
     val syncError: String? = null,
     val selectedLocationId: String? = null,
     val selectedLocationFilter: InventoryLocationOption? = null,
-    val selectedZoneFilter: LocationZone? = null,
     val selectedCategoryId: String? = null,
     val searchQuery: String = "",
     val showLowStockOnly: Boolean = false,
     val showOutOfStock: Boolean = false,
     val outOfStockCount: Int = 0,
     val visibleScopeCount: Int = 0,
+    // The Stock tab's location cards: the counts narrow to what the search matches
+    val stockLocations: List<InventoryLocationOption> = emptyList(),
+    val searchScopeCount: Int = 0,
+    val searchLowCount: Int = 0,
     val scanMode: ScanMode = ScanMode.ADD,
     val isLookingUpBarcode: Boolean = false,
     val activeDraft: NewItemDraft? = null,
@@ -116,6 +125,18 @@ private data class SheetAndFeedbackState(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
+/** The Plan tab: which week is showing and what Grocy has planned for it. */
+data class MealPlanUiState(
+    val weekStart: LocalDate,
+    val week: MealPlanWeek? = null,
+    val isLoading: Boolean = false,
+    val error: String? = null,
+)
+
+/** The first day of this week, by the device's locale (Monday or Sunday). */
+fun currentWeekStart(today: LocalDate = LocalDate.now()): LocalDate =
+    today.with(TemporalAdjusters.previousOrSame(WeekFields.of(Locale.getDefault()).firstDayOfWeek))
+
 class BazelViewModel(
     private val repository: InventoryRepository,
     private val currentUserId: String,
@@ -207,9 +228,13 @@ class BazelViewModel(
         sheetState,
     ) { core, filters, sheets ->
         val allItems = (core.itemsState as? StreamState.Ready)?.data.orEmpty()
+        // One entry per product: Grocy's min stock is the product's, wherever its stock sits
         val lowStockItems = allItems
             .filter { it.isLowStock }
-            .sortedWith(compareBy<InventoryItem> { it.quantity }.thenByDescending { it.updatedAt })
+            .groupBy { it.productKey }
+            .values
+            .map { rows -> rows.firstOrNull { !it.id.contains('@') } ?: rows.first() }
+            .sortedWith(compareBy<InventoryItem> { it.productQuantity.takeIf { q -> q >= 0 } ?: it.quantity }.thenByDescending { it.updatedAt })
         val expiringSoonItems = allItems
             .filter { ExpirationHelper.isExpiringSoon(it, core.settings.expiringSoonDays) }
             .sortedWith(
@@ -222,12 +247,32 @@ class BazelViewModel(
         val isGrocy = core.settings.backendMode == DatabaseBackendMode.GROCY
 
         val visibleScopeItems = if (filters.showOutOfStock) allItems else allItems.filter { it.quantity > 0 }
-        val itemLocationKey: (InventoryItem) -> String = { item -> item.locationId ?: item.zone.name }
+        val itemLocationKey: (InventoryItem) -> String = { item -> item.locationId.orEmpty() }
+
+        val queryTrimmed = filters.query.trim().lowercase()
+        val matchesQuery: (InventoryItem) -> Boolean = { item ->
+            queryTrimmed.isBlank() ||
+                item.name.lowercase().contains(queryTrimmed) ||
+                item.brand.lowercase().contains(queryTrimmed) ||
+                item.effectiveCategoryName.lowercase().contains(queryTrimmed) ||
+                item.effectiveLocationName.lowercase().contains(queryTrimmed) ||
+                item.barcode?.lowercase()?.contains(queryTrimmed) == true ||
+                item.notes.lowercase().contains(queryTrimmed)
+        }
+        val searchScopeItems = visibleScopeItems.filter(matchesQuery)
+        val searchLowItems = allItems.filter { it.isLowStock && matchesQuery(it) }
 
         val enrichedLocations = core.locations.map { loc ->
             loc.copy(
                 itemCount = visibleScopeItems.count { itemLocationKey(it) == loc.id },
-                lowCount = allItems.count { it.isLowStock && itemLocationKey(it) == loc.id },
+                lowCount = allItems.filter { it.isLowStock && itemLocationKey(it) == loc.id }.distinctBy { it.productKey }.size,
+            )
+        }
+
+        val stockLocations = enrichedLocations.map { loc ->
+            loc.copy(
+                itemCount = searchScopeItems.count { itemLocationKey(it) == loc.id },
+                lowCount = searchLowItems.filter { itemLocationKey(it) == loc.id }.distinctBy { it.productKey }.size,
             )
         }
 
@@ -237,12 +282,6 @@ class BazelViewModel(
         val selectedLocationOption = activeLocationId?.let { id ->
             enrichedLocations.firstOrNull { it.id == id }
         }
-        val selectedZone = if (!isGrocy) {
-            activeLocationId?.let { runCatching { LocationZone.valueOf(it) }.getOrNull() }
-        } else {
-            null
-        }
-
         val locationScopedVisibleItems = if (activeLocationId == null) {
             visibleScopeItems
         } else {
@@ -265,7 +304,6 @@ class BazelViewModel(
             }
         } else {
             core.categories
-                .filter { selectedZone == null || it.zoneHint == selectedZone }
                 .map { cat ->
                     cat.copy(itemCount = locationScopedVisibleItems.count { it.category.name == cat.id })
                 }
@@ -275,7 +313,6 @@ class BazelViewModel(
             enrichedCategories.isEmpty() || enrichedCategories.any { it.id == id }
         }
 
-        val queryTrimmed = filters.query.trim().lowercase()
         val filtered = allItems.filter { item ->
             val matchesLocation = activeLocationId == null || itemLocationKey(item) == activeLocationId
             val matchesCategory = activeCategoryId == null || if (isGrocy) {
@@ -289,14 +326,7 @@ class BazelViewModel(
             }
             val matchesLow = !filters.lowStockOnly || item.isLowStock
             val matchesInStock = filters.showOutOfStock || filters.lowStockOnly || item.quantity > 0
-            val matchesQuery = queryTrimmed.isBlank() ||
-                item.name.lowercase().contains(queryTrimmed) ||
-                item.brand.lowercase().contains(queryTrimmed) ||
-                item.effectiveCategoryName.lowercase().contains(queryTrimmed) ||
-                item.effectiveLocationName.lowercase().contains(queryTrimmed) ||
-                item.barcode?.lowercase()?.contains(queryTrimmed) == true ||
-                item.notes.lowercase().contains(queryTrimmed)
-            matchesLocation && matchesCategory && matchesLow && matchesInStock && matchesQuery
+            matchesLocation && matchesCategory && matchesLow && matchesInStock && matchesQuery(item)
         }
 
         BazelUiState(
@@ -314,13 +344,16 @@ class BazelViewModel(
             syncError = syncError,
             selectedLocationId = activeLocationId,
             selectedLocationFilter = selectedLocationOption,
-            selectedZoneFilter = selectedZone,
             selectedCategoryId = activeCategoryId,
             searchQuery = filters.query,
             showLowStockOnly = filters.lowStockOnly,
             showOutOfStock = filters.showOutOfStock,
             outOfStockCount = allItems.count { it.quantity <= 0 },
-            visibleScopeCount = visibleScopeItems.size,
+            // Products, not location rows: a product in two places is one
+            visibleScopeCount = visibleScopeItems.distinctBy { it.productKey }.size,
+            stockLocations = stockLocations,
+            searchScopeCount = searchScopeItems.distinctBy { it.productKey }.size,
+            searchLowCount = searchLowItems.distinctBy { it.productKey }.size,
             scanMode = filters.scanMode,
             isLookingUpBarcode = sheets.isLookingUp,
             activeDraft = sheets.activeDraft,
@@ -470,7 +503,7 @@ class BazelViewModel(
                 val locations = stateSnapshot.locations
                 val isGrocy = stateSnapshot.settings.backendMode == DatabaseBackendMode.GROCY
                 val suggestedLoc = if (isGrocy) {
-                    locations.firstOrNull { it.zoneHint == rawDraft.zone } ?: locations.firstOrNull()
+                    locations.firstOrNull()
                 } else {
                     null
                 }
@@ -511,17 +544,7 @@ class BazelViewModel(
         val selectedLoc = defaultLocationId?.let { id ->
             state.locations.firstOrNull { it.id == id }
         } ?: state.locations.firstOrNull()
-        val defaultZone = selectedLoc?.zoneHint ?: LocationZone.HOUSE_GROCERIES
-        val defaultCategory = if (defaultZone == LocationZone.WORKSHOP_BATTERIES) {
-            ItemCategory.AA_CELLS
-        } else {
-            ItemCategory.PANTRY
-        }
-        val threshold = if (defaultZone == LocationZone.WORKSHOP_BATTERIES) {
-            state.settings.defaultBatteryThreshold
-        } else {
-            state.settings.defaultGroceryThreshold
-        }
+        val defaultCategory = ItemCategory.PANTRY
         val preselectedGroup = if (state.settings.backendMode == DatabaseBackendMode.GROCY) {
             state.selectedCategoryId
                 ?.takeIf { it != UNGROUPED_CATEGORY_ID }
@@ -535,11 +558,10 @@ class BazelViewModel(
                     barcode = null,
                     name = "",
                     brand = "",
-                    zone = defaultZone,
                     category = defaultCategory,
                     quantity = 1,
                     unit = defaultCategory.defaultUnit,
-                    lowStockThreshold = threshold,
+                    lowStockThreshold = defaultCategory.defaultLowThreshold,
                     imageUrl = null,
                     notes = "",
                     categorizationReason = "Will auto-categorize as you type",
@@ -559,7 +581,6 @@ class BazelViewModel(
     fun updateDraftText(name: String, brand: String, notes: String) {
         val current = sheetState.value.activeDraft ?: return
         val manualOverride = sheetState.value.manualCategoryOverride
-        val manualLocOverride = sheetState.value.manualLocationOverride
         val state = uiState.value
         val settings = state.settings
         val isGrocy = settings.backendMode == DatabaseBackendMode.GROCY
@@ -569,14 +590,7 @@ class BazelViewModel(
                 name = name,
                 brand = brand,
                 notes = notes,
-                defaultGroceryThreshold = settings.defaultGroceryThreshold,
-                defaultBatteryThreshold = settings.defaultBatteryThreshold,
             )
-            val suggestedLoc = if (!manualLocOverride && isGrocy) {
-                state.locations.firstOrNull { it.zoneHint == cat.zone } ?: state.locations.firstOrNull()
-            } else {
-                null
-            }
             val suggestedGroup = if (isGrocy) {
                 suggestCategoryOption(state.categories, cat.category, name)
             } else {
@@ -586,7 +600,6 @@ class BazelViewModel(
                 name = name,
                 brand = brand,
                 notes = notes,
-                zone = cat.zone,
                 category = cat.category,
                 unit = cat.suggestedUnit,
                 lowStockThreshold = cat.suggestedThreshold,
@@ -595,8 +608,6 @@ class BazelViewModel(
                 } else {
                     cat.reason
                 },
-                locationId = suggestedLoc?.id ?: current.locationId,
-                locationName = suggestedLoc?.name ?: current.locationName,
                 productGroupId = suggestedGroup?.id ?: current.productGroupId,
                 productGroupName = suggestedGroup?.name ?: current.productGroupName,
             )
@@ -613,19 +624,17 @@ class BazelViewModel(
                 activeDraft = current.copy(
                     locationId = location.id,
                     locationName = location.name,
-                    zone = location.zoneHint,
                 ),
                 manualLocationOverride = true,
             )
         }
     }
 
-    fun updateDraftCategory(zone: LocationZone, category: ItemCategory) {
+    fun updateDraftCategory(category: ItemCategory) {
         val current = sheetState.value.activeDraft ?: return
         sheetState.update {
             it.copy(
                 activeDraft = current.copy(
-                    zone = zone,
                     category = category,
                     unit = category.defaultUnit,
                     categorizationReason = "Manually selected: ${category.displayName}",
@@ -678,7 +687,6 @@ class BazelViewModel(
                 barcode = draft.barcode,
                 name = draft.name,
                 brand = draft.brand,
-                zone = draft.zone,
                 category = draft.category,
                 quantity = draft.quantity,
                 unit = draft.unit,
@@ -763,7 +771,6 @@ class BazelViewModel(
                 barcode = item.barcode,
                 name = item.name,
                 brand = item.brand,
-                zone = item.zone,
                 category = item.category,
                 quantity = item.quantity,
                 unit = item.unit,
@@ -1068,14 +1075,6 @@ class BazelViewModel(
         viewModelScope.launch { repository.updateExpiringSoonDays(days) }
     }
 
-    fun setDefaultGroceryThreshold(threshold: Int) {
-        viewModelScope.launch { repository.updateDefaultGroceryThreshold(threshold) }
-    }
-
-    fun setDefaultBatteryThreshold(threshold: Int) {
-        viewModelScope.launch { repository.updateDefaultBatteryThreshold(threshold) }
-    }
-
     fun setAutoLookupUnknown(enabled: Boolean) {
         viewModelScope.launch { repository.updateAutoLookupUnknown(enabled) }
     }
@@ -1118,6 +1117,33 @@ class BazelViewModel(
                 }
         }
     }
+
+    private val _mealPlan = MutableStateFlow(MealPlanUiState(weekStart = currentWeekStart()))
+    val mealPlan: StateFlow<MealPlanUiState> = _mealPlan.asStateFlow()
+    private var mealPlanJob: Job? = null
+
+    /** Loads the meal plan for [weekStart], the week already showing by default. */
+    fun loadMealPlan(weekStart: LocalDate = _mealPlan.value.weekStart) {
+        mealPlanJob?.cancel()
+        _mealPlan.update {
+            // Keep the old week on screen while the same week reloads; clear it for a new one
+            it.copy(
+                weekStart = weekStart,
+                week = it.week?.takeIf { week -> week.start == weekStart },
+                isLoading = true,
+                error = null,
+            )
+        }
+        mealPlanJob = viewModelScope.launch {
+            repository.fetchMealPlanWeek(weekStart)
+                .onSuccess { week -> _mealPlan.update { it.copy(week = week, isLoading = false) } }
+                .onFailure { e -> _mealPlan.update { it.copy(isLoading = false, error = e.message ?: "Couldn't load the meal plan.") } }
+        }
+    }
+
+    fun shiftMealPlanWeek(weeks: Long) = loadMealPlan(_mealPlan.value.weekStart.plusWeeks(weeks))
+
+    fun showThisWeeksMealPlan() = loadMealPlan(currentWeekStart())
 
     /** Re-reads Grocy. [silent] skips the "Synced" message, for refreshes Basil starts itself. */
     fun refreshBackend(silent: Boolean = false) {

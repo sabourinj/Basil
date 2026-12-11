@@ -24,16 +24,9 @@ fun DoNotBuyWarningDialog(
     onConfirm: () -> Unit,
     onCancel: () -> Unit
 ) {
-    Dialog(onDismissRequest = onCancel) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = DeepPurple,
-            border = BorderStroke(2.dp, ErrorRed)
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+    // Slides up like the other prompts
+    PromptDialog(onDismissRequest = onCancel, borderColor = ErrorRed, padding = 20.dp, bottom = {}, top = {
+            run {
                 Icon(
                     imageVector = Icons.Filled.Warning,
                     contentDescription = "Warning",
@@ -76,6 +69,5 @@ fun DoNotBuyWarningDialog(
                     }
                 }
             }
-        }
-    }
+    })
 }

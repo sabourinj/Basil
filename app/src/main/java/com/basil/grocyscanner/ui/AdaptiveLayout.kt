@@ -1,5 +1,14 @@
 package com.basil.grocyscanner.ui
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.navigationBarsPadding
 import android.content.Context
 import android.util.Base64
 import androidx.compose.foundation.BorderStroke
@@ -124,6 +133,7 @@ private fun Pane(modifier: Modifier, scrolls: Boolean, content: @Composable Colu
  * picker) and [bottom] (the shortcuts and buttons) sit side by side instead; both are
  * told which, so dividers between them can be left out.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PromptDialog(
     onDismissRequest: () -> Unit,
@@ -136,12 +146,33 @@ fun PromptDialog(
     val sideBySide = config.screenHeightDp.dp < ScreenLayout.COMPACT_HEIGHT &&
         config.screenWidthDp.dp >= ScreenLayout.TWO_PANE_MIN_WIDTH
     if (!sideBySide) {
-        Dialog(onDismissRequest = onDismissRequest) {
-            Surface(shape = RoundedCornerShape(16.dp), color = DeepPurple, border = BorderStroke(2.dp, borderColor)) {
-                Column(modifier = Modifier.padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
-                    top(false)
-                    bottom(false)
-                }
+        // Slides up from the bottom, like the scan result sheet; the handle carries
+        // the prompt's colour (green for a date, red for Do Not Buy)
+        ModalBottomSheet(
+            onDismissRequest = onDismissRequest,
+            modifier = Modifier.sheetBelowStatusBar(),
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = DeepPurple,
+            contentColor = Color.White,
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 12.dp, bottom = 4.dp)
+                        .size(width = 48.dp, height = 5.dp)
+                        .background(borderColor, RoundedCornerShape(50))
+                )
+            }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(padding)
+                    .navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                top(false)
+                bottom(false)
             }
         }
     } else {
@@ -164,6 +195,14 @@ fun PromptDialog(
         }
     }
 }
+
+/**
+ * For bottom sheets: their top edge stops a little below the status bar and the
+ * camera cutout, however tall their content.
+ */
+@Composable
+fun Modifier.sheetBelowStatusBar(): Modifier =
+    windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 16.dp)
 
 /** Where Grocy serves a product's picture, or null when it has none. */
 fun productImageUrl(context: Context, pictureName: String?): String? {

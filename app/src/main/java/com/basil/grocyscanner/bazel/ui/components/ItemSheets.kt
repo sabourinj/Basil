@@ -1,5 +1,6 @@
 package com.basil.grocyscanner.bazel.ui.components
 
+import com.basil.grocyscanner.ui.sheetBelowStatusBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,13 +27,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.Remove
@@ -80,7 +79,7 @@ import com.basil.grocyscanner.bazel.domain.model.InventoryCategoryOption
 import com.basil.grocyscanner.bazel.domain.model.InventoryItem
 import com.basil.grocyscanner.bazel.domain.model.InventoryLocationOption
 import com.basil.grocyscanner.bazel.domain.model.ItemCategory
-import com.basil.grocyscanner.bazel.domain.model.LocationZone
+import com.basil.grocyscanner.bazel.domain.model.NO_LOCATION_LABEL
 import com.basil.grocyscanner.bazel.domain.model.LookupSource
 import com.basil.grocyscanner.bazel.domain.model.NewItemDraft
 import com.basil.grocyscanner.bazel.domain.model.SmartOptionRanker
@@ -108,7 +107,7 @@ fun NewItemDraftSheet(
     errorMessage: String? = null,
     onTextChange: (name: String, brand: String, notes: String) -> Unit,
     onLocationChange: (InventoryLocationOption) -> Unit,
-    onCategoryChange: (LocationZone, ItemCategory) -> Unit,
+    onCategoryChange: (ItemCategory) -> Unit,
     onProductGroupChange: (InventoryCategoryOption?) -> Unit,
     onNumbersChange: (quantity: Int, unit: String, threshold: Int, barcode: String?) -> Unit,
     onSave: () -> Unit,
@@ -123,13 +122,11 @@ fun NewItemDraftSheet(
     val realGrocyGroups = remember(availableCategories) {
         availableCategories.filter { it.id != UNGROUPED_CATEGORY_ID }
     }
-    val zoneCategories = remember(draft.zone) {
-        ItemCategory.forZone(draft.zone)
-    }
 
     ModalBottomSheet(
         onDismissRequest = { if (!isSaving) onDismiss() },
         sheetState = sheetState,
+        modifier = Modifier.sheetBelowStatusBar(),
     ) {
         Column(
             modifier = Modifier
@@ -205,7 +202,7 @@ fun NewItemDraftSheet(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp),
                         )
-                        val bannerLocationLabel = draft.locationName?.takeIf { it.isNotBlank() } ?: draft.zone.displayName
+                        val bannerLocationLabel = draft.locationName?.takeIf { it.isNotBlank() } ?: NO_LOCATION_LABEL
                         val bannerGroupLabel = if (isGrocyMode) {
                             draft.productGroupName?.takeIf { it.isNotBlank() } ?: "Ungrouped"
                         } else {
@@ -223,7 +220,7 @@ fun NewItemDraftSheet(
                     value = draft.name,
                     onValueChange = { onTextChange(it, draft.brand, draft.notes) },
                     label = { Text("Item Name *") },
-                    placeholder = { Text("e.g., Duracell AA 16-Pack or Oat Milk") },
+                    placeholder = { Text("e.g., Oat Milk or Basmati Rice") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -260,14 +257,13 @@ fun NewItemDraftSheet(
                     )
                 }
 
-                // Dynamic Grocy location picker or Firestore zone picker
+                // Grocy location picker
                 if (isGrocyMode && availableLocations.isNotEmpty()) {
                     val rankedLocations = remember(
                         draft.name,
                         draft.brand,
                         draft.notes,
                         draft.category,
-                        draft.zone,
                         availableLocations,
                         effectiveLocationId,
                     ) {
@@ -279,7 +275,6 @@ fun NewItemDraftSheet(
                                 brand = draft.brand,
                                 notes = draft.notes,
                                 category = draft.category,
-                                zone = draft.zone,
                                 allLocations = availableLocations,
                                 selectedLocationId = effectiveLocationId,
                                 maxCount = COMPACT_SUGGESTED_COUNT,
@@ -308,36 +303,6 @@ fun NewItemDraftSheet(
                         },
                         onOpenAll = { showLocationPicker = true },
                     )
-                } else {
-                    Text("Location Zone", style = MaterialTheme.typography.titleSmall)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        LocationZone.entries.forEach { zone ->
-                            val selected = draft.zone == zone
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    val firstCat = ItemCategory.forZone(zone).first()
-                                    onCategoryChange(zone, firstCat)
-                                },
-                                label = { Text(zone.displayName) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (zone == LocationZone.HOUSE_GROCERIES) {
-                                            Icons.Default.Home
-                                        } else {
-                                            Icons.Default.BatteryChargingFull
-                                        },
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                },
-                                modifier = Modifier.testTag("draft_zone_${zone.name.lowercase()}"),
-                            )
-                        }
-                    }
                 }
 
                 // Grocy Product Group picker or Firestore Category picker
@@ -407,12 +372,11 @@ fun NewItemDraftSheet(
                         onOpenAll = { showGroupPicker = true },
                     )
                 } else {
-                    val catOptions = remember(zoneCategories) {
-                        zoneCategories.map { cat ->
+                    val catOptions = remember {
+                        ItemCategory.entries.map { cat ->
                             InventoryCategoryOption(
                                 id = cat.name,
                                 name = cat.displayName,
-                                zoneHint = cat.zone,
                             )
                         }
                     }
@@ -448,8 +412,8 @@ fun NewItemDraftSheet(
                         selectedId = draft.category.name,
                         allButtonTestTag = "draft_category_all_button",
                         onSelect = { selected ->
-                            zoneCategories.firstOrNull { it.name == selected.id }?.let { cat ->
-                                onCategoryChange(draft.zone, cat)
+                            ItemCategory.entries.firstOrNull { it.name == selected.id }?.let { cat ->
+                                onCategoryChange(cat)
                             }
                         },
                         onOpenAll = { showCategoryPicker = true },
@@ -572,13 +536,13 @@ fun NewItemDraftSheet(
         OptionSearchPickerDialog(
             title = "Select Category",
             searchPlaceholder = "Search categories…",
-            options = zoneCategories.map { cat ->
+            options = ItemCategory.entries.map { cat ->
                 PickerOptionItem(id = cat.name, label = cat.displayName)
             },
             selectedId = draft.category.name,
             onSelect = { selected ->
-                zoneCategories.firstOrNull { it.name == selected.id }?.let { cat ->
-                    onCategoryChange(draft.zone, cat)
+                ItemCategory.entries.firstOrNull { it.name == selected.id }?.let { cat ->
+                    onCategoryChange(cat)
                 }
                 showCategoryPicker = false
             },
@@ -603,7 +567,6 @@ fun EditItemSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var name by remember(item.id) { mutableStateOf(item.name) }
     var brand by remember(item.id) { mutableStateOf(item.brand) }
-    var zone by remember(item.id) { mutableStateOf(item.zone) }
     var locationId by remember(item.id) { mutableStateOf(item.locationId) }
     var locationName by remember(item.id) { mutableStateOf(item.locationName) }
     var productGroupId by remember(item.id) { mutableStateOf(item.productGroupId) }
@@ -621,13 +584,11 @@ fun EditItemSheet(
     val realGrocyGroups = remember(availableCategories) {
         availableCategories.filter { it.id != UNGROUPED_CATEGORY_ID }
     }
-    val zoneCategories = remember(zone) {
-        ItemCategory.forZone(zone)
-    }
 
     ModalBottomSheet(
         onDismissRequest = { if (!isSaving) onDismiss() },
         sheetState = sheetState,
+        modifier = Modifier.sheetBelowStatusBar(),
     ) {
         Column(
             modifier = Modifier
@@ -767,7 +728,6 @@ fun EditItemSheet(
                         brand,
                         notes,
                         category,
-                        zone,
                         availableLocations,
                         locationId,
                     ) {
@@ -779,7 +739,6 @@ fun EditItemSheet(
                                 brand = brand,
                                 notes = notes,
                                 category = category,
-                                zone = zone,
                                 allLocations = availableLocations,
                                 selectedLocationId = locationId,
                                 maxCount = COMPACT_SUGGESTED_COUNT,
@@ -807,26 +766,10 @@ fun EditItemSheet(
                             availableLocations.firstOrNull { it.id == selected.id }?.let { loc ->
                                 locationId = loc.id
                                 locationName = loc.name
-                                zone = loc.zoneHint
                             }
                         },
                         onOpenAll = { showLocationPicker = true },
                     )
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        LocationZone.entries.forEach { z ->
-                            FilterChip(
-                                selected = zone == z,
-                                onClick = {
-                                    zone = z
-                                    if (category.zone != z) {
-                                        category = ItemCategory.forZone(z).first()
-                                    }
-                                },
-                                label = { Text(z.displayName) },
-                            )
-                        }
-                    }
                 }
 
                 if (isGrocyMode) {
@@ -897,12 +840,11 @@ fun EditItemSheet(
                         onOpenAll = { showGroupPicker = true },
                     )
                 } else {
-                    val catOptions = remember(zoneCategories) {
-                        zoneCategories.map { cat ->
+                    val catOptions = remember {
+                        ItemCategory.entries.map { cat ->
                             InventoryCategoryOption(
                                 id = cat.name,
                                 name = cat.displayName,
-                                zoneHint = cat.zone,
                             )
                         }
                     }
@@ -938,7 +880,7 @@ fun EditItemSheet(
                         selectedId = category.name,
                         allButtonTestTag = "edit_category_all_button",
                         onSelect = { selected ->
-                            zoneCategories.firstOrNull { it.name == selected.id }?.let { cat ->
+                            ItemCategory.entries.firstOrNull { it.name == selected.id }?.let { cat ->
                                 category = cat
                             }
                         },
@@ -999,7 +941,6 @@ fun EditItemSheet(
                         item.copy(
                             name = name.trim(),
                             brand = brand.trim(),
-                            zone = zone,
                             locationId = locationId,
                             locationName = locationName,
                             productGroupId = productGroupId,
@@ -1033,7 +974,6 @@ fun EditItemSheet(
                 availableLocations.firstOrNull { it.id == selected.id }?.let { loc ->
                     locationId = loc.id
                     locationName = loc.name
-                    zone = loc.zoneHint
                 }
                 showLocationPicker = false
             },
@@ -1078,12 +1018,12 @@ fun EditItemSheet(
         OptionSearchPickerDialog(
             title = "Select Category",
             searchPlaceholder = "Search categories…",
-            options = zoneCategories.map { cat ->
+            options = ItemCategory.entries.map { cat ->
                 PickerOptionItem(id = cat.name, label = cat.displayName)
             },
             selectedId = category.name,
             onSelect = { selected ->
-                zoneCategories.firstOrNull { it.name == selected.id }?.let { cat ->
+                ItemCategory.entries.firstOrNull { it.name == selected.id }?.let { cat ->
                     category = cat
                 }
                 showCategoryPicker = false
@@ -1461,7 +1401,7 @@ private fun SourceBadge(source: LookupSource) {
         LookupSource.OpenFoodFacts -> "Looked up via Open Food Facts"
         LookupSource.OpenProductsFacts -> "Looked up via Open Products Facts"
         LookupSource.UpcItemDb -> "Looked up via UPCitemdb"
-        LookupSource.LocalDatabase -> "Matched local Bazel item"
+        LookupSource.LocalDatabase -> "Matched local Basil item"
         LookupSource.ManualEntry -> "Custom / Manual Entry"
     }
     Surface(

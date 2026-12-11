@@ -19,14 +19,6 @@ object SmartOptionRanker {
         ItemCategory.CONDIMENTS to listOf("fridge", "pantry", "spice", "rack", "door", "cupboard", "kitchen"),
         ItemCategory.BEVERAGES to listOf("fridge", "pantry", "drink", "beverage", "bar", "basement", "garage"),
         ItemCategory.OTHER_GROCERY to listOf("pantry", "kitchen", "fridge", "cupboard", "house"),
-        ItemCategory.AA_CELLS to listOf("workshop", "battery", "batteries", "drawer", "bench", "garage", "tool"),
-        ItemCategory.AAA_CELLS to listOf("workshop", "battery", "batteries", "drawer", "bench", "garage", "tool"),
-        ItemCategory.NINE_VOLT to listOf("workshop", "battery", "batteries", "drawer", "bench", "garage", "tool"),
-        ItemCategory.COIN_BUTTON to listOf("workshop", "battery", "batteries", "organizer", "drawer", "bench"),
-        ItemCategory.LITHIUM_ION to listOf("workshop", "battery", "charger", "bench", "garage", "tool"),
-        ItemCategory.C_D_CELLS to listOf("workshop", "battery", "garage", "utility", "closet", "bench"),
-        ItemCategory.TOOL_PACKS to listOf("workshop", "garage", "tool", "bench", "shed", "charger"),
-        ItemCategory.OTHER_BATTERY to listOf("workshop", "garage", "battery", "bench", "tool"),
     )
 
     private val ITEM_TO_LOCATION_HINTS: List<Pair<List<String>, List<String>>> = listOf(
@@ -40,8 +32,6 @@ object SmartOptionRanker {
             listOf("spice", "pantry", "rack", "cabinet"),
         listOf("soap", "shampoo", "toothpaste", "tissue", "toilet", "detergent", "bleach", "sponge", "cleaner", "trash bag") to
             listOf("bath", "laundry", "utility", "under sink", "closet", "cleaning"),
-        listOf("battery", "batteries", "aa", "aaa", "cr2032", "18650", "9v", "dewalt", "makita", "milwaukee", "ryobi", "screw", "bolt", "tape", "glue") to
-            listOf("workshop", "garage", "bench", "tool", "shed", "battery"),
     )
 
     fun rankLocations(
@@ -49,7 +39,6 @@ object SmartOptionRanker {
         brand: String = "",
         notes: String = "",
         category: ItemCategory? = null,
-        zone: LocationZone? = null,
         allLocations: List<InventoryLocationOption>,
         selectedLocationId: String? = null,
         maxCount: Int = 4,
@@ -63,7 +52,6 @@ object SmartOptionRanker {
         } else {
             null
         }
-        val effectiveZone = zone ?: inferredCat?.zone
 
         val directHintTargets = mutableSetOf<String>()
         ITEM_TO_LOCATION_HINTS.forEach { (triggers, targets) ->
@@ -103,11 +91,6 @@ object SmartOptionRanker {
                 } else if (token.length >= 4 && locNameLower.contains(token)) {
                     score += 40
                 }
-            }
-
-            // Zone alignment
-            if (effectiveZone != null && loc.zoneHint == effectiveZone) {
-                score += 20
             }
 
             // Popularity tie-breaker (bounded so semantics still win)
@@ -160,9 +143,6 @@ object SmartOptionRanker {
             if (inferredCat != null) {
                 if (group.id == inferredCat.name || groupLower == catDisplayLower) {
                     score += 160
-                }
-                if (group.zoneHint != null && group.zoneHint == inferredCat.zone) {
-                    score += 20
                 }
             }
 

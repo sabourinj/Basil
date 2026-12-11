@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,18 +44,20 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.work.WorkManager
 import com.basil.grocyscanner.bazel.notifications.LowStockNotifier
 import com.basil.grocyscanner.bazel.ui.BazelShell
+import com.basil.grocyscanner.bazel.ui.onboarding.GrocyConnectSheet
+import com.basil.grocyscanner.bazel.ui.onboarding.SetupExtrasSheet
+import com.basil.grocyscanner.bazel.ui.onboarding.WelcomeScreen
+import com.basil.grocyscanner.bazel.ui.screens.DeviceSettings
 import com.basil.grocyscanner.bazel.ui.BazelTab
 import com.basil.grocyscanner.bazel.ui.BazelViewModel
 import com.basil.grocyscanner.bazel.ui.theme.BazelTheme
 import com.basil.grocyscanner.bazel.ui.theme.BazelTypography
 import com.basil.grocyscanner.data.GrocyApi
 import com.basil.grocyscanner.data.UserfieldCreateRequest
-import com.basil.grocyscanner.ui.AiSetupScreen
 import com.basil.grocyscanner.ui.CameraScanning
-import com.basil.grocyscanner.ui.ScannerChoiceScreen
-import com.basil.grocyscanner.ui.GrocyScannerApp
-import com.basil.grocyscanner.ui.SettingsScreen
-import com.basil.grocyscanner.ui.UnconfiguredScreen
+import com.basil.grocyscanner.bazel.ui.inventory.ProductStockSheet
+import com.basil.grocyscanner.bazel.ui.scan.ScanScreen
+import com.basil.grocyscanner.bazel.ui.scan.rememberScanSubtitle
 import com.basil.grocyscanner.ui.theme.DeepPurple
 import com.basil.grocyscanner.viewmodel.ScannerViewModel
 import com.basil.grocyscanner.work.EnrichmentScheduler
@@ -210,11 +213,14 @@ class MainActivity : ComponentActivity() {
                 val currentVm = viewModel
                 // The open tab of the Bazel layout; Basil's scanner is home
                 var shellTab by rememberSaveable { mutableStateOf(BazelTab.SCAN) }
+                // The tab Settings returns to: the last one from the tab bar
+                var lastBarTab by rememberSaveable { mutableStateOf(BazelTab.SCAN) }
                 if (openRestockRequest) {
                     shellTab = BazelTab.RESTOCK
                     openRestockRequest = false
                 }
                 var aiEnabledState by remember { mutableStateOf(sharedPrefs.getBoolean("AI_ENABLED", false)) }
+                var hasGeminiKey by remember { mutableStateOf(!sharedPrefs.getString("GEMINI_KEY", null).isNullOrBlank()) }
                 var resetDurationSeconds by remember { mutableStateOf(sharedPrefs.getInt("RESET_DURATION", 8)) }
                 // Scan sounds and vibration, both on unless turned off in Settings
                 var soundEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("SOUND_ENABLED", true)) }
@@ -233,65 +239,67 @@ class MainActivity : ComponentActivity() {
 
                 var currentScreen by remember {
                     mutableStateOf(
-                        if (savedUrl.isNullOrBlank()) {
-                            // First run: ask how this device scans, so the setup QR codes can be read
-                            if (hasCamera && !sharedPrefs.contains(CameraScanning.PREF_KEY)) "scanner_choice" else "unconfigured"
-                        }
-                        else if (!sharedPrefs.contains("AI_ENABLED")) "ai_setup"
+                        // First run: welcome, then the Grocy sheet, then the extras sheet
+                        if (savedUrl.isNullOrBlank()) "welcome"
+                        else if (!sharedPrefs.contains("AI_ENABLED")) "extras"
                         else "scanner"
                     )
                 }
+                var showGrocySheet by remember { mutableStateOf(false) }
+                // The scanner question is only for devices with a camera, and only until answered
+                var extrasAskScanner by remember { mutableStateOf(hasCamera && !sharedPrefs.contains(CameraScanning.PREF_KEY)) }
+                // A hardware scan during setup suggests that's how this device scans
+                var sawHardwareScan by remember { mutableStateOf(false) }
+                // Settings' Gemini switch with no key yet asks for one
+                var showGeminiSheet by remember { mutableStateOf(false) }
+                // Scans during setup go to whichever sheet is up. The Grocy one keeps the
+                // last scan, since a hardware scan can arrive before the sheet opens.
+                val grocySetupScans = remember { MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 4) }
+                val extrasScans = remember { MutableSharedFlow<String>(extraBufferCapacity = 4) }
+                val inventoryScans = remember { MutableSharedFlow<String>(extraBufferCapacity = 4) }
 
-                fun chooseScanner(useCamera: Boolean) {
-                    sharedPrefs.edit { putBoolean(CameraScanning.PREF_KEY, useCamera) }
-                    cameraScanEnabled = useCamera
-                    if (currentScreen == "scanner_choice") currentScreen = "unconfigured"
+                fun saveGemini(key: String?) {
+                    sharedPrefs.edit {
+                        if (key != null) putString("GEMINI_KEY", key)
+                        putBoolean("AI_ENABLED", key != null)
+                    }
+                    aiEnabledState = key != null
+                    if (key != null) hasGeminiKey = true
+                    initializeApi(
+                        sharedPrefs.getString("API_URL", "")!!,
+                        sharedPrefs.getString("API_TOKEN", "")!!,
+                        key
+                    )
                 }
 
-                // Back to the scanner question, e.g. when the setup QR code won't scan this way
-                fun backToScannerChoice() {
-                    sharedPrefs.edit { remove(CameraScanning.PREF_KEY) }
-                    cameraScanEnabled = false
-                    currentScreen = "scanner_choice"
+                fun finishSetup(useCamera: Boolean?, geminiKey: String?) {
+                    if (useCamera != null) {
+                        sharedPrefs.edit { putBoolean(CameraScanning.PREF_KEY, useCamera) }
+                        cameraScanEnabled = useCamera
+                    }
+                    saveGemini(geminiKey)
+                    currentScreen = "scanner"
                 }
 
                 // Every scan lands here, from the hardware scanner's broadcast, a USB or
                 // Bluetooth scanner typing like a keyboard, or the camera
                 fun handleScan(scannedText: String, fromHardware: Boolean) {
                     when (currentScreen) {
-                        "scanner_choice" -> {
-                            // A hardware scan answers the question; if it was the Grocy QR code, use it too
-                            if (fromHardware) {
-                                chooseScanner(useCamera = false)
-                                handleScan(scannedText, fromHardware)
-                            }
+                        "welcome" -> {
+                            if (fromHardware) sawHardwareScan = true
+                            showGrocySheet = true
+                            grocySetupScans.tryEmit(scannedText)
                         }
-                        "unconfigured" -> {
-                            if (scannedText.contains("|")) {
-                                val parts = scannedText.split("|")
-                                if (parts.size >= 2) {
-                                    sharedPrefs.edit {
-                                        putString("API_URL", parts[0])
-                                        putString("API_TOKEN", parts[1])
-                                    }
-                                    currentScreen = "ai_setup"
-                                }
-                            }
+                        "extras" -> {
+                            if (fromHardware) sawHardwareScan = true
+                            extrasScans.tryEmit(scannedText)
                         }
-                        "ai_setup" -> {
-                            sharedPrefs.edit {
-                                putString("GEMINI_KEY", scannedText)
-                                putBoolean("AI_ENABLED", true)
-                            }
-                            aiEnabledState = true
-                            initializeApi(
-                                sharedPrefs.getString("API_URL", "")!!,
-                                sharedPrefs.getString("API_TOKEN", "")!!,
-                                scannedText
-                            )
-                            currentScreen = "scanner"
-                        }
-                        "scanner" -> {
+                        "scanner" -> if (showGeminiSheet) {
+                            extrasScans.tryEmit(scannedText)
+                        } else if (shellTab == BazelTab.INVENTORY) {
+                            // On Inventory a scan looks the product up instead
+                            inventoryScans.tryEmit(scannedText)
+                        } else {
                             // A scan shows its result, so bring the scanner forward
                             shellTab = BazelTab.SCAN
                             viewModel?.onBarcodeScanned(scannedText)
@@ -343,26 +351,47 @@ class MainActivity : ComponentActivity() {
                     }
 
                     when (currentScreen) {
-                        "scanner_choice" -> ScannerChoiceScreen(onChoose = { chooseScanner(it) })
-                        "unconfigured" -> {
-                            // Only devices with a camera were asked the question
-                            val onBack: (() -> Unit)? = if (hasCamera) ({ backToScannerChoice() }) else null
-                            BackHandler(enabled = onBack != null) { onBack?.invoke() }
-                            UnconfiguredScreen(onCameraScan = onCameraScan, onBack = onBack)
+                        "welcome", "extras" -> BazelTheme {
+                            androidx.compose.material3.Surface(
+                                modifier = Modifier.fillMaxSize(),
+                                color = MaterialTheme.colorScheme.background,
+                                contentColor = MaterialTheme.colorScheme.onBackground,
+                            ) {
+                                WelcomeScreen(onGetStarted = { showGrocySheet = true })
+                            }
+                            if (currentScreen == "welcome" && showGrocySheet) {
+                                GrocyConnectSheet(
+                                    hasCamera = hasCamera,
+                                    incomingScans = grocySetupScans,
+                                    onTest = { url, key ->
+                                        (application as BasilApplication).inventoryRepository.testGrocyConnection(url, key)
+                                    },
+                                    onConnected = { url, key ->
+                                        sharedPrefs.edit {
+                                            putString("API_URL", url)
+                                            putString("API_TOKEN", key)
+                                        }
+                                        showGrocySheet = false
+                                        grocySetupScans.resetReplayCache()
+                                        extrasAskScanner = hasCamera
+                                        currentScreen = "extras"
+                                    },
+                                    onDismiss = {
+                                        showGrocySheet = false
+                                        grocySetupScans.resetReplayCache()
+                                    },
+                                )
+                            }
+                            if (currentScreen == "extras") {
+                                SetupExtrasSheet(
+                                    askScanner = extrasAskScanner,
+                                    hasCamera = hasCamera,
+                                    defaultUseCamera = hasCamera && !sawHardwareScan,
+                                    incomingScans = extrasScans,
+                                    onDone = { useCamera, key -> finishSetup(useCamera, key) },
+                                )
+                            }
                         }
-                        "ai_setup" -> AiSetupScreen(
-                            onEnableAi = {
-                                sharedPrefs.edit { putBoolean("AI_ENABLED", true) }
-                                aiEnabledState = true
-                            },
-                            onSkip = {
-                                sharedPrefs.edit { putBoolean("AI_ENABLED", false) }
-                                aiEnabledState = false
-                                initializeApi(sharedPrefs.getString("API_URL", "")!!, sharedPrefs.getString("API_TOKEN", "")!!, null)
-                                currentScreen = "scanner"
-                            },
-                            onCameraScan = onCameraScan
-                        )
                         "scanner" -> currentVm?.let {
                             // Keyed by server, so connecting another Grocy starts fresh
                             val grocyUrl = sharedPrefs.getString("API_URL", "").orEmpty()
@@ -374,41 +403,15 @@ class MainActivity : ComponentActivity() {
                                     appContext = applicationContext,
                                 ),
                             )
-                            // Tab bar back steps to the scanner first, then the usual home handling
-                            BackHandler(enabled = shellTab != BazelTab.SCAN) { shellTab = BazelTab.SCAN }
-                            BazelTheme {
-                                BazelShell(
-                                    viewModel = bazelVm,
-                                    selectedTab = shellTab,
-                                    onSelectTab = { tab -> shellTab = tab },
-                                    onOpenScannerSettings = { currentScreen = "settings" },
-                                    scanContent = {
-                                        MaterialTheme(typography = BazelTypography) {
-                                            GrocyScannerApp(
-                                                it,
-                                                resetDurationSeconds,
-                                                onNavigateToSettings = { shellTab = BazelTab.SETTINGS },
-                                                onCameraScan = onCameraScan,
-                                                soundEnabled = soundEnabled,
-                                                vibrationEnabled = vibrationEnabled,
-                                                cameraTriggers = if (volumeKeysActive) cameraTriggers else null
-                                            )
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                        "settings" -> {
-                            // Back gesture does what the back arrow does
-                            BackHandler { currentScreen = "scanner" }
-                            SettingsScreen(
+                            val vmLocations by it.locations.collectAsState()
+                            val deviceSettings = DeviceSettings(
                                 isAiEnabled = aiEnabledState,
                                 onToggleAi = { enabled ->
                                     aiEnabledState = enabled
                                     sharedPrefs.edit { putBoolean("AI_ENABLED", enabled) }
-    
+
                                     if (enabled && sharedPrefs.getString("GEMINI_KEY", null).isNullOrBlank()) {
-                                        currentScreen = "ai_setup"
+                                        showGeminiSheet = true
                                     } else {
                                         initializeApi(
                                             sharedPrefs.getString("API_URL", "")!!,
@@ -418,6 +421,20 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 geminiModel = geminiModelState,
+                                hasGeminiKey = hasGeminiKey,
+                                onForgetGeminiKey = {
+                                    sharedPrefs.edit {
+                                        remove("GEMINI_KEY")
+                                        putBoolean("AI_ENABLED", false)
+                                    }
+                                    hasGeminiKey = false
+                                    aiEnabledState = false
+                                    initializeApi(
+                                        sharedPrefs.getString("API_URL", "")!!,
+                                        sharedPrefs.getString("API_TOKEN", "")!!,
+                                        null
+                                    )
+                                },
                                 onGeminiModelChange = { model ->
                                     geminiModelState = model
                                     sharedPrefs.edit { putString(GeminiConfig.PREF_KEY, model) }
@@ -453,17 +470,21 @@ class MainActivity : ComponentActivity() {
                                     volumeScanEnabled = enabled
                                     sharedPrefs.edit { putBoolean("VOLUME_KEY_SCAN", enabled) }
                                 },
+                                useCamera = if (hasCamera) cameraScanEnabled else null,
+                                onUseCameraChange = { useCamera ->
+                                    cameraScanEnabled = useCamera
+                                    sharedPrefs.edit { putBoolean(CameraScanning.PREF_KEY, useCamera) }
+                                },
                                 screenOrientation = screenOrientation,
                                 onScreenOrientationChange = { orientation ->
                                     screenOrientation = orientation
                                     sharedPrefs.edit { putString(ScreenOrientation.PREF_KEY, orientation.prefValue) }
                                     requestedOrientation = orientation.activityValue
                                 },
-                                viewModel = currentVm!!,
+                                locations = vmLocations,
                                 onStartBatchMove = { locId, locName ->
-                                    currentVm.startBatchMove(locId, locName)
+                                    it.startBatchMove(locId, locName)
                                     shellTab = BazelTab.SCAN
-                                    currentScreen = "scanner"
                                 },
                                 deviceLocationId = deviceLocationId,
                                 deviceLocationName = deviceLocationName,
@@ -479,7 +500,7 @@ class MainActivity : ComponentActivity() {
                                             putString(PURCHASE_LOCATION_NAME, location.name)
                                         }
                                     }
-                                    currentVm.setDeviceLocationId(location?.id)
+                                    it.setDeviceLocationId(location?.id)
                                 },
                                 isDefaultHome = isDefaultHome,
                                 onOpenAndroidSettings = { openSystemSettings(Settings.ACTION_SETTINGS) },
@@ -501,6 +522,7 @@ class MainActivity : ComponentActivity() {
                                     shellTab = BazelTab.SCAN
                                     viewModel = null
                                     aiEnabledState = false
+                                    hasGeminiKey = false
                                     resetDurationSeconds = 8
                                     soundEnabled = true
                                     vibrationEnabled = true
@@ -509,10 +531,57 @@ class MainActivity : ComponentActivity() {
                                     deviceLocationId = null
                                     deviceLocationName = null
                                     cameraScanEnabled = false
-                                    currentScreen = if (hasCamera) "scanner_choice" else "unconfigured"
+                                    sawHardwareScan = false
+                                    extrasAskScanner = hasCamera
+                                    currentScreen = "welcome"
                                 },
-                                onNavigateBack = { currentScreen = "scanner" }
                             )
+                            // Tab bar back steps to the scanner first, then the usual home handling
+                            BackHandler(enabled = shellTab != BazelTab.SCAN) {
+                                // Back from Settings returns to where it was opened from
+                                shellTab = if (shellTab == BazelTab.SETTINGS) lastBarTab else BazelTab.SCAN
+                            }
+                            BazelTheme {
+                                BazelShell(
+                                    viewModel = bazelVm,
+                                    selectedTab = shellTab,
+                                    onSelectTab = { tab ->
+                                        if (shellTab.inBar) lastBarTab = shellTab
+                                        shellTab = tab
+                                    },
+                                    onCloseSettings = { shellTab = lastBarTab },
+                                    deviceSettings = deviceSettings,
+                                    scanSubtitle = rememberScanSubtitle(it),
+                                    productSheet = { target, stock, onEdit, onDismiss ->
+                                        ProductStockSheet(scanner = it, target = target, stock = stock, onEdit = onEdit, onDismiss = onDismiss)
+                                    },
+                                    inventoryScans = inventoryScans,
+                                    cameraSearch = cameraScanEnabled,
+                                    scanContent = {
+                                        ScanScreen(
+                                            viewModel = it,
+                                            resetDurationSeconds = resetDurationSeconds,
+                                            onCameraScan = onCameraScan,
+                                            onManualScan = { code -> handleScan(code, fromHardware = false) },
+                                            soundEnabled = soundEnabled,
+                                            vibrationEnabled = vibrationEnabled,
+                                            cameraTriggers = if (volumeKeysActive) cameraTriggers else null,
+                                        )
+                                    },
+                                )
+                                if (showGeminiSheet) {
+                                    SetupExtrasSheet(
+                                        askScanner = false,
+                                        hasCamera = hasCamera,
+                                        defaultUseCamera = cameraScanEnabled,
+                                        incomingScans = extrasScans,
+                                        onDone = { _, key ->
+                                            showGeminiSheet = false
+                                            saveGemini(key)
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }

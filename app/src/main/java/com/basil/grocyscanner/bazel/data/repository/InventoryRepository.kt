@@ -9,7 +9,6 @@ import com.basil.grocyscanner.bazel.domain.model.InventoryCategoryOption
 import com.basil.grocyscanner.bazel.domain.model.InventoryItem
 import com.basil.grocyscanner.bazel.domain.model.InventoryLocationOption
 import com.basil.grocyscanner.bazel.domain.model.ItemCategory
-import com.basil.grocyscanner.bazel.domain.model.LocationZone
 import com.basil.grocyscanner.bazel.domain.model.NewItemDraft
 import com.basil.grocyscanner.bazel.domain.model.ScanEvent
 import com.basil.grocyscanner.bazel.domain.model.ScanMode
@@ -128,12 +127,7 @@ class InventoryRepository(
     }
 
     suspend fun lookupForDraft(barcode: String): NewItemDraft {
-        val settings = settingsStore.getCurrentSettings()
-        return lookupRepository.lookupBarcode(
-            barcode = barcode.trim().take(64),
-            defaultGroceryThreshold = settings.defaultGroceryThreshold,
-            defaultBatteryThreshold = settings.defaultBatteryThreshold,
-        )
+        return lookupRepository.lookupBarcode(barcode = barcode.trim().take(64))
     }
 
     suspend fun saveItem(
@@ -142,7 +136,6 @@ class InventoryRepository(
         barcode: String?,
         name: String,
         brand: String,
-        zone: LocationZone,
         category: ItemCategory,
         quantity: Int,
         unit: String,
@@ -158,7 +151,6 @@ class InventoryRepository(
                 barcode = barcode,
                 name = name,
                 brand = brand,
-                zone = zone,
                 category = category,
                 quantity = quantity,
                 unit = unit,
@@ -234,6 +226,8 @@ class InventoryRepository(
         return grocyDataSource.clearDoneShoppingListItems()
     }
 
+    suspend fun fetchMealPlanWeek(start: java.time.LocalDate) = grocyDataSource.fetchMealPlanWeek(start)
+
     suspend fun addMissingLowStockToShoppingList(): Result<Unit> {
         return grocyDataSource.addMissingLowStockToShoppingList()
     }
@@ -248,14 +242,6 @@ class InventoryRepository(
 
     suspend fun updateExpiringSoonDays(days: Int) {
         settingsStore.setExpiringSoonDays(days)
-    }
-
-    suspend fun updateDefaultGroceryThreshold(threshold: Int) {
-        settingsStore.setDefaultGroceryThreshold(threshold)
-    }
-
-    suspend fun updateDefaultBatteryThreshold(threshold: Int) {
-        settingsStore.setDefaultBatteryThreshold(threshold)
     }
 
     suspend fun updateAutoLookupUnknown(enabled: Boolean) {

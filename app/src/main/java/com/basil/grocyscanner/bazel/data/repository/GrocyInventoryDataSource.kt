@@ -8,7 +8,6 @@ import com.basil.grocyscanner.bazel.data.remote.GrocyApi
 import com.basil.grocyscanner.bazel.data.remote.GrocyClientFactory
 import com.basil.grocyscanner.bazel.data.remote.GrocyConnectionTestResult
 import com.basil.grocyscanner.bazel.data.remote.GrocyCreateBarcodeRequest
-import com.basil.grocyscanner.bazel.data.remote.GrocyCreateLocationRequest
 import com.basil.grocyscanner.bazel.data.remote.GrocyCreatedObjectResponse
 import com.basil.grocyscanner.bazel.data.remote.GrocyMapper
 import com.basil.grocyscanner.bazel.data.remote.GrocyProductDto
@@ -23,12 +22,16 @@ import com.basil.grocyscanner.bazel.data.remote.GrocyStockConsumeRequest
 import com.basil.grocyscanner.bazel.data.remote.GrocyStockInventoryRequest
 import com.basil.grocyscanner.bazel.data.remote.GrocyStockTransferRequest
 import com.basil.grocyscanner.bazel.data.remote.GrocyUrlValidator
+import com.basil.grocyscanner.bazel.data.remote.MealPlanMapper
+import com.basil.grocyscanner.bazel.domain.model.MealPlanWeek
+import java.time.LocalDate
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import com.basil.grocyscanner.bazel.domain.model.InventoryCategoryOption
 import com.basil.grocyscanner.bazel.domain.model.InventoryItem
 import com.basil.grocyscanner.bazel.domain.model.InventoryLocationOption
 import com.basil.grocyscanner.bazel.domain.model.ItemCategorizer
 import com.basil.grocyscanner.bazel.domain.model.ItemCategory
-import com.basil.grocyscanner.bazel.domain.model.LocationZone
 import com.basil.grocyscanner.bazel.domain.model.LookupSource
 import com.basil.grocyscanner.bazel.domain.model.NewItemDraft
 import com.basil.grocyscanner.bazel.domain.model.ScanEvent
@@ -215,7 +218,10 @@ class GrocyInventoryDataSource(
                     }
                     val updatedItem = refreshed.items.firstOrNull { it.id == existingItem.id }
                         ?: refreshed.items.firstOrNull { grocyProductIdFromItemId(it.id) == matchedProductId }
-                        ?: existingItem.copy(quantity = (existingItem.quantity + delta).coerceAtLeast(0))
+                        ?: existingItem.copy(
+                        quantity = (existingItem.quantity + delta).coerceAtLeast(0),
+                        productQuantity = existingItem.productQuantity.takeIf { it >= 0 }?.let { (it + delta).coerceAtLeast(0) } ?: -1,
+                    )
 
                     recordLocalScanEvent(
                         itemId = updatedItem.id,
@@ -223,7 +229,6 @@ class GrocyInventoryDataSource(
                         barcode = updatedItem.barcode ?: cleanCode,
                         delta = if (mode == ScanMode.REMOVE && existingItem.quantity == 0) 0 else delta,
                         resultingQuantity = updatedItem.quantity,
-                        zone = updatedItem.zone,
                         locationName = updatedItem.effectiveLocationName,
                     )
 
@@ -245,22 +250,13 @@ class GrocyInventoryDataSource(
             }
 
             val draft = if (settings.autoLookupUnknownBarcodes) {
-                lookupRepository.lookupBarcode(
-                    barcode = cleanCode,
-                    defaultGroceryThreshold = settings.defaultGroceryThreshold,
-                    defaultBatteryThreshold = settings.defaultBatteryThreshold,
-                )
+                lookupRepository.lookupBarcode(barcode = cleanCode)
             } else {
-                val cat = ItemCategorizer.categorize(
-                    name = "",
-                    defaultGroceryThreshold = settings.defaultGroceryThreshold,
-                    defaultBatteryThreshold = settings.defaultBatteryThreshold,
-                )
+                val cat = ItemCategorizer.categorize(name = "")
                 NewItemDraft(
                     barcode = cleanCode,
                     name = "",
                     brand = "",
-                    zone = cat.zone,
                     category = cat.category,
                     quantity = 1,
                     unit = cat.suggestedUnit,
@@ -272,7 +268,7 @@ class GrocyInventoryDataSource(
                 )
             }
 
-            val suggestedLoc = suggestGrocyLocationForZone(snapshot.locationOptions, draft.zone)
+            val suggestedLoc = snapshot.locationOptions.firstOrNull()
             val suggestedGroup = GrocyMapper.suggestProductGroup(
                 groups = snapshot.productGroups,
                 category = draft.category,
@@ -301,7 +297,6 @@ class GrocyInventoryDataSource(
         barcode: String?,
         name: String,
         brand: String,
-        zone: LocationZone,
         category: ItemCategory,
         quantity: Int,
         unit: String,
@@ -339,11 +334,9 @@ class GrocyInventoryDataSource(
 
                 val existingProduct = targetProductId?.let { snapshot.productsById[it] }
                 val resolvedLocationId = resolveGrocyLocationId(
-                    api = api,
                     snapshot = snapshot,
                     requestedLocationId = locationId?.toIntOrNull(),
                     fallbackLocationId = existingProduct?.locationId,
-                    zoneHint = zone,
                 )
                 val resolvedProductGroupId = resolveGrocyProductGroupId(
                     snapshot = snapshot,
@@ -542,7 +535,6 @@ class GrocyInventoryDataSource(
                         barcode = cleanBarcode,
                         name = cleanName,
                         brand = cleanBrand,
-                        zone = zone,
                         category = category,
                         quantity = clampedQty,
                         unit = cleanUnit,
@@ -560,7 +552,6 @@ class GrocyInventoryDataSource(
                     barcode = item.barcode,
                     delta = eventDelta,
                     resultingQuantity = item.quantity,
-                    zone = item.zone,
                     locationName = item.effectiveLocationName,
                 )
                 item
@@ -621,7 +612,10 @@ class GrocyInventoryDataSource(
                     ?: refreshed.items.firstOrNull {
                         grocyProductIdFromItemId(it.id) == productId && it.locationId == item.locationId
                     }
-                    ?: item.copy(quantity = (item.quantity + delta).coerceAtLeast(0))
+                    ?: item.copy(
+                        quantity = (item.quantity + delta).coerceAtLeast(0),
+                        productQuantity = item.productQuantity.takeIf { it >= 0 }?.let { (it + delta).coerceAtLeast(0) } ?: -1,
+                    )
             }
 
             recordLocalScanEvent(
@@ -630,7 +624,6 @@ class GrocyInventoryDataSource(
                 barcode = updated.barcode,
                 delta = delta,
                 resultingQuantity = updated.quantity,
-                zone = updated.zone,
                 locationName = updated.effectiveLocationName,
             )
 
@@ -904,6 +897,50 @@ class GrocyInventoryDataSource(
         }
     }
 
+    /** The meal planner's week from [start]: recipes, products and notes, with recipe stock coverage. */
+    suspend fun fetchMealPlanWeek(start: LocalDate): Result<MealPlanWeek> {
+        return try {
+            val settings = settingsStore.getCurrentSettings()
+            val api = createConfiguredClient(settings)
+            val week = withContext(Dispatchers.IO) {
+                coroutineScope {
+                    val entries = async { api.getMealPlan(MealPlanMapper.weekFilters(start)) }
+                    val sections = async { api.getMealPlanSections() }
+                    val recipes = async { api.getRecipes() }
+                    // Coverage is a nicety: a Grocy that can't work it out still shows the plan
+                    val fulfillment = async {
+                        try {
+                            api.getRecipesFulfillment()
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Recipe fulfillment unavailable: ${e.message}")
+                            emptyList()
+                        }
+                    }
+                    val products = async { api.getProducts() }
+                    val units = async { api.getQuantityUnits() }
+                    MealPlanMapper.toWeek(
+                        start = start,
+                        entries = entries.await(),
+                        sections = sections.await(),
+                        recipes = recipes.await(),
+                        fulfillment = fulfillment.await(),
+                        products = products.await(),
+                        quantityUnits = units.await(),
+                        serverUrl = settings.grocyServerUrl,
+                    )
+                }
+            }
+            Result.success(week)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Log.w(TAG, "Meal plan fetch failed: ${e.message}")
+            Result.failure(IllegalStateException(formatErrorMessage(e), e))
+        }
+    }
+
     suspend fun addMissingLowStockToShoppingList(): Result<Unit> {
         return try {
             val settings = settingsStore.getCurrentSettings()
@@ -933,7 +970,7 @@ class GrocyInventoryDataSource(
             val snapshot = syncMutex.withLock {
                 fetchAndStoreSnapshotLocked()
             }
-            val lowItems = snapshot.items.filter { it.isLowStock }
+            val lowItems = snapshot.items.filter { it.isLowStock }.distinctBy { it.productKey }
             if (lowItems.isNotEmpty()) {
                 lowStockNotifier.notifyLowStockSummary(lowItems)
             }
@@ -1561,20 +1598,10 @@ class GrocyInventoryDataSource(
         return matched?.id?.takeIf { it != existingProduct?.quIdStock }
     }
 
-    private fun suggestGrocyLocationForZone(
-        locationOptions: List<InventoryLocationOption>,
-        zone: LocationZone,
-    ): InventoryLocationOption? {
-        return locationOptions.firstOrNull { GrocyMapper.inferZoneFromLocationName(it.name) == zone }
-            ?: locationOptions.firstOrNull()
-    }
-
-    private suspend fun resolveGrocyLocationId(
-        api: GrocyApi,
+    private fun resolveGrocyLocationId(
         snapshot: GrocySnapshot,
         requestedLocationId: Int?,
         fallbackLocationId: Int?,
-        zoneHint: LocationZone,
     ): Int {
         if (requestedLocationId != null && snapshot.locations.any { it.id == requestedLocationId }) {
             return requestedLocationId
@@ -1582,27 +1609,8 @@ class GrocyInventoryDataSource(
         if (fallbackLocationId != null && snapshot.locations.any { it.id == fallbackLocationId }) {
             return fallbackLocationId
         }
-        val hintMatch = snapshot.locations.firstOrNull {
-            GrocyMapper.inferZoneFromLocationName(it.name) == zoneHint
-        }
-        if (hintMatch != null) return hintMatch.id
-
-        if (snapshot.locations.isNotEmpty()) {
-            return snapshot.locations.first().id
-        }
-
-        // Only if the Grocy instance literally has zero locations configured
-        val created = withContext(Dispatchers.IO) {
-            runCatching {
-                api.createLocation(
-                    GrocyCreateLocationRequest(
-                        name = if (zoneHint == LocationZone.HOUSE_GROCERIES) "House" else "Workshop",
-                        description = zoneHint.description,
-                    ),
-                ).createdObjectId
-            }.getOrNull()
-        }
-        return created?.takeIf { it > 0 } ?: 1
+        return snapshot.locations.firstOrNull()?.id
+            ?: throw IllegalStateException("Add a location in Grocy first, then try again.")
     }
 
     private fun resolveGrocyProductGroupId(
@@ -1663,7 +1671,6 @@ class GrocyInventoryDataSource(
         barcode: String?,
         delta: Int,
         resultingQuantity: Int,
-        zone: LocationZone,
         locationName: String,
     ) {
         val event = ScanEvent(
@@ -1673,7 +1680,6 @@ class GrocyInventoryDataSource(
             barcode = barcode,
             delta = delta,
             resultingQuantity = resultingQuantity,
-            zone = zone,
             timestamp = System.currentTimeMillis(),
             locationName = locationName,
         )

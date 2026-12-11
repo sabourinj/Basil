@@ -78,12 +78,15 @@ import java.util.Locale
 fun ColumnScope.InventoryResultView(
     currentState: ScannerViewModel.AppState.InventoryResult,
     viewModel: ScannerViewModel,
-    layout: ScreenLayout = ScreenLayout.Phone
+    layout: ScreenLayout = ScreenLayout.Phone,
+    // In place of the Qty/Expires table, when given
+    stock: (@Composable () -> Unit)? = null
 ) {
     val productId = currentState.product.id
     InventoryResultContent(
         currentState = currentState,
         layout = layout,
+        stock = stock,
         onPrintLabel = { entryId -> viewModel.printInventoryLabel(productId, entryId) },
         onOpenEntry = { stockId -> viewModel.openInventoryEntry(productId, stockId) },
         onAddToList = { viewModel.performQuickAction(productId, "shopping_list") }
@@ -102,7 +105,8 @@ fun ColumnScope.InventoryResultContent(
     layout: ScreenLayout,
     onPrintLabel: (entryId: Int?) -> Unit,
     onOpenEntry: (stockId: String?) -> Unit,
-    onAddToList: () -> Unit
+    onAddToList: () -> Unit,
+    stock: (@Composable () -> Unit)? = null
 ) {
     var showGrocycodeDialog by remember { mutableStateOf(false) }
     var showLabelPicker by remember { mutableStateOf(false) }
@@ -225,7 +229,8 @@ fun ColumnScope.InventoryResultContent(
                     grocycodeButton()
                 }
                 Spacer(modifier = Modifier.height(24.dp))
-                InventoryStock(currentState, fillHeight = true, large = layout.roomy, modifier = Modifier.fillMaxWidth().weight(1f, fill = false))
+                if (stock != null) stock()
+                else InventoryStock(currentState, fillHeight = true, large = layout.roomy, modifier = Modifier.fillMaxWidth().weight(1f, fill = false))
             }
         )
     } else {
@@ -266,7 +271,8 @@ fun ColumnScope.InventoryResultContent(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        InventoryStock(currentState, fillHeight = false, modifier = Modifier.fillMaxWidth(0.85f))
+        if (stock != null) stock()
+        else InventoryStock(currentState, fillHeight = false, modifier = Modifier.fillMaxWidth(0.85f))
     }
 
     if (showGrocycodeDialog) {

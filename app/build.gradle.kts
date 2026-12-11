@@ -23,6 +23,12 @@ android {
     }
 
     buildTypes {
+        // The Bazel UI experiment installs beside Basil instead of replacing it,
+        // so the phone's real Basil (and its Grocy setup) stays untouched
+        debug {
+            applicationIdSuffix = ".bazel"
+            versionNameSuffix = "-bazel"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

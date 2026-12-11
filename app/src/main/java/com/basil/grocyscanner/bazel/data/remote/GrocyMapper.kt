@@ -1,12 +1,12 @@
 package com.basil.grocyscanner.bazel.data.remote
 
 import com.basil.grocyscanner.bazel.data.local.BazelSettings
+import com.basil.grocyscanner.bazel.domain.model.ExpirationHelper
 import com.basil.grocyscanner.bazel.domain.model.InventoryCategoryOption
 import com.basil.grocyscanner.bazel.domain.model.InventoryItem
 import com.basil.grocyscanner.bazel.domain.model.InventoryLocationOption
 import com.basil.grocyscanner.bazel.domain.model.ItemCategorizer
 import com.basil.grocyscanner.bazel.domain.model.ItemCategory
-import com.basil.grocyscanner.bazel.domain.model.LocationZone
 import com.basil.grocyscanner.bazel.domain.model.ShoppingListItem
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlin.math.roundToInt
@@ -59,7 +59,13 @@ object GrocyMapper {
         return out.toString()
     }
 
-    fun buildProductPictureUrl(baseServerUrl: String, pictureFileName: String?): String? {
+    fun buildProductPictureUrl(baseServerUrl: String, pictureFileName: String?): String? =
+        buildPictureUrl(baseServerUrl, "productpictures", pictureFileName)
+
+    fun buildRecipePictureUrl(baseServerUrl: String, pictureFileName: String?): String? =
+        buildPictureUrl(baseServerUrl, "recipepictures", pictureFileName)
+
+    private fun buildPictureUrl(baseServerUrl: String, group: String, pictureFileName: String?): String? {
         val cleanFileName = pictureFileName?.trim()?.takeIf { it.isNotBlank() } ?: return null
         val validated = GrocyUrlValidator.validateAndNormalize(baseServerUrl)
         val normalizedBase = (validated as? GrocyUrlValidator.ValidationResult.Valid)?.normalizedBaseUrl
@@ -67,26 +73,12 @@ object GrocyMapper {
         val parsedBase = normalizedBase.toHttpUrlOrNull() ?: return null
         val encodedFileName = encodeBase64Utf8(cleanFileName)
         return parsedBase.newBuilder()
-            .addPathSegments("api/files/productpictures")
+            .addPathSegments("api/files/$group")
             .addPathSegment(encodedFileName)
             .addQueryParameter("force_serve_as", "picture")
             .addQueryParameter("best_fit_width", "256")
             .build()
             .toString()
-    }
-
-    fun inferZoneFromLocationName(locationName: String?): LocationZone? {
-        val lower = locationName?.lowercase()?.trim().orEmpty()
-        if (lower.isBlank()) return null
-        return when {
-            listOf("workshop", "garage", "bench", "shed", "battery", "batteries", "tool")
-                .any { lower.contains(it) } -> LocationZone.WORKSHOP_BATTERIES
-
-            listOf("house", "home", "kitchen", "pantry", "fridge", "refrigerator", "freezer", "cupboard", "larder")
-                .any { lower.contains(it) } -> LocationZone.HOUSE_GROCERIES
-
-            else -> null
-        }
     }
 
     fun toLocationOptions(locations: List<GrocyLocationDto>): List<InventoryLocationOption> {
@@ -97,7 +89,6 @@ object GrocyMapper {
                     id = loc.id.toString(),
                     name = loc.name.ifBlank { "Location #${loc.id}" },
                     description = loc.description.orEmpty(),
-                    zoneHint = inferZoneFromLocationName(loc.name) ?: LocationZone.HOUSE_GROCERIES,
                 )
             }
     }
@@ -123,7 +114,7 @@ object GrocyMapper {
         // 1. Exact case-insensitive match on category display name
         groups.firstOrNull { it.name.equals(category.displayName, ignoreCase = true) }?.let { return it }
 
-        // 2. Match significant category keywords (e.g., "Dairy", "Frozen", "Snacks", "Beverages", "Batteries")
+        // 2. Match significant category keywords (e.g., "Dairy", "Frozen", "Snacks", "Beverages")
         val catTokens = category.displayName
             .lowercase()
             .split(Regex("[^a-z0-9]+"))
@@ -220,16 +211,24 @@ object GrocyMapper {
                     .mapValues { (_, locEntries) -> locEntries.sumOf { it.amount ?: 0.0 } }
             }
 
-        val earliestExpiryByProductLocation: Map<Pair<Int, Int>, String> = locationStockEntries
-            .filter { it.productId > 0 && (it.amount ?: 0.0) > 0.0 && (it.locationId ?: 0) > 0 }
+        // Opened stock per product and location
+        val openedByProductLocation: Map<Pair<Int, Int>, Double> = locationStockEntries
+            .filter { it.productId > 0 && (it.amount ?: 0.0) > 0.0 && (it.locationId ?: 0) > 0 && it.open == 1 }
             .groupBy { it.productId to it.locationId!! }
-            .mapNotNull { (key, locEntries) ->
-                val earliest = com.basil.grocyscanner.bazel.domain.model.ExpirationHelper.earliestValidDate(
-                    locEntries.map { it.bestBeforeDate },
-                )
-                earliest?.let { key to it }
-            }
-            .toMap()
+            .mapValues { (_, entries) -> entries.sumOf { it.amount ?: 0.0 } }
+
+        // The stock entry due soonest per product and location; its purchase date goes with it
+        val soonestDueEntryByProductLocation: Map<Pair<Int, Int>, Pair<String, GrocyLocationStockEntryDto>> =
+            locationStockEntries
+                .filter { it.productId > 0 && (it.amount ?: 0.0) > 0.0 && (it.locationId ?: 0) > 0 }
+                .groupBy { it.productId to it.locationId!! }
+                .mapNotNull { (key, locEntries) ->
+                    locEntries
+                        .mapNotNull { entry -> ExpirationHelper.normalizeIsoDate(entry.bestBeforeDate)?.let { it to entry } }
+                        .minByOrNull { it.first }
+                        ?.let { key to it }
+                }
+                .toMap()
 
         return products
             .filterNot { product -> parseBooleanUserfield(product.userfields, USERFIELD_PARENT_PRODUCT) }
@@ -240,7 +239,7 @@ object GrocyMapper {
                 (stockEntry?.amountAggregated ?: 0.0) > 0.0 -> stockEntry?.amountAggregated ?: 0.0
                 else -> 0.0
             }
-            val summaryBestBefore = com.basil.grocyscanner.bazel.domain.model.ExpirationHelper.normalizeIsoDate(
+            val summaryBestBefore = ExpirationHelper.normalizeIsoDate(
                 stockEntry?.bestBeforeDate,
             )
             val isDoNotBuy = parseBooleanUserfield(product.userfields, USERFIELD_DO_NOT_BUY)
@@ -255,24 +254,25 @@ object GrocyMapper {
                 brand = brand,
                 rawCategories = group?.name.orEmpty(),
                 notes = notes,
-                defaultGroceryThreshold = settings.defaultGroceryThreshold,
-                defaultBatteryThreshold = settings.defaultBatteryThreshold,
             )
 
             val threshold = (product.minStockAmount ?: 0.0).roundToInt().coerceAtLeast(0)
             val pictureUrl = buildProductPictureUrl(settings.grocyServerUrl, product.pictureFileName)
             val perLocationStock = locationAmountsByProductId[product.id].orEmpty().filterValues { it > 0.0 }
+            val productTotal = toStockQuantity(
+                if (perLocationStock.isNotEmpty()) perLocationStock.values.sum() else summaryRawAmount,
+            )
 
             fun buildItem(
                 itemId: String,
                 locId: Int?,
                 rawAmount: Double,
                 bestBefore: String?,
+                purchased: String?,
+                openedAmount: Double = 0.0,
             ): InventoryItem {
                 val location = locId?.let { locationsById[it] }
-                val resolvedZone = inferZoneFromLocationName(location?.name) ?: autoCat.zone
                 val resolvedCategory = resolveCategory(
-                    resolvedZone = resolvedZone,
                     groupName = group?.name,
                     autoCategory = autoCat.category,
                 )
@@ -293,7 +293,6 @@ object GrocyMapper {
                     barcode = primaryBarcode,
                     name = product.name.ifBlank { "Grocy Item #${product.id}" },
                     brand = brand,
-                    zone = resolvedZone,
                     category = resolvedCategory,
                     quantity = amount,
                     unit = unitName,
@@ -307,6 +306,13 @@ object GrocyMapper {
                     autoCategorizedReason = reason,
                     doNotBuy = isDoNotBuy,
                     bestBeforeDate = if (amount > 0) bestBefore else null,
+                    purchasedDate = if (amount > 0) ExpirationHelper.normalizeIsoDate(purchased) else null,
+                    openedQuantity = toStockQuantity(openedAmount).coerceAtMost(amount),
+                    productQuantity = productTotal,
+                    unitSingular = unitObj?.name?.takeIf { it.isNotBlank() } ?: resolvedCategory.defaultUnit,
+                    unitPlural = unitObj?.namePlural?.takeIf { it.isNotBlank() }
+                        ?: unitObj?.name?.takeIf { it.isNotBlank() }
+                        ?: resolvedCategory.defaultUnit,
                 )
             }
 
@@ -319,12 +325,15 @@ object GrocyMapper {
                     } else {
                         "${product.id}@$locId"
                     }
-                    val locExpiry = earliestExpiryByProductLocation[product.id to locId] ?: summaryBestBefore
+                    val soonest = soonestDueEntryByProductLocation[product.id to locId]
                     buildItem(
                         itemId = itemId,
                         locId = locId,
                         rawAmount = locAmount,
-                        bestBefore = locExpiry,
+                        bestBefore = soonest?.first ?: summaryBestBefore,
+                        // /api/stock has no purchase date, so only a per-location entry supplies one
+                        purchased = soonest?.second?.purchasedDate,
+                        openedAmount = openedByProductLocation[product.id to locId] ?: 0.0,
                     )
                 }
             } else {
@@ -334,6 +343,7 @@ object GrocyMapper {
                         locId = product.locationId,
                         rawAmount = summaryRawAmount,
                         bestBefore = summaryBestBefore,
+                        purchased = null,
                     ),
                 )
             }
@@ -341,24 +351,12 @@ object GrocyMapper {
     }
 
     private fun resolveCategory(
-        resolvedZone: LocationZone,
         groupName: String?,
         autoCategory: ItemCategory,
     ): ItemCategory {
-        val exactGroupMatch = groupName?.trim()?.takeIf { it.isNotBlank() }?.let { raw ->
-            ItemCategory.entries.firstOrNull {
-                it.zone == resolvedZone && it.displayName.equals(raw, ignoreCase = true)
-            }
-        }
-        if (exactGroupMatch != null) return exactGroupMatch
-
-        if (autoCategory.zone == resolvedZone) return autoCategory
-
-        return if (resolvedZone == LocationZone.WORKSHOP_BATTERIES) {
-            ItemCategory.OTHER_BATTERY
-        } else {
-            ItemCategory.OTHER_GROCERY
-        }
+        val raw = groupName?.trim()?.takeIf { it.isNotBlank() } ?: return autoCategory
+        return ItemCategory.entries.firstOrNull { it.displayName.equals(raw, ignoreCase = true) }
+            ?: autoCategory
     }
 
     fun toShoppingListItems(

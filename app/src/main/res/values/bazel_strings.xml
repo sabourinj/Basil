@@ -1,6 +1,7 @@
 <resources>
-    <!-- Strings for the Bazel-style screens (Inventory, Shop, alerts) -->
-    <string name="nav_inventory">Inventory</string>
+    <!-- Strings for the tabbed screens (Stock, Plan, Shop, alerts) -->
+    <string name="nav_inventory">Stock</string>
+    <string name="nav_plan">Plan</string>
     <string name="nav_scan">Scan</string>
     <string name="nav_restock">Shop</string>
     <string name="nav_settings">Settings</string>
