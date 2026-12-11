@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,12 +18,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.basil.grocyscanner.data.ParentStock
 import com.basil.grocyscanner.data.ProductDetails
 import com.basil.grocyscanner.data.StockEntry
 import com.basil.grocyscanner.ui.theme.DarkerHeaderPurple
 import com.basil.grocyscanner.ui.theme.DeepPurple
-import com.basil.grocyscanner.viewmodel.AppMode
 import com.basil.grocyscanner.viewmodel.ScannerViewModel
 
 // Previews of the result screens at the sizes Basil has to fit, for reviewing the
@@ -55,59 +52,8 @@ private fun PreviewFrame(content: @Composable ColumnScope.(ScreenLayout) -> Unit
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) { content(layout) }
-            Row(
-                modifier = Modifier.fillMaxWidth().background(DarkerHeaderPurple)
-                    .padding(horizontal = 8.dp, vertical = if (layout.compactHeight) 6.dp else 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ModeButton("Purchase", true, large = layout.roomy) {}
-                ModeButton("Consume", false, large = layout.roomy) {}
-                ModeButton("Inventory", false, large = layout.roomy) {}
-            }
         }
     }
-}
-
-@Composable
-private fun PreviewCountdown() {
-    Text("8\nReady to Scan...", color = Color.White, style = MaterialTheme.typography.bodyMedium)
-}
-
-@BasilLayoutPreviews
-@Composable
-private fun PurchaseResultPreview() = PreviewFrame { layout ->
-    SuccessResultContent(
-        currentState = ScannerViewModel.AppState.Success(
-            message = "Purchased: Honey Nut Cheerios",
-            stockMessage = "Now in stock: 3",
-            product = previewProduct,
-            currentStock = 3.0,
-            stockId = "abc123",
-            addedAmount = 1.0,
-            lastScannedBarcode = "016000275287",
-            parentStock = ParentStock(name = "Cereal", otherAmount = 5.0)
-        ),
-        currentMode = AppMode.PURCHASE,
-        layout = layout,
-        actions = SuccessActions()
-    ) { PreviewCountdown() }
-}
-
-@BasilLayoutPreviews
-@Composable
-private fun ConsumeResultPreview() = PreviewFrame { layout ->
-    SuccessResultContent(
-        currentState = ScannerViewModel.AppState.Success(
-            message = "Consumed: Honey Nut Cheerios",
-            stockMessage = "2 left",
-            product = previewProduct,
-            currentStock = 2.0,
-            transactionId = "tx1"
-        ),
-        currentMode = AppMode.CONSUME,
-        layout = layout,
-        actions = SuccessActions()
-    ) { PreviewCountdown() }
 }
 
 @BasilLayoutPreviews

@@ -37,17 +37,6 @@ data class ProductDetails(
 )
 
 // One row of GET /stock: a product that currently has stock
-data class CurrentStock(
-    val product_id: Int,
-    val amount: Double = 0.0
-)
-
-// A sibling under the same parent, for the shopping purchase sheet
-data class SiblingStock(
-    val name: String,
-    val amount: Double
-)
-
 data class CreatedObjectResponse(
     val created_object_id: Int? = null
 )
@@ -123,18 +112,6 @@ data class OpenStockRequest(
     val amount: Int = 1,
     // A stock entry's stock_id, to open that one rather than the one Grocy picks
     val stock_entry_id: String? = null
-)
-
-data class ShoppingListItem(
-    val id: Int,
-    val product_id: Int? = null,
-    val amount: Double,
-    val note: String? = null,
-    val product_name: String? = null,
-    val product_picture_file_name: String? = null,
-    val done: Any? = 0,
-    val shopping_location_id: Int? = null,
-    val category_name: String? = null
 )
 
 data class ShoppingLocation(
