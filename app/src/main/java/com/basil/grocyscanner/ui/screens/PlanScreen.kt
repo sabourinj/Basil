@@ -128,7 +128,8 @@ fun PlanScreen(
     // Gemini is on, with a key: meal ideas can be asked for
     aiAvailable: Boolean,
     // Opens meal ideas on their question; [onRequestMeals] then asks Gemini
-    onSuggestMeals: () -> Unit,
+    // The open meal the card sits in, which the ideas default to
+    onSuggestMeals: (MealSlot?) -> Unit,
     onRequestMeals: (MealRequest) -> Unit,
     onAddMealIdea: (MealSuggestion, LocalDate, MealPlanSection?) -> Unit,
     onDismissMealIdeas: () -> Unit,
@@ -234,7 +235,7 @@ fun PlanScreen(
                             item(key = "slot_label") { SectionLabel(name = section.name, timeInfo = section.timeInfo) }
                         }
                         item(key = "meal_ideas") {
-                            MealIdeasCard(aiAvailable = aiAvailable, isLoading = mealIdeas.isLoading, onSuggest = onSuggestMeals)
+                            MealIdeasCard(aiAvailable = aiAvailable, isLoading = mealIdeas.isLoading, onSuggest = { onSuggestMeals(open) })
                         }
                     }
                     week.days.forEach { day ->
@@ -298,7 +299,8 @@ fun PlanScreen(
                     sections = state.week?.sections.orEmpty(),
                     onAdd = onAddMealIdea,
                     onSuggest = onRequestMeals,
-                    onAsk = onSuggestMeals,
+                    slot = mealIdeas.slot,
+                    onAsk = { onSuggestMeals(mealIdeas.slot) },
                     onDismiss = onDismissMealIdeas,
                 )
             }

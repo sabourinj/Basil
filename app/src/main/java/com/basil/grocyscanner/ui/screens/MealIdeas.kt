@@ -77,6 +77,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.basil.grocyscanner.domain.model.MealPlanSection
+import com.basil.grocyscanner.domain.model.MealSlot
 import com.basil.grocyscanner.domain.model.MealRequest
 import com.basil.grocyscanner.domain.model.MealSuggestion
 import com.basil.grocyscanner.ui.MealIdeasUiState
@@ -137,6 +138,8 @@ fun BoxScope.MealIdeasSheet(
     // Grocy's meal plan sections, its user config; none skips that question
     sections: List<MealPlanSection>,
     onAdd: (MealSuggestion, LocalDate, MealPlanSection?) -> Unit,
+    // The open meal they were asked from: Add to plan puts them there
+    slot: MealSlot? = null,
     // Gemini, for the meal and eaters picked
     onSuggest: (MealRequest) -> Unit,
     // Back to the question, to change the meal or who's eating
@@ -251,6 +254,7 @@ fun BoxScope.MealIdeasSheet(
                             days = days,
                             today = today,
                             sections = sections,
+                            slot = slot,
                             isAdding = state.adding == suggestion.title,
                             addingStep = state.addingStep,
                             isAdded = suggestion.title in state.added,
@@ -282,15 +286,15 @@ private fun MealRequestForm(
     onSubmit: (MealRequest) -> Unit,
 ) {
     // The usual meals, and any other meal Grocy's plan has a section for
-    val meals = remember(sections) {
+    val meals = remember(sections, initial) {
         val known = MealRequest.MEALS.map { it.lowercase() }.toSet()
-        MealRequest.MEALS + sections.map { it.name.trim() }
+        MealRequest.MEALS + (sections.map { it.name.trim() } + listOfNotNull(initial?.meal))
             .filter { it.isNotEmpty() && it.lowercase() !in known }
             .distinctBy { it.lowercase() }
     }
-    var meal by rememberSaveable { mutableStateOf(initial?.meal ?: MealRequest.mealFor(LocalTime.now())) }
-    var eaters by rememberSaveable { mutableStateOf(initial?.eaters ?: MealRequest.EVERYONE) }
-    var note by rememberSaveable { mutableStateOf(initial?.note.orEmpty()) }
+    var meal by rememberSaveable(initial) { mutableStateOf(initial?.meal ?: MealRequest.mealFor(LocalTime.now())) }
+    var eaters by rememberSaveable(initial) { mutableStateOf(initial?.eaters ?: MealRequest.EVERYONE) }
+    var note by rememberSaveable(initial) { mutableStateOf(initial?.note.orEmpty()) }
     val submit = { onSubmit(MealRequest(meal = meal, eaters = eaters, note = note.trim())) }
 
     Column(
@@ -359,6 +363,7 @@ private fun SuggestionCard(
     days: List<LocalDate>,
     today: LocalDate,
     sections: List<MealPlanSection>,
+    slot: MealSlot?,
     isAdding: Boolean,
     addingStep: String?,
     isAdded: Boolean,
@@ -441,15 +446,41 @@ private fun SuggestionCard(
                     }
                     else -> FilledTonalButton(
                         onClick = {
-                            pickingDay = !pickingDay
-                            pickedDay = null
+                            // Straight into the meal it was asked for, unless another's being picked
+                            if (slot != null && !pickingDay) {
+                                onAdd(slot.date, slot.section)
+                            } else {
+                                pickingDay = !pickingDay
+                                pickedDay = null
+                            }
                         },
                         enabled = !busy,
+                        modifier = Modifier.testTag("meal_idea_add"),
                     ) {
                         Icon(Icons.Default.EventAvailable, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Add to plan")
                     }
+                }
+            }
+
+            // Where Add to plan puts it, and a way to choose somewhere else
+            if (slot != null && !pickingDay && !isAdded && !isAdding) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "For " + slotLabel(slot, today),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            pickingDay = true
+                            pickedDay = null
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.testTag("meal_idea_change_slot"),
+                    ) { Text("Change") }
                 }
             }
 
@@ -465,7 +496,7 @@ private fun SuggestionCard(
                                 today.plusDays(1) -> "Tomorrow"
                                 else -> option.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
                             }
-                            PickChip(label, enabled = !busy) {
+                            PickChip(label, enabled = !busy, highlighted = option == slot?.date) {
                                 if (sections.isEmpty()) {
                                     pickingDay = false
                                     onAdd(option, null)
@@ -479,7 +510,7 @@ private fun SuggestionCard(
                     PickLabel("Which meal?")
                     ChipRow {
                         sections.forEach { section ->
-                            PickChip(section.name, enabled = !busy) {
+                            PickChip(section.name, enabled = !busy, highlighted = section.id == slot?.section?.id) {
                                 pickingDay = false
                                 pickedDay = null
                                 onAdd(day, section)
@@ -490,6 +521,17 @@ private fun SuggestionCard(
             }
         }
     }
+}
+
+// "breakfast tomorrow", "dinner on Monday", or just "Saturday" without sections
+private fun slotLabel(slot: MealSlot, today: LocalDate): String {
+    val day = when (slot.date) {
+        today -> "today"
+        today.plusDays(1) -> "tomorrow"
+        else -> slot.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+    }
+    val section = slot.section?.name ?: return day.replaceFirstChar { it.uppercase() }
+    return if (slot.date == today || slot.date == today.plusDays(1)) "${section.lowercase()} $day" else "${section.lowercase()} on $day"
 }
 
 @Composable
@@ -506,13 +548,21 @@ private fun ChipRow(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PickChip(label: String, enabled: Boolean, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        modifier = Modifier.height(40.dp),
-    ) {
-        Text(label)
+private fun PickChip(label: String, enabled: Boolean, highlighted: Boolean = false, onClick: () -> Unit) {
+    // The one it was asked for stands out, so keeping it is one tap
+    if (highlighted) {
+        FilledTonalButton(
+            onClick = onClick,
+            enabled = enabled,
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            modifier = Modifier.height(40.dp),
+        ) { Text(label) }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            modifier = Modifier.height(40.dp),
+        ) { Text(label) }
     }
 }

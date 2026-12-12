@@ -690,7 +690,8 @@ class MainActivity : ComponentActivity(), ScannerKeyHost {
                                     deviceSettings = deviceSettings,
                                     productSheet = { target, stock, onEdit, onDismiss ->
                                         ProductStockSheet(
-                                            scanner = it, target = target, stock = stock, onEdit = onEdit, onDismiss = onDismiss,
+                                            // Scan-only devices look things up; editing products is for the full app
+                                            scanner = it, target = target, stock = stock, onEdit = onEdit.takeUnless { scanOnly }, onDismiss = onDismiss,
                                             onStockChanged = { basilVm.refreshBackend(silent = true) },
                                         )
                                     },

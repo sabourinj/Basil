@@ -159,6 +159,8 @@ data class MealIdeasUiState(
     val asking: Boolean = false,
     // What the ideas are for; "New ideas" asks again for the same
     val request: MealRequest? = null,
+    // The open meal on the plan they were asked from, where they go by default
+    val slot: com.basil.grocyscanner.domain.model.MealSlot? = null,
 ) {
     val isOpen: Boolean get() = !hidden && (asking || isLoading || suggestions.isNotEmpty() || error != null)
 }
@@ -1174,9 +1176,10 @@ class BasilViewModel(
 
     // The last meal asked about, offered first next time
     private var lastMealRequest: MealRequest? = null
+    private var mealIdeasSlot: com.basil.grocyscanner.domain.model.MealSlot? = null
 
-    /** Opens meal ideas on their first question: which meal, and who's eating. */
-    fun askMealIdeas() {
+    /** Opens meal ideas on their question, answered for [slot]'s meal when there is one. */
+    fun askMealIdeas(slot: com.basil.grocyscanner.domain.model.MealSlot? = mealIdeasSlot) {
         val ideas = _mealIdeas.value
         if (ideas.isLoading) {
             // Already asked: bring the sheet back to wait for the answer
@@ -1184,7 +1187,9 @@ class BasilViewModel(
             return
         }
         mealIdeasJob?.cancel()
-        _mealIdeas.value = MealIdeasUiState(asking = true, request = lastMealRequest)
+        mealIdeasSlot = slot
+        val request = slot?.section?.let { MealRequest.forSection(it.name, lastMealRequest) } ?: lastMealRequest
+        _mealIdeas.value = MealIdeasUiState(slot = mealIdeasSlot, asking = true, request = request)
     }
 
     /** Asks Gemini for [request]'s meals from what's in stock, expiring items first. */
@@ -1193,17 +1198,17 @@ class BasilViewModel(
         val prefs = SecurePrefs.get(appContext)
         val key = prefs.getString("GEMINI_KEY", null)?.takeIf { prefs.getBoolean("AI_ENABLED", false) && it.isNotBlank() }
         if (key == null) {
-            _mealIdeas.value = MealIdeasUiState(request = request, error = "Turn on Gemini AI in Settings to get meal ideas.")
+            _mealIdeas.value = MealIdeasUiState(slot = mealIdeasSlot, request = request, error = "Turn on Gemini AI in Settings to get meal ideas.")
             return
         }
         val state = uiState.value
         if (state.allItems.none { it.quantity > 0 }) {
-            _mealIdeas.value = MealIdeasUiState(request = request, error = "Nothing in stock to cook from yet.")
+            _mealIdeas.value = MealIdeasUiState(slot = mealIdeasSlot, request = request, error = "Nothing in stock to cook from yet.")
             return
         }
         val prompt = MealSuggestions.buildPrompt(state.allItems, state.settings.expiringSoonDays, request = request)
         mealIdeasJob?.cancel()
-        _mealIdeas.value = MealIdeasUiState(request = request, isLoading = true)
+        _mealIdeas.value = MealIdeasUiState(slot = mealIdeasSlot, request = request, isLoading = true)
         // As work, so it keeps going when Basil leaves the screen; the worker says when it's done
         val workId = MealIdeasWorker.enqueue(appContext, prompt)
         awaitMealIdeas(workId, request)
@@ -1222,12 +1227,12 @@ class BasilViewModel(
                         ?.let { runCatching { MealSuggestions.parse(it) }.getOrNull() }
                         .orEmpty()
                     _mealIdeas.value = if (suggestions.isEmpty()) {
-                        MealIdeasUiState(request = request, error = "Gemini didn't come up with anything. Try again.")
+                        MealIdeasUiState(slot = mealIdeasSlot, request = request, error = "Gemini didn't come up with anything. Try again.")
                     } else {
-                        MealIdeasUiState(request = request, suggestions = suggestions)
+                        MealIdeasUiState(slot = mealIdeasSlot, request = request, suggestions = suggestions)
                     }
                 }
-                androidx.work.WorkInfo.State.FAILED -> _mealIdeas.value = MealIdeasUiState(
+                androidx.work.WorkInfo.State.FAILED -> _mealIdeas.value = MealIdeasUiState(slot = mealIdeasSlot, 
                     request = request,
                     error = info.outputData.getString(MealIdeasWorker.KEY_ERROR) ?: "Couldn't get meal ideas. Try again.",
                 )
@@ -1250,14 +1255,14 @@ class BasilViewModel(
         viewModelScope.launch {
             val running = withContext(Dispatchers.IO) { runCatching { MealIdeasWorker.runningId(appContext) }.getOrNull() }
             if (running != null) {
-                _mealIdeas.value = MealIdeasUiState(request = lastMealRequest, isLoading = true)
+                _mealIdeas.value = MealIdeasUiState(slot = mealIdeasSlot, request = lastMealRequest, isLoading = true)
                 awaitMealIdeas(running, lastMealRequest)
                 return@launch
             }
             val suggestions = withContext(Dispatchers.IO) { MealIdeasWorker.lastReply(appContext) }
                 ?.let { runCatching { MealSuggestions.parse(it) }.getOrNull() }
                 .orEmpty()
-            if (suggestions.isNotEmpty()) _mealIdeas.value = MealIdeasUiState(request = lastMealRequest, suggestions = suggestions)
+            if (suggestions.isNotEmpty()) _mealIdeas.value = MealIdeasUiState(slot = mealIdeasSlot, request = lastMealRequest, suggestions = suggestions)
         }
     }
 

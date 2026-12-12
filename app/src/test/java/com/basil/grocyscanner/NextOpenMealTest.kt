@@ -3,6 +3,7 @@ package com.basil.grocyscanner
 import com.basil.grocyscanner.data.remote.GrocyMealPlanEntryDto
 import com.basil.grocyscanner.data.remote.GrocyMealPlanSectionDto
 import com.basil.grocyscanner.data.remote.MealPlanMapper
+import com.basil.grocyscanner.domain.model.MealRequest
 import com.basil.grocyscanner.domain.model.parseMealTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -76,5 +77,13 @@ class NextOpenMealTest {
         assertEquals(LocalTime.of(0, 15), parseMealTime("12:15am"))
         assertNull(parseMealTime("for 4 people"))
         assertNull(parseMealTime("late"))
+    }
+
+    @Test
+    fun `a section answers the meal question`() {
+        assertEquals(MealRequest("Dinner", MealRequest.EVERYONE), MealRequest.forSection("Dinner", MealRequest("Lunch", "Kids")))
+        assertEquals(MealRequest("Breakfast", "Kids"), MealRequest.forSection("Kids Breakfast"))
+        assertEquals(MealRequest("Lunch", "Adults", "quick"), MealRequest.forSection("adult lunch", MealRequest("Dinner", note = "quick")))
+        assertEquals(MealRequest("Brunch", "Kids"), MealRequest.forSection("Brunch", MealRequest("Dinner", "Kids")))
     }
 }

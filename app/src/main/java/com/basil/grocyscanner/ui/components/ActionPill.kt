@@ -7,6 +7,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -60,8 +66,9 @@ fun ActionPill(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(50),
-        // A little tighter than usual, so a word and its icon sit comfortably in a half-row pill
-        contentPadding = PaddingValues(horizontal = if (large) 16.dp else 12.dp),
+        // Barely any padding of its own: the content centres itself, and on a narrow screen
+        // it can use the pill's whole width
+        contentPadding = PaddingValues(horizontal = 4.dp),
         border = BorderStroke(
             1.dp,
             when {
@@ -76,15 +83,31 @@ fun ActionPill(
         ),
         modifier = modifier.semantics { contentDescription = description },
     ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(if (large) 24.dp else 18.dp))
-            Spacer(modifier = Modifier.width(if (large) 8.dp else 6.dp))
+        val style = (if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge)
+            .copy(fontWeight = if (busy) FontWeight.Bold else FontWeight.Medium)
+        val iconSize = if (large) 24.dp else 18.dp
+        val iconGap = if (large) 8.dp else 6.dp
+        // The icon and the whole word always: on a narrow screen they use the pill's padding,
+        // then sit closer, then the word shrinks a little to fit
+        BoxWithConstraints(contentAlignment = Alignment.Center) {
+            val measurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val wordWidth = remember(label, style, density) {
+                with(density) { measurer.measure(label, style, maxLines = 1).size.width.toDp() }
+            }
+            val fits = icon == null || wordWidth + iconSize + iconGap <= maxWidth
+            val gap = if (fits) iconGap else 3.dp
+            val roomForWord = if (icon == null) maxWidth else maxWidth - iconSize - gap
+            val fitted = if (wordWidth <= roomForWord || wordWidth.value <= 0f) style else {
+                style.copy(fontSize = style.fontSize * (roomForWord / wordWidth).coerceIn(0.7f, 1f))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize))
+                    Spacer(modifier = Modifier.width(gap))
+                }
+                Text(label, maxLines = 1, softWrap = false, style = fitted)
+            }
         }
-        Text(
-            label,
-            maxLines = 1,
-            style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
-            fontWeight = if (busy) FontWeight.Bold else FontWeight.Medium,
-        )
     }
 }

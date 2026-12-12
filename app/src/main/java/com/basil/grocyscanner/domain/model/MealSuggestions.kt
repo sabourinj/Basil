@@ -49,6 +49,23 @@ data class MealRequest(
         val MEALS = listOf("Breakfast", "Lunch", "Dinner", "Snack", "Dessert")
         val EATERS = listOf(EVERYONE, "Kids", "Adults")
 
+        /**
+         * The question already answered for one of Grocy's sections: "Dinner" is everyone's
+         * dinner, "Kids Breakfast" the kids' breakfast, and any other name is its own meal.
+         * [previous] keeps its note, and who's eating when the section doesn't say.
+         */
+        fun forSection(section: String, previous: MealRequest? = null): MealRequest {
+            val name = section.trim()
+            val note = previous?.note.orEmpty()
+            fun meal(text: String) = MEALS.firstOrNull { it.equals(text.trim(), ignoreCase = true) }
+            meal(name)?.let { return MealRequest(meal = it, eaters = EVERYONE, note = note) }
+            val first = name.substringBefore(' ')
+            val eater = EATERS.firstOrNull { it != EVERYONE && it.trimEnd('s').equals(first.trimEnd('s'), ignoreCase = true) }
+            val rest = meal(name.substringAfter(' ', ""))
+            if (eater != null && rest != null) return MealRequest(meal = rest, eaters = eater, note = note)
+            return MealRequest(meal = name, eaters = previous?.eaters ?: EVERYONE, note = note)
+        }
+
         /** The meal it's likely time to plan: breakfast in the morning, lunch midday, then dinner. */
         fun mealFor(time: java.time.LocalTime): String = when {
             time.isBefore(java.time.LocalTime.of(10, 30)) -> "Breakfast"
