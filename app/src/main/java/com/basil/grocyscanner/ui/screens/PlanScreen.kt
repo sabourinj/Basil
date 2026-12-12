@@ -160,13 +160,17 @@ fun PlanScreen(
         }
     }
     var moving by remember { mutableStateOf<MealPlanEntry?>(null) }
+    // A leftover being planned, and the open meal it was offered in
+    var placingLeftover by remember { mutableStateOf<Pair<com.basil.grocyscanner.domain.model.InventoryItem, MealSlot>?>(null) }
+    // Leftovers sent to Grocy: their buttons stay off until the plan reloads without them
+    var plannedLeftovers by remember { mutableStateOf(setOf<String>()) }
     var deleting by remember { mutableStateOf<MealPlanEntry?>(null) }
 
     // A swipe across the screen turns the week: left for the next, right for the last
     val scope = rememberCoroutineScope()
     val swipe = remember { Animatable(0f) }
     var widthPx by remember { mutableFloatStateOf(1f) }
-    val canSwipe = !mealIdeas.isOpen && moving == null && deleting == null
+    val canSwipe = !mealIdeas.isOpen && moving == null && deleting == null && placingLeftover == null
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -240,7 +244,12 @@ fun PlanScreen(
                         val leftovers = com.basil.grocyscanner.domain.model.Leftovers.stillGood(stock, open.date, plannedTitles)
                         if (leftovers.isNotEmpty()) {
                             item(key = "leftovers") {
-                                LeftoversCard(leftovers = leftovers, today = today, onPlan = { onPlanLeftover(it, open) })
+                                LeftoversCard(
+                                    leftovers = leftovers,
+                                    today = today,
+                                    planned = plannedLeftovers,
+                                    onPlan = { placingLeftover = it to open },
+                                )
                             }
                         }
                         item(key = "meal_ideas") {
@@ -316,6 +325,25 @@ fun PlanScreen(
         }
     }
 
+    placingLeftover?.let { (item, open) ->
+        val sections = state.week?.sections.orEmpty()
+        MealSlotSheet(
+            title = "Plan ${item.name}",
+            note = com.basil.grocyscanner.domain.model.Leftovers.dueDate(item)?.let { goodUntil(it, today) },
+            startDay = open.date,
+            startSectionId = open.section?.id,
+            sections = sections,
+            today = today,
+            actionLabel = "Plan",
+            onPick = { day, sectionId ->
+                placingLeftover = null
+                plannedLeftovers = plannedLeftovers + item.productKey
+                onPlanLeftover(item, MealSlot(day, sections.firstOrNull { it.id == sectionId }))
+            },
+            onDismiss = { placingLeftover = null },
+        )
+    }
+
     moving?.let { entry ->
         MoveMealSheet(
             entry = entry,
@@ -347,8 +375,6 @@ fun PlanScreen(
     }
 }
 
-/** Where a meal goes: a day, a week at a time, and which meal of it. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MoveMealSheet(
     entry: MealPlanEntry,
@@ -357,10 +383,39 @@ private fun MoveMealSheet(
     onMove: (LocalDate, Int?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val startDay = entry.day ?: today
-    var day by remember(entry.id) { mutableStateOf(startDay) }
-    var sectionId by remember(entry.id) { mutableStateOf(entry.sectionId?.takeIf { id -> sections.any { it.id == id } }) }
-    var weekStart by remember(entry.id) { mutableStateOf(currentWeekStart(startDay)) }
+    MealSlotSheet(
+        title = "Move ${entry.title}",
+        startDay = entry.day ?: today,
+        startSectionId = entry.sectionId,
+        sections = sections,
+        today = today,
+        actionLabel = "Move",
+        isChange = { day, sectionId -> day != entry.day || sectionId != entry.sectionId },
+        onPick = onMove,
+        onDismiss = onDismiss,
+    )
+}
+
+/** Where a meal goes: a day, a week at a time, and which meal of it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MealSlotSheet(
+    title: String,
+    startDay: LocalDate,
+    startSectionId: Int?,
+    sections: List<MealPlanSection>,
+    today: LocalDate,
+    actionLabel: String,
+    onPick: (LocalDate, Int?) -> Unit,
+    onDismiss: () -> Unit,
+    // A line under the title, e.g. how long a leftover keeps
+    note: String? = null,
+    // Whether the pick differs from where it is now; the button waits for one
+    isChange: (LocalDate, Int?) -> Boolean = { _, _ -> true },
+) {
+    var day by remember(title) { mutableStateOf(startDay) }
+    var sectionId by remember(title) { mutableStateOf(startSectionId?.takeIf { id -> sections.any { it.id == id } }) }
+    var weekStart by remember(title) { mutableStateOf(currentWeekStart(startDay)) }
     val dayFormat = DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())
     val rangeFormat = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
 
@@ -378,7 +433,8 @@ private fun MoveMealSheet(
                 .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Move ${entry.title}", style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text("Day", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { weekStart = weekStart.minusWeeks(1) }, modifier = Modifier.testTag("move_prev_week")) {
@@ -415,10 +471,10 @@ private fun MoveMealSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).height(52.dp)) { Text("Cancel") }
                 Button(
-                    onClick = { onMove(day, sectionId) },
-                    enabled = day != entry.day || sectionId != entry.sectionId,
+                    onClick = { onPick(day, sectionId) },
+                    enabled = isChange(day, sectionId),
                     modifier = Modifier.weight(1f).height(52.dp).testTag("move_save"),
-                ) { Text("Move") }
+                ) { Text(actionLabel) }
             }
         }
     }

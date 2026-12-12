@@ -132,10 +132,10 @@ fun MealIdeasCard(aiAvailable: Boolean, isLoading: Boolean, onSuggest: () -> Uni
 fun LeftoversCard(
     leftovers: List<com.basil.grocyscanner.domain.model.InventoryItem>,
     today: LocalDate,
+    // Product keys already sent to the plan, whose buttons stay off
+    planned: Set<String>,
     onPlan: (com.basil.grocyscanner.domain.model.InventoryItem) -> Unit,
 ) {
-    // Planned ones go once Grocy has them; until then their button stays off
-    var planning by remember { mutableStateOf(setOf<String>()) }
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -144,7 +144,7 @@ fun LeftoversCard(
             .fillMaxWidth()
             .testTag("plan_leftovers"),
     ) {
-        Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 6.dp)) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Outlined.SoupKitchen, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
                 Text("Leftovers to eat", style = MaterialTheme.typography.titleMedium)
@@ -166,13 +166,15 @@ fun LeftoversCard(
                             )
                         }
                     }
-                    TextButton(
-                        onClick = {
-                            planning = planning + item.productKey
-                            onPlan(item)
-                        },
-                        enabled = item.productKey !in planning,
-                        modifier = Modifier.testTag("plan_leftover_${item.productKey}"),
+                    // Styled like the Suggest button beside it
+                    FilledTonalButton(
+                        onClick = { onPlan(item) },
+                        enabled = item.productKey !in planned,
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        modifier = Modifier
+                            .padding(vertical = 4.dp)
+                            .height(40.dp)
+                            .testTag("plan_leftover_${item.productKey}"),
                     ) { Text("Plan") }
                 }
             }
@@ -180,7 +182,7 @@ fun LeftoversCard(
     }
 }
 
-private fun goodUntil(due: LocalDate, today: LocalDate): String = when (due) {
+internal fun goodUntil(due: LocalDate, today: LocalDate): String = when (due) {
     today -> "Good through today"
     today.plusDays(1) -> "Good through tomorrow"
     else -> "Good until " + due.format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()))
