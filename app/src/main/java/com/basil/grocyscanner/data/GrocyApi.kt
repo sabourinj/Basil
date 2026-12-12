@@ -94,6 +94,10 @@ interface GrocyApi {
     @GET("userfields/products/{productId}")
     suspend fun getProductUserfields(@Path("productId") productId: Int): Map<String, Any>
 
+    // Only for leftovers, once they're eaten
+    @retrofit2.http.DELETE("objects/products/{productId}")
+    suspend fun deleteProduct(@Path("productId") productId: Int): retrofit2.Response<Unit>
+
     @PUT("userfields/products/{productId}")
     suspend fun updateProductUserfields(@Path("productId") productId: Int, @Body userfields: @JvmSuppressWildcards Map<String, Any>)
 }

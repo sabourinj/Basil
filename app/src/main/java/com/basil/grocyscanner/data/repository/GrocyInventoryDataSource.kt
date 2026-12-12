@@ -32,6 +32,8 @@ import com.basil.grocyscanner.data.remote.GrocyStockInventoryRequest
 import com.basil.grocyscanner.data.remote.GrocyStockTransferRequest
 import com.basil.grocyscanner.data.remote.GrocyUrlValidator
 import com.basil.grocyscanner.data.remote.MealPlanMapper
+import com.basil.grocyscanner.domain.model.Leftovers
+import com.basil.grocyscanner.domain.model.LeftoverOutcome
 import com.basil.grocyscanner.domain.model.MealPlanWeek
 import java.time.LocalDate
 import kotlinx.coroutines.async
@@ -990,6 +992,145 @@ class GrocyInventoryDataSource(
 
     /** The meal planner's week from [start]: recipes, products and notes, with recipe stock coverage. */
     /** [productId]'s due date rules as Basil last read them from Grocy; null if unknown. */
+    /**
+     * A leftover: a new product named [name], one of it in stock due in [days] days (its
+     * stock entry noted "Leftover"), its label printed, and the Leftover flag set so it's
+     * deleted once eaten. It goes in the fridge, if Grocy has a location by that name.
+     */
+    suspend fun createLeftover(name: String, days: Int): Result<LeftoverOutcome> {
+        return try {
+            val clean = name.trim().take(100)
+            require(clean.isNotEmpty()) { "Give the leftover a name" }
+            val settings = settingsStore.getCurrentSettings()
+            val api = createConfiguredClient(settings)
+            val outcome = syncMutex.withLock {
+                val snapshot = lastSnapshot ?: fetchAndStoreSnapshotLocked(api, settings)
+                val today = LocalDate.now()
+                val due = today.plusDays(days.toLong())
+                val productName = Leftovers.uniqueName(clean, snapshot.productsById.values.map { it.name }, today)
+                val locationId = snapshot.locations.firstOrNull {
+                    it.name.contains("fridge", ignoreCase = true) || it.name.contains("refrigerator", ignoreCase = true)
+                }?.id ?: resolveGrocyLocationId(snapshot, null, null)
+                val unitId = resolveQuantityUnitId("serving", null, snapshot.quantityUnits)
+                val preferGrocy4 = snapshot.productsById.isEmpty() ||
+                    snapshot.productsById.values.any { it.quIdConsume != null || it.quIdPrice != null }
+
+                withContext(Dispatchers.IO) {
+                    val productId = createProductWithFallback(
+                        api = api,
+                        name = productName,
+                        description = null,
+                        locationId = locationId,
+                        productGroupId = null,
+                        quantityUnitId = unitId,
+                        minStockAmount = 0,
+                        preferGrocy4Units = preferGrocy4,
+                    )
+                    // Leftovers expire rather than keep best before; an older Grocy may refuse, which is fine
+                    runCatching {
+                        api.updateProductRaw(
+                            productId,
+                            GrocyClientFactory.mapToJsonRequestBody(
+                                mapOf("due_type" to ProductDueRules.DUE_TYPE_EXPIRES, "default_best_before_days" to days),
+                                serializeNulls = false,
+                            ),
+                        ).discard()
+                    }
+                    suspend fun add(note: String?) =
+                        readWriteOutcome(
+                            api.addStock(
+                                productId,
+                                GrocyStockAddRequest(
+                                    amount = 1.0,
+                                    bestBeforeDate = due.toString(),
+                                    transactionType = "purchase",
+                                    locationId = locationId,
+                                    note = note,
+                                ),
+                            ),
+                        )
+                    // The note lets a label say "Leftover"; a Grocy without notes takes it without
+                    val added = add(Leftovers.STOCK_NOTE).takeIf { it.isSuccessful } ?: add(null)
+                    if (!added.isSuccessful) {
+                        // No leftover without its stock: take the empty product back out
+                        runCatching { api.deleteProduct(productId).discard() }
+                        ensureWriteSuccess(added, "Couldn't add the leftover to Grocy")
+                    }
+                    // The flag goes on last, so a product is never flagged before it has stock
+                    ensureLeftoverField(api)
+                    val flagged = readWriteOutcome(
+                        api.setUserfields("products", productId, mapOf(GrocyMapper.USERFIELD_PRODUCT_LEFTOVER to "1")),
+                    )
+                    if (!flagged.isSuccessful) Log.w(TAG, "Leftover flag not saved on product $productId")
+                    val entryId = runCatching { api.getProductStockEntries(productId).firstOrNull()?.id }.getOrNull()
+                    val printed = entryId?.let { id ->
+                        runCatching { readWriteOutcome(api.printStockEntryLabel(id)).isSuccessful }.getOrDefault(false)
+                    } ?: false
+                    LeftoverOutcome(name = productName, due = due, labelPrinted = printed)
+                }.also { fetchAndStoreSnapshotLocked(api, settings) }
+            }
+            Result.success(outcome)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(formatErrorMessage(e), e))
+        }
+    }
+
+    // The products userfield that marks leftovers, made if this Grocy hasn't got it yet
+    private suspend fun ensureLeftoverField(api: GrocyApi) {
+        val has = runCatching {
+            api.getUserfieldDefinitions(listOf("entity=products")).any { it.name == GrocyMapper.USERFIELD_PRODUCT_LEFTOVER }
+        }.getOrDefault(true)
+        if (!has) {
+            runCatching {
+                api.createUserfieldRaw(
+                    GrocyClientFactory.mapToJsonRequestBody(
+                        mapOf(
+                            "name" to GrocyMapper.USERFIELD_PRODUCT_LEFTOVER,
+                            "caption" to "Leftover",
+                            "type" to "checkbox",
+                            "entity" to "products",
+                        ),
+                        serializeNulls = false,
+                    ),
+                ).discard()
+            }
+        }
+    }
+
+    // Done with a reply whose body isn't wanted: frees its connection
+    private fun Response<ResponseBody>.discard(): Boolean {
+        body()?.close()
+        errorBody()?.close()
+        return isSuccessful
+    }
+
+    /**
+     * Deletes, without a word, the leftovers that have all been eaten: products with the
+     * Leftover flag and no stock. Returns the bundle without them.
+     */
+    private suspend fun withoutFinishedLeftovers(api: GrocyApi, raw: InventoryCacheBundle): InventoryCacheBundle {
+        val inStock = raw.stock.filter { (it.amount ?: 0.0) > 0.0 }.map { it.productId }.toSet()
+        val finished = raw.products.filter { product ->
+            GrocyMapper.parseBooleanUserfield(product.userfields, GrocyMapper.USERFIELD_PRODUCT_LEFTOVER) &&
+                product.id !in inStock
+        }
+        if (finished.isEmpty()) return raw
+        val deleted = withContext(Dispatchers.IO) {
+            finished.filter { product ->
+                runCatching { api.deleteProduct(product.id).discard() }
+                    .onFailure { Log.w(TAG, "Couldn't delete eaten leftover ${product.id}: ${it.message}") }
+                    .getOrDefault(false)
+            }.map { it.id }.toSet()
+        }
+        if (deleted.isEmpty()) return raw
+        return raw.copy(
+            products = raw.products.filter { it.id !in deleted },
+            barcodes = raw.barcodes.filter { it.productId !in deleted },
+        )
+    }
+
     /** The product's own default location in Grocy, as [productId]'s product master has it. */
     fun productDefaultLocationId(productId: Int): Int? =
         lastSnapshot?.productsById?.get(productId)?.locationId?.takeIf { it > 0 }
@@ -1373,6 +1514,7 @@ class GrocyInventoryDataSource(
                 )
             }
         }
+            .let { withoutFinishedLeftovers(api, it) }
         cacheScope.launch { cache.writeInventory(raw) }
         val snapshot = withContext(Dispatchers.Default) { buildSnapshot(raw, settings) }
         publish(snapshot)

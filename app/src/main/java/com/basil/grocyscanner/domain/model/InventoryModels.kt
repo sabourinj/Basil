@@ -137,6 +137,8 @@ data class InventoryItem(
     val notes: String = "",
     val autoCategorizedReason: String = "",
     val doNotBuy: Boolean = false,
+    /** A cooked leftover Basil put in Grocy (the product's `leftover` flag). */
+    val leftover: Boolean = false,
     val bestBeforeDate: String? = null,
     /** Purchase date of the stock entry that [bestBeforeDate] came from, when Grocy reports it. */
     val purchasedDate: String? = null,

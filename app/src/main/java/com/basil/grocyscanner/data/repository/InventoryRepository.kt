@@ -244,6 +244,8 @@ class InventoryRepository(
 
     fun productDefaultLocationId(productId: Int) = grocyDataSource.productDefaultLocationId(productId)
 
+    suspend fun createLeftover(name: String, days: Int) = grocyDataSource.createLeftover(name, days)
+
     suspend fun saveProductDueRules(productId: Int, rules: com.basil.grocyscanner.domain.model.ProductDueRules) =
         grocyDataSource.saveProductDueRules(productId, rules)
 

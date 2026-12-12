@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.outlined.SoupKitchen
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.ExpandLess
@@ -122,6 +123,67 @@ fun MealIdeasCard(aiAvailable: Boolean, isLoading: Boolean, onSuggest: () -> Uni
             }
         }
     }
+}
+
+/**
+ * Cooked leftovers still good for the open meal, soonest due first: Plan puts one there.
+ */
+@Composable
+fun LeftoversCard(
+    leftovers: List<com.basil.grocyscanner.domain.model.InventoryItem>,
+    today: LocalDate,
+    onPlan: (com.basil.grocyscanner.domain.model.InventoryItem) -> Unit,
+) {
+    // Planned ones go once Grocy has them; until then their button stays off
+    var planning by remember { mutableStateOf(setOf<String>()) }
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("plan_leftovers"),
+    ) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Outlined.SoupKitchen, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                Text("Leftovers to eat", style = MaterialTheme.typography.titleMedium)
+            }
+            leftovers.forEach { item ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 36.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(item.name, style = MaterialTheme.typography.bodyLarge)
+                        com.basil.grocyscanner.domain.model.Leftovers.dueDate(item)?.let { due ->
+                            Text(
+                                goodUntil(due, today),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    TextButton(
+                        onClick = {
+                            planning = planning + item.productKey
+                            onPlan(item)
+                        },
+                        enabled = item.productKey !in planning,
+                        modifier = Modifier.testTag("plan_leftover_${item.productKey}"),
+                    ) { Text("Plan") }
+                }
+            }
+        }
+    }
+}
+
+private fun goodUntil(due: LocalDate, today: LocalDate): String = when (due) {
+    today -> "Good through today"
+    today.plusDays(1) -> "Good through tomorrow"
+    else -> "Good until " + due.format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()))
 }
 
 /**

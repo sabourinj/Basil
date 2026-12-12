@@ -94,6 +94,8 @@ object MealSuggestions {
     ): String {
         val inStock = items
             .filter { it.quantity > 0 && it.name.isNotBlank() }
+            // A leftover past its date is thrown out, not cooked with
+            .filterNot { it.leftover && (daysLeft(it, today) ?: 0) < 0 }
             .groupBy { it.productKey }
             .values
             .map { rows -> rows.minByOrNull { daysLeft(it, today) ?: Int.MAX_VALUE } ?: rows.first() }
@@ -105,7 +107,16 @@ object MealSuggestions {
 
         fun line(item: InventoryItem): String {
             val total = if (item.productQuantity >= 0) item.productQuantity else item.quantity
-            return "- ${item.name} (${total} ${item.unitFor(total)})"
+            val leftover = if (item.leftover) ", a cooked leftover" else ""
+            return "- ${item.name} (${total} ${item.unitFor(total)}$leftover)"
+        }
+        val leftoverLines = if (inStock.any { it.leftover }) {
+            listOf(
+                "Items marked as a cooked leftover are dishes already made: suggest eating them up first,",
+                "warmed up as they are or with a simple side from stock, rather than as raw ingredients.",
+            )
+        } else {
+            emptyList()
         }
 
         val expiringLines = expiring.take(MAX_ITEMS).joinToString("\n") { (item, days) ->
@@ -125,6 +136,7 @@ object MealSuggestions {
         ) + requestLines(request) + listOf(
             "Use up the expiring items first: every suggestion should use at least one of them if any are listed,",
             "and together the suggestions should cover as many of them as is sensible.",
+        ) + leftoverLines + listOf(
             "Assume basic pantry staples (salt, pepper, cooking oil, water) are available.",
             "Keep the missing ingredients to a short list, and none at all where you can.",
             "Ignore non-food items. Don't suggest using expired items that would be unsafe to eat.",

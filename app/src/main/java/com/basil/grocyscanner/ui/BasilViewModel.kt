@@ -1445,6 +1445,44 @@ class BasilViewModel(
     fun showThisWeeksMealPlan() = loadMealPlan(currentWeekStart())
 
     /** Marks [entry] done or not; the card changes at once and Grocy follows. */
+    /**
+     * Puts a leftover in Grocy and prints its label. [onDone] gets null once it's in,
+     * or what went wrong so the prompt can say.
+     */
+    fun addLeftover(name: String, days: Int, onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            repository.createLeftover(name, days)
+                .onSuccess { made ->
+                    val due = made.due.format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", java.util.Locale.getDefault()))
+                    val label = if (made.labelPrinted) "label printing" else "the label didn't print"
+                    sheetState.update { it.copy(snackbarMessage = "Added ${made.name}, due $due · $label") }
+                    onDone(null)
+                }
+                .onFailure { error -> onDone(error.localizedMessage ?: "Couldn't add the leftover") }
+        }
+    }
+
+    /** Puts a leftover on the plan at [slot], as a plain note with its name. */
+    fun planLeftover(item: InventoryItem, slot: com.basil.grocyscanner.domain.model.MealSlot) {
+        viewModelScope.launch {
+            repository.addMealPlanIdea(slot.date, slot.section?.id, item.name, "", null)
+                .onSuccess {
+                    val today = LocalDate.now()
+                    val day = when (slot.date) {
+                        today -> "today"
+                        today.plusDays(1) -> "tomorrow"
+                        else -> slot.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
+                    }
+                    val where = listOfNotNull(day, slot.section?.name?.lowercase()).joinToString(" ")
+                    sheetState.update { it.copy(snackbarMessage = "Planned ${item.name} for $where") }
+                }
+                .onFailure { error ->
+                    sheetState.update { it.copy(snackbarMessage = "Couldn't plan ${item.name}: ${error.localizedMessage ?: "Error"}") }
+                }
+            loadMealPlan()
+        }
+    }
+
     fun setMealDone(entry: MealPlanEntry, done: Boolean) {
         editMealPlanLocally { e -> if (e.id == entry.id) e.copy(done = done) else e }
         writeMeal(entry, suspend { repository.updateMealPlanEntry(entry.id, mapOf("done" to if (done) 1 else 0)) }, null)

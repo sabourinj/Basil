@@ -866,6 +866,18 @@ class MainActivity : ComponentActivity(), ScannerKeyHost {
             ))
         }
 
+        // Leftover flag: Basil deletes these products once they're eaten
+        if (existingFields.none { it.name == "leftover" && it.entity == "products" }) {
+            Log.d("BasilDebug", "Injecting leftover field...")
+            api.createUserfield(UserfieldCreateRequest(
+                name = "leftover",
+                caption = "Leftover",
+                type = "checkbox",
+                entity = "products",
+                config = null
+            ))
+        }
+
         // 5. Meal plan entries: instructions and a picture, for the meal ideas Basil plans.
         // Grocy shows both on the entry, and Basil's Plan tab reads them back.
         if (existingFields.none { it.name == "instructions" && it.entity == "meal_plan" }) {

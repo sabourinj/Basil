@@ -94,6 +94,13 @@ data class GrocyStockEntryDto(
     val product: GrocyProductDto? = null,
 )
 
+// One stock entry of a product: its numeric id prints its label
+data class GrocyProductStockEntryDto(
+    val id: Int = 0,
+    val amount: Double? = null,
+    @Json(name = "best_before_date") val bestBeforeDate: String? = null,
+)
+
 data class GrocyLocationStockEntryDto(
     val id: Int = 0,
     @Json(name = "product_id") val productId: Int = 0,
@@ -383,6 +390,17 @@ interface GrocyApi {
     suspend fun deleteMealPlanEntry(@Path("id") id: Int): Response<ResponseBody>
 
     // Userfield definitions, e.g. "entity=meal_plan"
+    // A product's stock entries, each with its numeric id for printing its label
+    @GET("api/stock/products/{productId}/entries")
+    suspend fun getProductStockEntries(@Path("productId") productId: Int): List<GrocyProductStockEntryDto>
+
+    // Grocy sends the stock entry's label to its label printer webhook
+    @GET("api/stock/entry/{entryId}/printlabel")
+    suspend fun printStockEntryLabel(@Path("entryId") entryId: Int): Response<ResponseBody>
+
+    @POST("api/objects/userfields")
+    suspend fun createUserfieldRaw(@Body body: RequestBody): Response<ResponseBody>
+
     @GET("api/objects/userfields")
     suspend fun getUserfieldDefinitions(@Query("query[]") filters: List<String>): List<GrocyUserfieldDto>
 

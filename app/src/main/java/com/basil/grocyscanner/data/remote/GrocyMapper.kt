@@ -308,6 +308,7 @@ object GrocyMapper {
                     notes = notes,
                     autoCategorizedReason = reason,
                     doNotBuy = isDoNotBuy,
+                    leftover = parseBooleanUserfield(product.userfields, USERFIELD_PRODUCT_LEFTOVER),
                     bestBeforeDate = if (amount > 0) bestBefore else null,
                     purchasedDate = if (amount > 0) ExpirationHelper.normalizeIsoDate(purchased) else null,
                     openedQuantity = toStockQuantity(openedAmount).coerceAtMost(amount),
@@ -452,6 +453,8 @@ object GrocyMapper {
     const val USERFIELD_PARENT_PRODUCT = "parent_product"
 
     // On meal plan entries: a meal idea's instructions, and the picture Gemini drew of it
+    // A product made for leftovers: deleted once it's all eaten
+    const val USERFIELD_PRODUCT_LEFTOVER = "leftover"
     const val USERFIELD_MEAL_INSTRUCTIONS = "instructions"
     const val USERFIELD_MEAL_PICTURE = "picture"
     const val USERFIELD_MEAL_AI_GENERATED = "ai_generated"

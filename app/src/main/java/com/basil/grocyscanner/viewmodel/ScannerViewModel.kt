@@ -813,6 +813,10 @@ class ScannerViewModel(
                 val remaining = updatedData.stock_amount ?: 0.0
                 val stockStr = if (remaining % 1.0 == 0.0) remaining.toInt().toString() else remaining.toString()
                 val parentStock = fetchParentStock(updatedData.product, remaining)
+                // The last of a leftover: its product goes too, quietly (and so no Undo)
+                if (_currentMode.value == AppMode.CONSUME && remaining <= 0.0 && deleteFinishedLeftover(productId)) {
+                    consumeTransactionId = null
+                }
 
                 val placement = DeviceLocation.forPurchase(updatedData.product, target)
                 if (_currentMode.value == AppMode.PURCHASE) {
@@ -1029,6 +1033,21 @@ class ScannerViewModel(
 
     // announce: play the "printed" sound as printing starts. Used for the
     // purchase auto-print, which happens without the user tapping anything.
+    /** Deletes [productId] when it's a leftover (Basil flags them); true when it did. */
+    private suspend fun deleteFinishedLeftover(productId: Int): Boolean = try {
+        val flag = api.getProductUserfields(productId)["leftover"]?.toString()?.trim()?.lowercase()
+        if (flag in setOf("1", "1.0", "true")) {
+            api.deleteProduct(productId).isSuccessful.also {
+                Log.d("BasilDebug", "Leftover $productId finished; deleted: $it")
+            }
+        } else {
+            false
+        }
+    } catch (e: Exception) {
+        Log.w("BasilDebug", "Couldn't check or delete a finished leftover: ${e.message}")
+        false
+    }
+
     fun performQuickAction(productId: Int, action: String, stockId: String? = null, amount: Double = 1.0, announce: Boolean = false) {
         viewModelScope.launch {
             try {

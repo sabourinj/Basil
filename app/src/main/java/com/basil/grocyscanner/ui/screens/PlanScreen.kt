@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EditCalendar
@@ -41,9 +42,6 @@ import com.basil.grocyscanner.ui.theme.SheetScrim
 import java.time.LocalTime
 import kotlin.math.abs
 import kotlinx.coroutines.launch
-import com.basil.grocyscanner.R
-import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.Image
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -139,6 +137,9 @@ fun PlanScreen(
     onDeleteMeal: (MealPlanEntry) -> Unit = {},
     // The entry, its new day, and its new section (null: leave it be)
     onMoveMeal: (MealPlanEntry, LocalDate, Int?) -> Unit = { _, _, _ -> },
+    // What's in stock, for the leftovers the open meal offers
+    stock: List<com.basil.grocyscanner.domain.model.InventoryItem> = emptyList(),
+    onPlanLeftover: (com.basil.grocyscanner.domain.model.InventoryItem, MealSlot) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now()
@@ -230,9 +231,17 @@ fun PlanScreen(
                     // Meal ideas wait in the next meal with nothing planned
                     val slot = week.nextOpenMeal(today, LocalTime.now())
                     val sectionOrder = week.sections.withIndex().associate { it.value.id to it.index }
+                    // Leftovers already on this week's plan aren't offered again
+                    val plannedTitles = week.days.flatMap { day -> day.sections.flatMap { s -> s.entries.map { it.title } } }
                     val slotItems: LazyListScope.(MealSlot) -> Unit = { open ->
                         open.section?.let { section ->
                             item(key = "slot_label") { SectionLabel(name = section.name, timeInfo = section.timeInfo) }
+                        }
+                        val leftovers = com.basil.grocyscanner.domain.model.Leftovers.stillGood(stock, open.date, plannedTitles)
+                        if (leftovers.isNotEmpty()) {
+                            item(key = "leftovers") {
+                                LeftoversCard(leftovers = leftovers, today = today, onPlan = { onPlanLeftover(it, open) })
+                            }
                         }
                         item(key = "meal_ideas") {
                             MealIdeasCard(aiAvailable = aiAvailable, isLoading = mealIdeas.isLoading, onSuggest = { onSuggestMeals(open) })
@@ -581,9 +590,11 @@ private fun EntryCard(
                 }
             }
             if (entry.aiGenerated) {
-                Image(
-                    painter = painterResource(R.drawable.gemini_logo),
+                // The same sparkle as the Suggest card's
+                Icon(
+                    Icons.Default.AutoAwesome,
                     contentDescription = "AI generated",
+                    tint = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(22.dp).testTag("plan_entry_ai_${entry.id}"),
                 )
             }
