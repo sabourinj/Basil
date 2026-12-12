@@ -38,6 +38,8 @@ class BasilApplication : Application(), ImageLoaderFactory {
             lookupRepository = lookupRepository,
             settingsStore = settingsStore,
             lowStockNotifier = lowStockNotifier,
+            // Grocy's last replies, so the tabs open showing something
+            cacheDir = java.io.File(cacheDir, "grocy"),
         )
     }
 

@@ -14,5 +14,9 @@ val Pink40 = Color(0xFF7D5260)
 // --- Basil Custom Branding Colors ---
 val DeepPurple = Color(0xFF5D3A50)
 val DarkerHeaderPurple = Color(0xFF422939)
+// Bottom sheets: a step lighter than the screen, over a darker backdrop, so a sheet
+// always stands apart from the app behind it
+val SheetPurple = Color(0xFF6A4560)
+val SheetScrim = Color(0x8C000000)
 val SuccessGreen = Color(0xFFA5D6A7)
 val ErrorRed = Color(0xFFEF9A9A)

@@ -1,5 +1,6 @@
 package com.basil.grocyscanner.ui
 
+import com.basil.grocyscanner.domain.model.ProductDueRules
 import com.basil.grocyscanner.domain.model.ShoppingListNote
 import com.basil.grocyscanner.data.local.UnknownBarcodeLookup
 import com.basil.grocyscanner.notifications.MealIdeasNotifier
@@ -34,7 +35,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.basil.grocyscanner.domain.model.MealPlanWeek
+import com.basil.grocyscanner.domain.model.MealPlanEntry
 import com.basil.grocyscanner.domain.model.StockAudit
+import com.basil.grocyscanner.domain.model.MealRequest
+import kotlinx.coroutines.flow.first
+import com.basil.grocyscanner.work.MealIdeasWorker
 import com.basil.grocyscanner.domain.model.MealSuggestion
 import com.basil.grocyscanner.domain.model.MealSuggestions
 import com.basil.grocyscanner.data.GeminiConfig
@@ -150,8 +155,12 @@ data class MealIdeasUiState(
     val added: Set<String> = emptySet(),
     // Swiped away while Gemini was still working: the work goes on, the sheet waits
     val hidden: Boolean = false,
+    // Asking which meal and for whom, before Gemini is
+    val asking: Boolean = false,
+    // What the ideas are for; "New ideas" asks again for the same
+    val request: MealRequest? = null,
 ) {
-    val isOpen: Boolean get() = !hidden && (isLoading || suggestions.isNotEmpty() || error != null)
+    val isOpen: Boolean get() = !hidden && (asking || isLoading || suggestions.isNotEmpty() || error != null)
 }
 
 /** The stock audit: no session until one starts; an outcome once the review is applied. */
@@ -431,6 +440,11 @@ class BasilViewModel(
 
     fun toggleLowStockOnly() {
         filterState.update { it.copy(lowStockOnly = !it.lowStockOnly) }
+    }
+
+    /** Stock with nothing hidden: no location, group, low-stock or search filter, out of stock shown. */
+    fun showAllItems() {
+        filterState.update { it.copy(selectedLocationId = null, selectedCategoryId = null, query = "", lowStockOnly = false, showOutOfStock = true) }
     }
 
     fun toggleShowOutOfStock() {
@@ -802,10 +816,32 @@ class BasilViewModel(
         sheetState.update { it.copy(editingItem = null, sheetErrorMessage = null) }
     }
 
-    fun saveEditedItem(item: InventoryItem) {
+    /** The product's due date rules, for the Edit product sheet; null if Basil doesn't have them. */
+    /** [item] with the product's default location in place of its stock row's, for Edit product. */
+    fun withProductDefaultLocation(item: InventoryItem): InventoryItem {
+        val defaultId = item.productKey.toIntOrNull()?.let(repository::productDefaultLocationId) ?: return item
+        val name = uiState.value.locations.firstOrNull { it.id == defaultId.toString() }?.name ?: item.locationName
+        return item.copy(locationId = defaultId.toString(), locationName = name)
+    }
+
+    fun productDueRules(item: InventoryItem): ProductDueRules? =
+        item.productKey.toIntOrNull()?.let(repository::productDueRules)
+
+    /** Saves the edited product, and its due date [rules] when they changed. */
+    fun saveEditedItem(item: InventoryItem, rules: ProductDueRules? = null) {
         if (sheetState.value.isSavingItem) return
         viewModelScope.launch {
             sheetState.update { it.copy(isSavingItem = true, sheetErrorMessage = null) }
+            val productId = item.productKey.toIntOrNull()
+            if (rules != null && productId != null && rules != repository.productDueRules(productId)) {
+                val saved = repository.saveProductDueRules(productId, rules)
+                saved.exceptionOrNull()?.let { error ->
+                    sheetState.update {
+                        it.copy(isSavingItem = false, sheetErrorMessage = error.message ?: "Couldn't save the due date rules")
+                    }
+                    return@launch
+                }
+            }
             val result = repository.saveItem(
                 userId = currentUserId,
                 id = item.id,
@@ -1121,50 +1157,107 @@ class BasilViewModel(
         viewModelScope.launch { repository.updateUnknownBarcodeLookup(lookup) }
     }
 
+    // ---- Product photos ----
+
+    private val pictureQueue by lazy { com.basil.grocyscanner.work.EnrichmentScheduler(appContext) }
+
+    /** A photo taken in the Edit sheet goes up to Grocy in the background, as a scan's would. */
+    fun addProductPhoto(productId: Int, photoPath: String) {
+        pictureQueue.enqueueProductPicture(productId, photoPath = photoPath)
+    }
+
     // ---- Meal ideas from stock ----
 
     private val _mealIdeas = MutableStateFlow(MealIdeasUiState())
     val mealIdeas: StateFlow<MealIdeasUiState> = _mealIdeas.asStateFlow()
     private var mealIdeasJob: Job? = null
 
-    /** Asks Gemini for meals from what's in stock, expiring items first. */
-    fun suggestMeals() {
+    // The last meal asked about, offered first next time
+    private var lastMealRequest: MealRequest? = null
+
+    /** Opens meal ideas on their first question: which meal, and who's eating. */
+    fun askMealIdeas() {
+        val ideas = _mealIdeas.value
+        if (ideas.isLoading) {
+            // Already asked: bring the sheet back to wait for the answer
+            _mealIdeas.update { it.copy(hidden = false) }
+            return
+        }
+        mealIdeasJob?.cancel()
+        _mealIdeas.value = MealIdeasUiState(asking = true, request = lastMealRequest)
+    }
+
+    /** Asks Gemini for [request]'s meals from what's in stock, expiring items first. */
+    fun suggestMeals(request: MealRequest) {
+        lastMealRequest = request
         val prefs = SecurePrefs.get(appContext)
         val key = prefs.getString("GEMINI_KEY", null)?.takeIf { prefs.getBoolean("AI_ENABLED", false) && it.isNotBlank() }
         if (key == null) {
-            _mealIdeas.value = MealIdeasUiState(error = "Turn on Gemini AI in Settings to get meal ideas.")
+            _mealIdeas.value = MealIdeasUiState(request = request, error = "Turn on Gemini AI in Settings to get meal ideas.")
             return
         }
         val state = uiState.value
         if (state.allItems.none { it.quantity > 0 }) {
-            _mealIdeas.value = MealIdeasUiState(error = "Nothing in stock to cook from yet.")
+            _mealIdeas.value = MealIdeasUiState(request = request, error = "Nothing in stock to cook from yet.")
             return
         }
-        val prompt = MealSuggestions.buildPrompt(state.allItems, state.settings.expiringSoonDays)
-        val model = GeminiConfig.model(prefs)
+        val prompt = MealSuggestions.buildPrompt(state.allItems, state.settings.expiringSoonDays, request = request)
         mealIdeasJob?.cancel()
-        _mealIdeas.value = MealIdeasUiState(isLoading = true)
+        _mealIdeas.value = MealIdeasUiState(request = request, isLoading = true)
+        // As work, so it keeps going when Basil leaves the screen; the worker says when it's done
+        val workId = MealIdeasWorker.enqueue(appContext, prompt)
+        awaitMealIdeas(workId, request)
+    }
+
+    // Shows the worker's answer once it has one; while Basil is closed, the notification does
+    private fun awaitMealIdeas(workId: java.util.UUID, request: MealRequest?) {
+        mealIdeasJob?.cancel()
         mealIdeasJob = viewModelScope.launch {
-            try {
-                val reply = withContext(Dispatchers.IO) {
-                    EnrichmentWorker.askGeminiJsonText(key, model, prompt, temperature = 0.7f)
+            val info = androidx.work.WorkManager.getInstance(appContext)
+                .getWorkInfoByIdFlow(workId)
+                .first { it == null || it.state.isFinished }
+            when (info?.state) {
+                androidx.work.WorkInfo.State.SUCCEEDED -> {
+                    val suggestions = withContext(Dispatchers.IO) { MealIdeasWorker.lastReply(appContext) }
+                        ?.let { runCatching { MealSuggestions.parse(it) }.getOrNull() }
+                        .orEmpty()
+                    _mealIdeas.value = if (suggestions.isEmpty()) {
+                        MealIdeasUiState(request = request, error = "Gemini didn't come up with anything. Try again.")
+                    } else {
+                        MealIdeasUiState(request = request, suggestions = suggestions)
+                    }
                 }
-                val suggestions = MealSuggestions.parse(reply)
-                if (suggestions.isEmpty()) {
-                    _mealIdeas.value = MealIdeasUiState(error = "Gemini didn't come up with anything. Try again.")
-                    if (!planOnScreen) mealNotifier.ideasFailed("Gemini didn't come up with anything. Try again.")
-                } else {
-                    _mealIdeas.value = MealIdeasUiState(suggestions = suggestions)
-                    if (!planOnScreen) mealNotifier.ideasReady(suggestions.map { it.title })
-                }
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (e: Exception) {
-                Log.w(TAG, "Meal ideas failed", e)
-                val reason = e.localizedMessage ?: "Gemini didn't answer"
-                _mealIdeas.value = MealIdeasUiState(error = "Couldn't get meal ideas: $reason")
-                if (!planOnScreen) mealNotifier.ideasFailed(reason)
+                androidx.work.WorkInfo.State.FAILED -> _mealIdeas.value = MealIdeasUiState(
+                    request = request,
+                    error = info.outputData.getString(MealIdeasWorker.KEY_ERROR) ?: "Couldn't get meal ideas. Try again.",
+                )
+                // Cancelled or gone: a newer ask took over, or the sheet was closed
+                else -> Unit
             }
+        }
+    }
+
+    /**
+     * Back to the ideas from their notification: the sheet as it was, or, after Basil was
+     * closed, the ask still going or the last answer.
+     */
+    fun reopenMealIdeas() {
+        val ideas = _mealIdeas.value
+        if (ideas.isLoading || ideas.suggestions.isNotEmpty() || ideas.error != null) {
+            _mealIdeas.update { it.copy(hidden = false) }
+            return
+        }
+        viewModelScope.launch {
+            val running = withContext(Dispatchers.IO) { runCatching { MealIdeasWorker.runningId(appContext) }.getOrNull() }
+            if (running != null) {
+                _mealIdeas.value = MealIdeasUiState(request = lastMealRequest, isLoading = true)
+                awaitMealIdeas(running, lastMealRequest)
+                return@launch
+            }
+            val suggestions = withContext(Dispatchers.IO) { MealIdeasWorker.lastReply(appContext) }
+                ?.let { runCatching { MealSuggestions.parse(it) }.getOrNull() }
+                .orEmpty()
+            if (suggestions.isNotEmpty()) _mealIdeas.value = MealIdeasUiState(request = lastMealRequest, suggestions = suggestions)
         }
     }
 
@@ -1190,7 +1283,7 @@ class BasilViewModel(
                 }
             }
             _mealIdeas.update { it.copy(addingStep = "Adding to the plan…") }
-            repository.addMealPlanIdea(day, sectionId, suggestion.title, suggestion.asInstructions(), picture)
+            repository.addMealPlanIdea(day, sectionId, suggestion.title, suggestion.asInstructions(), picture, aiGenerated = true)
                 .onSuccess { outcome ->
                     _mealIdeas.update { it.copy(adding = null, addingStep = null, added = it.added + suggestion.title) }
                     val today = LocalDate.now()
@@ -1223,6 +1316,7 @@ class BasilViewModel(
             return
         }
         mealIdeasJob?.cancel()
+        MealIdeasWorker.cancel(appContext)
         _mealIdeas.value = MealIdeasUiState()
     }
 
@@ -1232,6 +1326,7 @@ class BasilViewModel(
 
     fun setPlanOnScreen(onScreen: Boolean) {
         planOnScreen = onScreen
+        MealIdeasWorker.planOnScreen = onScreen
         if (onScreen) mealNotifier.clear()
     }
 
@@ -1312,8 +1407,8 @@ class BasilViewModel(
     val mealPlan: StateFlow<MealPlanUiState> = _mealPlan.asStateFlow()
     private var mealPlanJob: Job? = null
 
-    /** Loads the meal plan for [weekStart], the week already showing by default. */
-    fun loadMealPlan(weekStart: LocalDate = _mealPlan.value.weekStart) {
+    /** Loads the meal plan for [weekStart], the week already showing by default; [announce] says when it's done. */
+    fun loadMealPlan(weekStart: LocalDate = _mealPlan.value.weekStart, announce: Boolean = false) {
         mealPlanJob?.cancel()
         _mealPlan.update {
             // Keep the old week on screen while the same week reloads; clear it for a new one
@@ -1325,8 +1420,17 @@ class BasilViewModel(
             )
         }
         mealPlanJob = viewModelScope.launch {
+            // The week as Basil last saw it, from disk, while Grocy is asked again
+            if (_mealPlan.value.week == null) {
+                repository.cachedMealPlanWeek(weekStart)?.let { cached ->
+                    _mealPlan.update { if (it.weekStart == weekStart && it.week == null) it.copy(week = cached) else it }
+                }
+            }
             repository.fetchMealPlanWeek(weekStart)
-                .onSuccess { week -> _mealPlan.update { it.copy(week = week, isLoading = false) } }
+                .onSuccess { week ->
+                    _mealPlan.update { it.copy(week = week, isLoading = false) }
+                    if (announce) sheetState.update { it.copy(snackbarMessage = "Meal plan synced with Grocy") }
+                }
                 .onFailure { e -> _mealPlan.update { it.copy(isLoading = false, error = e.message ?: "Couldn't load the meal plan.") } }
         }
     }
@@ -1335,8 +1439,62 @@ class BasilViewModel(
 
     fun showThisWeeksMealPlan() = loadMealPlan(currentWeekStart())
 
-    /** Re-reads Grocy. [silent] skips the "Synced" message, for refreshes Basil starts itself. */
-    fun refreshBackend(silent: Boolean = false) {
+    /** Marks [entry] done or not; the card changes at once and Grocy follows. */
+    fun setMealDone(entry: MealPlanEntry, done: Boolean) {
+        editMealPlanLocally { e -> if (e.id == entry.id) e.copy(done = done) else e }
+        writeMeal(entry, suspend { repository.updateMealPlanEntry(entry.id, mapOf("done" to if (done) 1 else 0)) }, null)
+    }
+
+    fun deleteMeal(entry: MealPlanEntry) {
+        editMealPlanLocally { e -> e.takeIf { it.id != entry.id } }
+        writeMeal(entry, suspend { repository.deleteMealPlanEntry(entry.id) }, "Deleted ${entry.title}")
+    }
+
+    /** Moves [entry] to [day], in [sectionId] when one is given. */
+    fun moveMeal(entry: MealPlanEntry, day: LocalDate, sectionId: Int?) {
+        val fields = buildMap<String, Any?> {
+            put("day", day.toString())
+            if (sectionId != null) put("section_id", sectionId)
+        }
+        val dayName = day.format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", java.util.Locale.getDefault()))
+        writeMeal(entry, suspend { repository.updateMealPlanEntry(entry.id, fields) }, "Moved ${entry.title} to $dayName")
+    }
+
+    private fun writeMeal(entry: MealPlanEntry, write: suspend () -> Result<Unit>, doneMessage: String?) {
+        viewModelScope.launch {
+            write()
+                .onSuccess { doneMessage?.let { msg -> sheetState.update { it.copy(snackbarMessage = msg) } } }
+                .onFailure { error ->
+                    sheetState.update { it.copy(snackbarMessage = "${entry.title}: ${error.localizedMessage ?: "Couldn't save"}") }
+                }
+            // Grocy's word on it either way, which also undoes a change that failed
+            loadMealPlan()
+        }
+    }
+
+    // Changes the week on screen before Grocy answers; [edit] returns null to drop an entry
+    private fun editMealPlanLocally(edit: (MealPlanEntry) -> MealPlanEntry?) {
+        _mealPlan.update { state ->
+            val week = state.week ?: return@update state
+            state.copy(
+                week = week.copy(
+                    days = week.days.map { day ->
+                        day.copy(
+                            sections = day.sections
+                                .map { section -> section.copy(entries = section.entries.mapNotNull(edit)) }
+                                .filter { it.entries.isNotEmpty() },
+                        )
+                    },
+                ),
+            )
+        }
+    }
+
+    /**
+     * Re-reads Grocy. [silent] skips the "Synced" message, for refreshes Basil starts itself;
+     * [what] names what was refreshed in it, e.g. "Stock".
+     */
+    fun refreshBackend(silent: Boolean = false, what: String? = null) {
         viewModelScope.launch {
             if (uiState.value.syncError != null) {
                 reloadTrigger.update { it + 1 }
@@ -1348,7 +1506,7 @@ class BasilViewModel(
                     sheetState.update {
                         it.copy(
                             isRefreshingBackend = false,
-                            snackbarMessage = if (silent) null else "Synced inventory with Grocy",
+                            snackbarMessage = if (silent) null else what?.let { "$it synced with Grocy" } ?: "Synced with Grocy",
                         )
                     }
                 }

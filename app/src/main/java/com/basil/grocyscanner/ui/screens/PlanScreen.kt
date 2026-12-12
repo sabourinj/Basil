@@ -1,5 +1,49 @@
 package com.basil.grocyscanner.ui.screens
 
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EditCalendar
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.style.TextAlign
+import com.basil.grocyscanner.domain.model.MealSlot
+import com.basil.grocyscanner.ui.components.ChoiceChip
+import com.basil.grocyscanner.ui.components.ChoiceChips
+import com.basil.grocyscanner.ui.sheetBelowHeader
+import com.basil.grocyscanner.ui.theme.SheetPurple
+import com.basil.grocyscanner.ui.theme.SheetScrim
+import java.time.LocalTime
+import kotlin.math.abs
+import kotlinx.coroutines.launch
+import com.basil.grocyscanner.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -63,6 +107,7 @@ import com.basil.grocyscanner.domain.model.MealPlanSection
 import com.basil.grocyscanner.domain.model.MealPlanKind
 import com.basil.grocyscanner.ui.MealPlanUiState
 import com.basil.grocyscanner.ui.MealIdeasUiState
+import com.basil.grocyscanner.domain.model.MealRequest
 import com.basil.grocyscanner.domain.model.MealSuggestion
 import com.basil.grocyscanner.ui.components.StockIcons
 import com.basil.grocyscanner.ui.currentWeekStart
@@ -82,11 +127,17 @@ fun PlanScreen(
     mealIdeas: MealIdeasUiState,
     // Gemini is on, with a key: meal ideas can be asked for
     aiAvailable: Boolean,
+    // Opens meal ideas on their question; [onRequestMeals] then asks Gemini
     onSuggestMeals: () -> Unit,
+    onRequestMeals: (MealRequest) -> Unit,
     onAddMealIdea: (MealSuggestion, LocalDate, MealPlanSection?) -> Unit,
     onDismissMealIdeas: () -> Unit,
     // Plan on screen with Basil in front (true) or not: meal idea news is shown here or notified
     onPlanOnScreen: (Boolean) -> Unit = {},
+    onSetMealDone: (MealPlanEntry, Boolean) -> Unit = { _, _ -> },
+    onDeleteMeal: (MealPlanEntry) -> Unit = {},
+    // The entry, its new day, and its new section (null: leave it be)
+    onMoveMeal: (MealPlanEntry, LocalDate, Int?) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now()
@@ -106,11 +157,50 @@ fun PlanScreen(
             onPlanOnScreen(false)
         }
     }
+    var moving by remember { mutableStateOf<MealPlanEntry?>(null) }
+    var deleting by remember { mutableStateOf<MealPlanEntry?>(null) }
+
+    // A swipe across the screen turns the week: left for the next, right for the last
+    val scope = rememberCoroutineScope()
+    val swipe = remember { Animatable(0f) }
+    var widthPx by remember { mutableFloatStateOf(1f) }
+    val canSwipe = !mealIdeas.isOpen && moving == null && deleting == null
+
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier
                 .widthIn(max = 720.dp)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
+                .pointerInput(canSwipe) {
+                    if (!canSwipe) return@pointerInput
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            val x = swipe.value
+                            scope.launch {
+                                if (abs(x) > widthPx * 0.2f) {
+                                    val next = x < 0
+                                    swipe.animateTo(if (next) -widthPx else widthPx, tween(140))
+                                    if (next) onNextWeek() else onPreviousWeek()
+                                    // The new week comes in from the side the finger came from
+                                    swipe.snapTo(if (next) widthPx * 0.3f else -widthPx * 0.3f)
+                                    swipe.animateTo(0f, tween(220))
+                                } else {
+                                    swipe.animateTo(0f, spring())
+                                }
+                            }
+                        },
+                        onDragCancel = { scope.launch { swipe.animateTo(0f, spring()) } },
+                    ) { change, dragAmount ->
+                        change.consume()
+                        scope.launch { swipe.snapTo(swipe.value + dragAmount) }
+                    }
+                }
+                .graphicsLayer {
+                    translationX = swipe.value
+                    alpha = 1f - (abs(swipe.value) / widthPx).coerceAtMost(0.6f)
+                }
+                .testTag("plan_list"),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -121,9 +211,6 @@ fun PlanScreen(
                     onNextWeek = onNextWeek,
                     onThisWeek = onThisWeek,
                 )
-            }
-            item(key = "meal_ideas") {
-                MealIdeasCard(aiAvailable = aiAvailable, isLoading = mealIdeas.isLoading, onSuggest = onSuggestMeals)
             }
 
             val week = state.week
@@ -139,16 +226,43 @@ fun PlanScreen(
                             )
                         }
                     }
+                    // Meal ideas wait in the next meal with nothing planned
+                    val slot = week.nextOpenMeal(today, LocalTime.now())
+                    val sectionOrder = week.sections.withIndex().associate { it.value.id to it.index }
+                    val slotItems: LazyListScope.(MealSlot) -> Unit = { open ->
+                        open.section?.let { section ->
+                            item(key = "slot_label") { SectionLabel(name = section.name, timeInfo = section.timeInfo) }
+                        }
+                        item(key = "meal_ideas") {
+                            MealIdeasCard(aiAvailable = aiAvailable, isLoading = mealIdeas.isLoading, onSuggest = onSuggestMeals)
+                        }
+                    }
                     week.days.forEach { day ->
                         item(key = "day_${day.date}") { DayHeader(day = day, today = today) }
+                        val open = slot?.takeIf { it.date == day.date }
+                        val openIndex = open?.section?.let { sectionOrder[it.id] }
+                        var slotPlaced = open == null
                         day.sections.forEachIndexed { index, section ->
+                            val order = section.id?.let(sectionOrder::get) ?: -1
+                            if (!slotPlaced && openIndex != null && order > openIndex) {
+                                slotItems(open!!)
+                                slotPlaced = true
+                            }
                             if (section.name != null) {
                                 item(key = "section_${day.date}_$index") {
                                     SectionLabel(name = section.name, timeInfo = section.timeInfo)
                                 }
                             }
-                            items(section.entries, key = { "entry_${it.id}" }) { entry -> EntryCard(entry) }
+                            items(section.entries, key = { "entry_${it.id}" }) { entry ->
+                                EntryCard(
+                                    entry = entry,
+                                    onToggleDone = { onSetMealDone(entry, !entry.done) },
+                                    onMove = { moving = entry },
+                                    onDelete = { deleting = entry },
+                                )
+                            }
                         }
+                        if (!slotPlaced) slotItems(open!!)
                     }
                 }
                 state.error != null -> item(key = "error") { ErrorCard(message = state.error, onRetry = onRetry) }
@@ -167,19 +281,135 @@ fun PlanScreen(
             }
             item(key = "bottom_spacer") { Spacer(modifier = Modifier.height(24.dp)) }
         }
+
+        // Floats at the bottom of the tab, above the tab bar
+        AnimatedVisibility(
+            visible = mealIdeas.isOpen,
+            enter = fadeIn() + slideInVertically { it / 3 },
+            exit = fadeOut() + slideOutVertically { it / 3 },
+            modifier = Modifier.matchParentSize(),
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Today, tomorrow and the day after, whichever week is on screen
+                MealIdeasSheet(
+                    state = mealIdeas,
+                    days = (0L..2L).map { today.plusDays(it) },
+                    today = today,
+                    sections = state.week?.sections.orEmpty(),
+                    onAdd = onAddMealIdea,
+                    onSuggest = onRequestMeals,
+                    onAsk = onSuggestMeals,
+                    onDismiss = onDismissMealIdeas,
+                )
+            }
+        }
     }
 
-    if (mealIdeas.isOpen) {
-        // Today, tomorrow and the day after, whichever week is on screen
-        MealIdeasSheet(
-            state = mealIdeas,
-            days = (0L..2L).map { today.plusDays(it) },
-            today = today,
+    moving?.let { entry ->
+        MoveMealSheet(
+            entry = entry,
             sections = state.week?.sections.orEmpty(),
-            onAdd = onAddMealIdea,
-            onRetry = onSuggestMeals,
-            onDismiss = onDismissMealIdeas,
+            today = today,
+            onMove = { day, sectionId ->
+                moving = null
+                onMoveMeal(entry, day, sectionId)
+            },
+            onDismiss = { moving = null },
         )
+    }
+    deleting?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete ${entry.title}?") },
+            text = { Text("It comes off the meal plan in Grocy.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleting = null
+                        onDeleteMeal(entry)
+                    },
+                    modifier = Modifier.testTag("plan_delete_confirm"),
+                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** Where a meal goes: a day, a week at a time, and which meal of it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MoveMealSheet(
+    entry: MealPlanEntry,
+    sections: List<MealPlanSection>,
+    today: LocalDate,
+    onMove: (LocalDate, Int?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val startDay = entry.day ?: today
+    var day by remember(entry.id) { mutableStateOf(startDay) }
+    var sectionId by remember(entry.id) { mutableStateOf(entry.sectionId?.takeIf { id -> sections.any { it.id == id } }) }
+    var weekStart by remember(entry.id) { mutableStateOf(currentWeekStart(startDay)) }
+    val dayFormat = DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())
+    val rangeFormat = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.sheetBelowHeader(),
+        containerColor = SheetPurple,
+        scrimColor = SheetScrim,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Move ${entry.title}", style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("Day", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { weekStart = weekStart.minusWeeks(1) }, modifier = Modifier.testTag("move_prev_week")) {
+                    Icon(Icons.Default.ChevronLeft, contentDescription = "Previous week")
+                }
+                Text(
+                    weekStart.format(rangeFormat) + " – " + weekStart.plusDays(6).format(rangeFormat),
+                    style = MaterialTheme.typography.titleSmall,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { weekStart = weekStart.plusWeeks(1) }, modifier = Modifier.testTag("move_next_week")) {
+                    Icon(Icons.Default.ChevronRight, contentDescription = "Next week")
+                }
+            }
+            ChoiceChips(
+                options = (0L..6L).map { offset ->
+                    val date = weekStart.plusDays(offset)
+                    ChoiceChip(date, if (date == today) "Today" else date.format(dayFormat))
+                },
+                selected = day,
+                onSelect = { day = it },
+                testTagPrefix = "move_day",
+            )
+            if (sections.isNotEmpty()) {
+                Text("Meal", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ChoiceChips(
+                    options = sections.map { ChoiceChip<Int?>(it.id, it.name) },
+                    selected = sectionId,
+                    onSelect = { sectionId = it },
+                    testTagPrefix = "move_section",
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).height(52.dp)) { Text("Cancel") }
+                Button(
+                    onClick = { onMove(day, sectionId) },
+                    enabled = day != entry.day || sectionId != entry.sectionId,
+                    modifier = Modifier.weight(1f).height(52.dp).testTag("move_save"),
+                ) { Text("Move") }
+            }
+        }
     }
 }
 
@@ -281,7 +511,12 @@ private fun SectionLabel(name: String, timeInfo: String?) {
 }
 
 @Composable
-private fun EntryCard(entry: MealPlanEntry) {
+private fun EntryCard(
+    entry: MealPlanEntry,
+    onToggleDone: () -> Unit,
+    onMove: () -> Unit,
+    onDelete: () -> Unit,
+) {
     // A meal idea's instructions open under it with a tap
     var showInstructions by rememberSaveable(entry.id) { mutableStateOf(false) }
     Card(
@@ -343,6 +578,14 @@ private fun EntryCard(entry: MealPlanEntry) {
                     }
                 }
             }
+            if (entry.aiGenerated) {
+                Image(
+                    painter = painterResource(R.drawable.gemini_logo),
+                    contentDescription = "AI generated",
+                    modifier = Modifier.size(22.dp).testTag("plan_entry_ai_${entry.id}"),
+                )
+            }
+            EntryMenu(done = entry.done, entryId = entry.id, onToggleDone = onToggleDone, onMove = onMove, onDelete = onDelete)
         }
         if (entry.instructions != null) {
             Row(
@@ -369,6 +612,46 @@ private fun EntryCard(entry: MealPlanEntry) {
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                 )
             }
+        }
+    }
+}
+
+// Done, move or delete: behind the three dots, so a tap on the card still opens its instructions
+@Composable
+private fun EntryMenu(done: Boolean, entryId: Int, onToggleDone: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.size(36.dp).testTag("plan_entry_menu_$entryId")) {
+            Icon(Icons.Default.MoreVert, contentDescription = "Meal options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(if (done) "Mark not done" else "Mark done") },
+                leadingIcon = { Icon(if (done) Icons.AutoMirrored.Filled.Undo else Icons.Default.CheckCircle, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onToggleDone()
+                },
+                modifier = Modifier.testTag("plan_entry_done"),
+            )
+            DropdownMenuItem(
+                text = { Text("Change day or meal") },
+                leadingIcon = { Icon(Icons.Default.EditCalendar, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onMove()
+                },
+                modifier = Modifier.testTag("plan_entry_move"),
+            )
+            DropdownMenuItem(
+                text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                onClick = {
+                    open = false
+                    onDelete()
+                },
+                modifier = Modifier.testTag("plan_entry_delete"),
+            )
         }
     }
 }

@@ -1,5 +1,9 @@
 package com.basil.grocyscanner.ui
 
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.delay
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +26,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import com.basil.grocyscanner.ui.screens.AuditScreen
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -33,7 +36,6 @@ import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -127,6 +129,8 @@ fun BasilShell(
     inventoryScans: Flow<String>? = null,
     // Whether the Inventory search offers the camera
     cameraSearch: Boolean = false,
+    // Volume presses on Stock: each opens the search camera (and the next closes it)
+    searchCameraOpens: Flow<Unit>? = null,
     // Scans in Scan only's Stock mode: they open the product's stock sheet, on any tab
     stockScans: Flow<String>? = null,
 ) {
@@ -157,7 +161,10 @@ fun BasilShell(
     LaunchedEffect(selectedTab, audit.session) {
         if (selectedTab == BasilTab.AUDIT && audit.session == null) onCloseSettings()
     }
-    val openSearchCamera = rememberCameraScanner(onScan = { searchFromScan(it) })
+    val openSearchCamera = rememberCameraScanner(onScan = { searchFromScan(it) }, closeOnVolumeKeys = searchCameraOpens != null)
+    LaunchedEffect(searchCameraOpens, cameraSearch) {
+        if (cameraSearch) searchCameraOpens?.collect { openSearchCamera() }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Scans change stock behind these screens' backs: re-read Grocy when they come up
@@ -262,18 +269,6 @@ fun BasilShell(
                     }
 
                     Column(modifier = Modifier.weight(1f)) {
-                        val syncAction: @Composable RowScope.() -> Unit = {
-                            IconButton(
-                                onClick = { viewModel.refreshBackend() },
-                                enabled = !uiState.isRefreshingBackend,
-                            ) {
-                                if (uiState.isRefreshingBackend) {
-                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                } else {
-                                    Icon(Icons.Default.Sync, contentDescription = "Sync with Grocy")
-                                }
-                            }
-                        }
                         // Settings lives behind the gear at the top right of every tab
                         val settingsAction: @Composable RowScope.() -> Unit = {
                             when (selectedTab) {
@@ -312,36 +307,27 @@ fun BasilShell(
                             screenTitle = title,
                             actions = {
                                 when (selectedTab) {
-                                    BasilTab.INVENTORY -> {
-                                        auditAction()
-                                        syncAction()
-                                    }
-                                    BasilTab.RESTOCK -> syncAction()
+                                    // Stock, Shop and Plan refresh with a pull down, so no sync button
+                                    BasilTab.INVENTORY -> auditAction()
                                     BasilTab.SCAN -> {
                                         scanActions()
                                         transferAction()
                                     }
-                                    BasilTab.PLAN -> IconButton(onClick = { viewModel.loadMealPlan() }, enabled = !mealPlan.isLoading) {
-                                        if (mealPlan.isLoading) {
-                                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                        } else {
-                                            Icon(Icons.Default.Sync, contentDescription = "Reload the meal plan")
-                                        }
-                                    }
-                                    BasilTab.SETTINGS, BasilTab.AUDIT -> Unit
+                                    BasilTab.RESTOCK, BasilTab.PLAN, BasilTab.SETTINGS, BasilTab.AUDIT -> Unit
                                 }
                                 settingsAction()
                             },
                         )
                     Box(modifier = Modifier.weight(1f)) {
                         when (selectedTab) {
-                            BasilTab.INVENTORY -> InventoryScreen(
+                            BasilTab.INVENTORY -> PullToRefresh(uiState.isRefreshingBackend, { viewModel.refreshBackend(what = "Stock") }) { InventoryScreen(
                                 uiState = uiState,
                                 onSelectLocation = viewModel::setLocationFilter,
                                 onSelectCategory = viewModel::setCategoryFilter,
                                 onSearchQueryChange = viewModel::setSearchQuery,
                                 onToggleLowStockOnly = viewModel::toggleLowStockOnly,
                                 onToggleShowOutOfStock = viewModel::toggleShowOutOfStock,
+                                onShowAllItems = viewModel::showAllItems,
                                 onOpenProduct = { group ->
                                     val productId = group.productKey.toIntOrNull()
                                     if (productId != null) {
@@ -354,11 +340,11 @@ fun BasilShell(
                                 onOpenScanner = { onSelectTab(BasilTab.SCAN) },
                                 onAddManualItem = viewModel::openBlankNewItemSheet,
                                 onRefreshBackend = { viewModel.refreshBackend() },
-                            )
+                            ) }
 
                             BasilTab.SCAN -> scanContent()
 
-                            BasilTab.PLAN -> PlanScreen(
+                            BasilTab.PLAN -> PullToRefresh(mealPlan.isLoading, { viewModel.loadMealPlan(announce = true) }) { PlanScreen(
                                 state = mealPlan,
                                 onPreviousWeek = { viewModel.shiftMealPlanWeek(-1) },
                                 onNextWeek = { viewModel.shiftMealPlanWeek(1) },
@@ -366,15 +352,19 @@ fun BasilShell(
                                 onRetry = { viewModel.loadMealPlan() },
                                 mealIdeas = mealIdeas,
                                 aiAvailable = deviceSettings.isAiEnabled && deviceSettings.hasGeminiKey,
-                                onSuggestMeals = viewModel::suggestMeals,
+                                onSuggestMeals = viewModel::askMealIdeas,
+                                onRequestMeals = viewModel::suggestMeals,
                                 onAddMealIdea = { suggestion, day, section ->
                                     viewModel.addMealIdeaToPlan(suggestion, day, section?.id, section?.name)
                                 },
                                 onDismissMealIdeas = viewModel::dismissMealIdeas,
                                 onPlanOnScreen = viewModel::setPlanOnScreen,
-                            )
+                                onSetMealDone = viewModel::setMealDone,
+                                onDeleteMeal = viewModel::deleteMeal,
+                                onMoveMeal = viewModel::moveMeal,
+                            ) }
 
-                            BasilTab.RESTOCK -> RestockScreen(
+                            BasilTab.RESTOCK -> PullToRefresh(uiState.isRefreshingBackend, { viewModel.refreshBackend(what = "Shopping list") }) { RestockScreen(
                                 uiState = uiState,
                                 shoppingNotes = shoppingNotes,
                                 onSaveShoppingNotes = viewModel::saveShoppingListNotes,
@@ -388,7 +378,7 @@ fun BasilShell(
                                 onClearDoneShoppingListItems = viewModel::clearDoneShoppingListItems,
                                 onOpenShoppingItemProduct = viewModel::openShoppingListProductDetails,
                                 onRefreshBackend = { viewModel.refreshBackend() },
-                            )
+                            ) }
 
                             BasilTab.SETTINGS -> SettingsScreen(
                                 uiState = uiState,
@@ -476,15 +466,17 @@ fun BasilShell(
 
     uiState.editingItem?.let { item ->
         EditItemSheet(
-            item = item,
+            item = remember(item.id, uiState.locations) { viewModel.withProductDefaultLocation(item) },
             availableLocations = uiState.locations,
             availableCategories = uiState.categories,
             isGrocyMode = true,
             isSaving = uiState.isSavingItem,
             errorMessage = uiState.sheetErrorMessage,
+            dueRules = remember(item.id) { viewModel.productDueRules(item) },
             onSave = viewModel::saveEditedItem,
             onDelete = viewModel::deleteItem,
             onDismiss = viewModel::dismissEditItem,
+            onPhotoTaken = viewModel::addProductPhoto,
         )
     }
 
@@ -536,3 +528,31 @@ fun BasilShell(
 
 @Composable
 private fun stringResource(tab: BasilTab): String = stringResource(tab.labelRes)
+
+/**
+ * Pull down to re-read Grocy, on every tab with a sync button. [refreshing] is that
+ * button's spinner state; the pull's own spinner shows from the pull until the refresh
+ * it started ends, not for the refreshes Basil starts by itself.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PullToRefresh(refreshing: Boolean, onRefresh: () -> Unit, content: @Composable () -> Unit) {
+    var pulled by remember { mutableStateOf(false) }
+    val isRefreshing by rememberUpdatedState(refreshing)
+    LaunchedEffect(refreshing) { if (!refreshing) pulled = false }
+    // A pull that never started a refresh (nothing to do) lets go on its own
+    LaunchedEffect(pulled) {
+        if (pulled) {
+            delay(600)
+            if (!isRefreshing) pulled = false
+        }
+    }
+    PullToRefreshBox(
+        isRefreshing = pulled,
+        onRefresh = {
+            pulled = true
+            onRefresh()
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { content() }
+}

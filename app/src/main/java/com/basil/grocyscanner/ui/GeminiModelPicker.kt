@@ -1,5 +1,7 @@
 package com.basil.grocyscanner.ui
 
+import com.basil.grocyscanner.ui.components.ChoiceChips
+import com.basil.grocyscanner.ui.components.ChoiceChip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import com.basil.grocyscanner.data.GeminiConfig
 import com.basil.grocyscanner.data.GeminiModelOption
 import com.basil.grocyscanner.data.GeminiModels
-import com.basil.grocyscanner.ui.components.ChoiceRow
 
 // Short name for the Settings row
 fun modelLabel(id: String): String =
@@ -74,18 +75,19 @@ fun GeminiModelPicker(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
-                options.forEach { option ->
-                    ChoiceRow(
-                        label = option.label,
-                        selected = option.id == current,
-                        onClick = { onSelect(option.id) },
-                        detail = when (option.id) {
-                            // The default (see GeminiConfig.DEFAULT_MODEL)
-                            GeminiConfig.LATEST_FLASH_ALIAS -> "Default. Follows Google's newest Flash, so it can change without notice."
-                            else -> option.id.takeIf { it != option.label }
-                        }
-                    )
-                }
+                // The default (see GeminiConfig.DEFAULT_MODEL)
+                Text(
+                    "${GeminiModels.latestOption.label} is the default: it follows Google's newest Flash, so it can change without notice.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                ChoiceChips(
+                    options = options.map { ChoiceChip(it.id, it.label) },
+                    selected = current,
+                    onSelect = onSelect,
+                    testTagPrefix = "gemini_model",
+                )
 
                 if (fetched == null) {
                     Row(modifier = Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

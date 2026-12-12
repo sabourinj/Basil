@@ -1,5 +1,7 @@
 package com.basil.grocyscanner.ui.screens
 
+import com.basil.grocyscanner.ui.components.ChoiceChips
+import com.basil.grocyscanner.ui.components.ChoiceChip
 import com.basil.grocyscanner.data.local.UnknownBarcodeLookup
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -79,9 +81,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.basil.grocyscanner.BuildConfig
+import com.basil.grocyscanner.R
+import androidx.compose.ui.res.painterResource
 import com.basil.grocyscanner.ScreenOrientation
 import com.basil.grocyscanner.ScreenTimeout
-import com.basil.grocyscanner.ui.components.ChoiceRow
 import com.basil.grocyscanner.ui.components.FitText
 import com.basil.grocyscanner.ui.BasilUiState
 import com.basil.grocyscanner.data.GeminiModelOption
@@ -171,80 +174,6 @@ fun SettingsScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Grocy: where everything is stored
-            item { SectionLabel("Grocy") }
-            item {
-                SettingsCard {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        RowIcon(Icons.Default.Dns)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Server", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                text = uiState.settings.grocyServerUrl.ifBlank { "Not connected" },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            device.apiKeyEnding?.let { ending ->
-                                Text(
-                                    text = "API key ••••$ending" + (device.apiKeyUser?.let { " · user $it" } ?: ""),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Button(
-                            onClick = onRefreshBackend,
-                            enabled = !uiState.isRefreshingBackend,
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("settings_grocy_sync_button"),
-                        ) {
-                            if (uiState.isRefreshingBackend) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    strokeWidth = 2.dp,
-                                )
-                            } else {
-                                Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            FitText("Sync now")
-                        }
-                        OutlinedButton(
-                            onClick = { confirmDisconnect = true },
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                        ) {
-                            Icon(Icons.Default.LinkOff, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            FitText("Disconnect")
-                        }
-                    }
-                }
-            }
-
             // Scanning: how barcodes come in, and what a scan does with them
             item { SectionLabel("Scanning") }
             item {
@@ -437,6 +366,89 @@ fun SettingsScreen(
                 }
             }
 
+            // Grocy: where everything is stored
+            item { SectionLabel("Grocy") }
+            item {
+                SettingsCard {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        // Grocy's G, tinted like the other section icons so it blends in
+                        Icon(
+                            painter = painterResource(R.drawable.grocy_g_logo),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Server", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = uiState.settings.grocyServerUrl.ifBlank { "Not connected" },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            device.apiKeyEnding?.let { ending ->
+                                Text(
+                                    text = listOfNotNull(
+                                        device.apiKeyUser?.takeIf { it.isNotBlank() }?.let { "User: $it" },
+                                        "API Key: ****$ending",
+                                    ).joinToString(" | "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Button(
+                            onClick = onRefreshBackend,
+                            enabled = !uiState.isRefreshingBackend,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("settings_grocy_sync_button"),
+                        ) {
+                            if (uiState.isRefreshingBackend) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            FitText("Sync now")
+                        }
+                        OutlinedButton(
+                            onClick = { confirmDisconnect = true },
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                        ) {
+                            Icon(Icons.Default.LinkOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            FitText("Disconnect")
+                        }
+                    }
+                }
+            }
+
             item { SectionLabel("About") }
             item {
                 SettingsCard {
@@ -481,16 +493,15 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
-                    ScreenTimeout.entries.forEach { option ->
-                        ChoiceRow(
-                            label = option.label,
-                            selected = option == device.screenTimeout,
-                            onClick = {
-                                showScreenTimeoutPicker = false
-                                device.onScreenTimeoutChange(option)
-                            },
-                        )
-                    }
+                    ChoiceChips(
+                        options = ScreenTimeout.entries.map { ChoiceChip(it, it.label) },
+                        selected = device.screenTimeout,
+                        onSelect = { option ->
+                            showScreenTimeoutPicker = false
+                            device.onScreenTimeoutChange(option)
+                        },
+                        testTagPrefix = "screen_timeout",
+                    )
                 }
             },
             confirmButton = {},

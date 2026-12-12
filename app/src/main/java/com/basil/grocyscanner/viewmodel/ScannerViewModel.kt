@@ -158,6 +158,9 @@ class ScannerViewModel(
     companion object {
         const val INVALID_SCAN_MESSAGE = "Not a product code"
 
+        // Grocy's "never due"
+        private const val NO_DUE_DATE = "2999-12-31"
+
         // Scans matching any of these are rejected rather than sent to Grocy.
         // Catches URL QR codes, e.g. the "SmartLabel" codes next to UPCs.
         // Kept in step with basil-capture's DEFAULT_REJECT_PATTERNS.
@@ -641,6 +644,40 @@ class ScannerViewModel(
                 loadInventoryResult(api.getProductById(productId).product, quiet = true)
             } catch (e: Exception) {
                 Log.w("ScannerViewModel", "Couldn't refresh product $productId", e)
+            }
+        }
+    }
+
+    /**
+     * Gives the stock entries [entryIds] of [productId] a due date ([due]; null for none) and,
+     * when given, a new [locationId], then reloads the open product sheet. [onDone] runs once
+     * Grocy has them, to refresh lists.
+     */
+    fun setDueDate(productId: Int, entryIds: List<Int>, due: LocalDate?, locationId: Int? = null, onDone: () -> Unit = {}) {
+        if (entryIds.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                val dueText = due?.format(DateTimeFormatter.ISO_LOCAL_DATE) ?: NO_DUE_DATE
+                api.getStockEntries(productId).filter { it.id in entryIds }.forEach { entry ->
+                    // Grocy's entry edit wants the entry's other fields restated, as StockEntryFixWorker does
+                    val update = mutableMapOf<String, Any>(
+                        "amount" to entry.amount,
+                        "open" to (entry.open == 1),
+                        "best_before_date" to dueText,
+                    )
+                    entry.purchased_date?.let { update["purchased_date"] = it.take(10) }
+                    entry.price?.let { update["price"] = it }
+                    (locationId ?: entry.location_id)?.let { update["location_id"] = it }
+                    entry.shopping_location_id?.let { update["shopping_location_id"] = it }
+                    entry.note?.let { update["note"] = it }
+                    api.updateStockEntry(entry.id, update)
+                }
+                loadInventoryResult(api.getProductById(productId).product, quiet = true)
+                onDone()
+            } catch (e: HttpException) {
+                showError("HTTP ${e.code()}: Couldn't change the stock entry", e)
+            } catch (e: Exception) {
+                showError("Connection Error: Couldn't change the stock entry", e)
             }
         }
     }

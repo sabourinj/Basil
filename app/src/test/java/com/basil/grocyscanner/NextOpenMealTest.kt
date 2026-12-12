@@ -1,0 +1,80 @@
+package com.basil.grocyscanner
+
+import com.basil.grocyscanner.data.remote.GrocyMealPlanEntryDto
+import com.basil.grocyscanner.data.remote.GrocyMealPlanSectionDto
+import com.basil.grocyscanner.data.remote.MealPlanMapper
+import com.basil.grocyscanner.domain.model.parseMealTime
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalTime
+
+class NextOpenMealTest {
+
+    private val sunday = LocalDate.of(2026, 12, 6)
+    private val sections = listOf(
+        GrocyMealPlanSectionDto(id = 1, name = "Breakfast", sortNumber = 1, timeInfo = "08:00"),
+        GrocyMealPlanSectionDto(id = 2, name = "Dinner", sortNumber = 2, timeInfo = "18:00"),
+    )
+
+    private fun note(id: Int, day: LocalDate, sectionId: Int?) =
+        GrocyMealPlanEntryDto(id = id, day = day.toString(), type = "note", note = "Meal $id", sectionId = sectionId)
+
+    private fun week(entries: List<GrocyMealPlanEntryDto>, withSections: Boolean = true) = MealPlanMapper.toWeek(
+        start = sunday,
+        entries = entries,
+        sections = if (withSections) sections else emptyList(),
+        recipes = emptyList(),
+        fulfillment = emptyList(),
+        products = emptyList(),
+        quantityUnits = emptyList(),
+        serverUrl = "",
+    )
+
+    @Test
+    fun `today's meals that have gone by are skipped`() {
+        val today = sunday.plusDays(2)
+        val slot = week(emptyList()).nextOpenMeal(today, LocalTime.of(12, 0))
+        assertEquals(today, slot?.date)
+        assertEquals("Dinner", slot?.section?.name)
+    }
+
+    @Test
+    fun `a planned meal is passed over for the next empty one`() {
+        val today = sunday.plusDays(2)
+        val slot = week(listOf(note(1, today, 2))).nextOpenMeal(today, LocalTime.of(12, 0))
+        assertEquals(today.plusDays(1), slot?.date)
+        assertEquals("Breakfast", slot?.section?.name)
+    }
+
+    @Test
+    fun `without sections the next empty day is the slot`() {
+        val today = sunday.plusDays(1)
+        val slot = week(listOf(note(1, today, null)), withSections = false).nextOpenMeal(today, LocalTime.NOON)
+        assertEquals(today.plusDays(1), slot?.date)
+        assertNull(slot?.section)
+    }
+
+    @Test
+    fun `a week that's over has no slot`() {
+        assertNull(week(emptyList()).nextOpenMeal(sunday.plusWeeks(1), LocalTime.NOON))
+    }
+
+    @Test
+    fun `entries keep their day and section for moving`() {
+        val entry = week(listOf(note(7, sunday.plusDays(3), 2))).days[3].sections.single().entries.single()
+        assertEquals(sunday.plusDays(3), entry.day)
+        assertEquals(2, entry.sectionId)
+    }
+
+    @Test
+    fun `meal times read from Grocy's free text`() {
+        assertEquals(LocalTime.of(18, 0), parseMealTime("18:00"))
+        assertEquals(LocalTime.of(18, 30), parseMealTime("6:30 pm"))
+        assertEquals(LocalTime.of(19, 0), parseMealTime("around 7pm"))
+        assertEquals(LocalTime.of(0, 15), parseMealTime("12:15am"))
+        assertNull(parseMealTime("for 4 people"))
+        assertNull(parseMealTime("late"))
+    }
+}

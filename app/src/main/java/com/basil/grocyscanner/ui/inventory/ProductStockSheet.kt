@@ -1,7 +1,9 @@
 package com.basil.grocyscanner.ui.inventory
 
+import com.basil.grocyscanner.ui.theme.SheetPurple
+import com.basil.grocyscanner.ui.theme.SheetScrim
 import com.basil.grocyscanner.ui.components.ForwardScannerKeys
-import com.basil.grocyscanner.ui.sheetBelowStatusBar
+import com.basil.grocyscanner.ui.sheetBelowHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +27,8 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -90,8 +94,12 @@ fun ProductStockSheet(
     onDismiss: () -> Unit,
     // One per location holding the product; empty when the sheet can't tell which product it is
     stock: List<SheetStock> = emptyList(),
+    // Grocy's stock changed from the sheet (a due date): the lists behind it should catch up
+    onStockChanged: () -> Unit = {},
 ) {
     val state by scanner.state.collectAsState()
+    // The batch whose due date is being changed
+    var dueChip by remember(target) { mutableStateOf<BatchChip?>(null) }
     val locations by scanner.locations.collectAsState()
     // When a count changes, reload the batches without the loading spinner
     val counts = stock.map { it.quantity }
@@ -121,9 +129,10 @@ fun ProductStockSheet(
 
     ModalBottomSheet(
         onDismissRequest = close,
-        modifier = Modifier.sheetBelowStatusBar(),
+        modifier = Modifier.sheetBelowHeader(),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = DeepPurple,
+        containerColor = SheetPurple,
+        scrimColor = SheetScrim,
         contentColor = Color.White,
     ) {
         ForwardScannerKeys()
@@ -141,15 +150,36 @@ fun ProductStockSheet(
                         BatchChipRow(
                             entries = s.labelEntries,
                             locationName = { id -> locations.firstOrNull { it.id == id }?.name },
-                            footnote = s.parentStock?.let(::parentStockLabel),
+                            onChangeDue = { dueChip = it },
                         )
+                        dueChip?.let { chip ->
+                            EditBatchDialog(
+                                chip = chip,
+                                locations = locations,
+                                onSave = { date, locationId ->
+                                    dueChip = null
+                                    scanner.setDueDate(s.product.id, chip.entryIds, date, locationId, onDone = onStockChanged)
+                                },
+                                onDismiss = { dueChip = null },
+                            )
+                        }
                     }
                     if (stock.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(16.dp))
                         QuantitySteppers(stock = stock, productName = s.product.name)
                     }
-                    if (onEdit != null) {
+                    // Stock of the same parent product (e.g. other tortillas), just above Edit
+                    s.parentStock?.let { parent ->
                         Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            parentStockLabel(parent),
+                            color = Color.White.copy(alpha = 0.7f),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.fillMaxWidth().testTag("sheet_parent_stock"),
+                        )
+                    }
+                    if (onEdit != null) {
+                        Spacer(modifier = Modifier.height(if (s.parentStock != null) 8.dp else 16.dp))
                         FilledTonalButton(onClick = { scanner.resetState(); onEdit(s.product.id) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                             Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
@@ -179,10 +209,7 @@ fun ProductStockSheet(
                             CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f))
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
-                                when (target) {
-                                    is ProductTarget.Picked -> target.name
-                                    is ProductTarget.Scanned -> target.barcode
-                                },
+                                "Loading...",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,

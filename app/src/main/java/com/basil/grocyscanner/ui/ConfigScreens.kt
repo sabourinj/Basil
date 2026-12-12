@@ -1,5 +1,8 @@
 package com.basil.grocyscanner.ui
 
+import androidx.compose.material.icons.filled.AcUnit
+import com.basil.grocyscanner.ui.components.ChoiceChips
+import com.basil.grocyscanner.ui.components.ChoiceChip
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,7 +86,6 @@ import com.basil.grocyscanner.ui.theme.DeepPurple
 import com.basil.grocyscanner.ui.theme.ErrorRed
 import com.basil.grocyscanner.ui.theme.SuccessGreen
 import com.basil.grocyscanner.viewmodel.ScannerViewModel
-import com.basil.grocyscanner.ui.components.ChoiceRow
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.util.withContext
 import com.basil.grocyscanner.ScreenOrientation
@@ -320,19 +322,14 @@ fun DeviceLocationPicker(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
-                    item {
-                        ChoiceRow(label = "Item defaults", selected = currentId == null, onClick = { onPick(null) })
-                    }
-                    items(locations) { location ->
-                        ChoiceRow(
-                            label = location.name,
-                            selected = location.id == currentId,
-                            onClick = { onPick(location) },
-                            trailing = if (location.is_freezer == 1) "Freezer" else null
-                        )
-                    }
-                }
+                ChoiceChips(
+                    options = listOf(ChoiceChip<GrocyLocation?>(null, "Item defaults")) +
+                        locations.map { ChoiceChip<GrocyLocation?>(it, it.name, if (it.is_freezer == 1) Icons.Default.AcUnit else null) },
+                    selected = locations.firstOrNull { it.id == currentId },
+                    onSelect = onPick,
+                    modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                    testTagPrefix = "device_location",
+                )
             }
         },
         confirmButton = {},
@@ -361,16 +358,13 @@ fun BatchMoveModal(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
-                    items(locations) { location ->
-                        ChoiceRow(
-                            label = location.name,
-                            selected = location.id == selectedLocation?.id,
-                            onClick = { selectedLocation = location },
-                            trailing = if (location.is_freezer == 1) "Freezer" else null
-                        )
-                    }
-                }
+                ChoiceChips(
+                    options = locations.map { ChoiceChip(it, it.name, if (it.is_freezer == 1) Icons.Default.AcUnit else null) },
+                    selected = selectedLocation,
+                    onSelect = { selectedLocation = it },
+                    modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                    testTagPrefix = "transfer_location",
+                )
             }
         },
         confirmButton = {

@@ -1,5 +1,7 @@
 package com.basil.grocyscanner.ui
 
+import com.basil.grocyscanner.ui.theme.SheetPurple
+import com.basil.grocyscanner.ui.theme.SheetScrim
 import com.basil.grocyscanner.ui.components.ForwardScannerKeys
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.safeDrawing
@@ -154,7 +156,9 @@ fun PromptDialog(
         // Slides up from the bottom, like the item sheets
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
-            modifier = Modifier.sheetBelowStatusBar(),
+            modifier = Modifier.sheetBelowHeader(),
+            containerColor = SheetPurple,
+            scrimColor = SheetScrim,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             dragHandle = {
                 if (highlight != null) {
@@ -200,12 +204,13 @@ fun PromptDialog(
 }
 
 /**
- * For bottom sheets: their top edge stops a little below the status bar and the
- * camera cutout, however tall their content.
+ * For bottom sheets: their top edge stops just below Basil's header, however tall their
+ * content, so the header (and the status bar and camera cutout above it) stays in view.
  */
 @Composable
-fun Modifier.sheetBelowStatusBar(): Modifier =
-    windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 16.dp)
+fun Modifier.sheetBelowHeader(): Modifier =
+    windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+        .padding(top = com.basil.grocyscanner.ui.components.BasilHeaderHeight + 4.dp)
 
 /** Where Grocy serves a product's picture, or null when it has none. */
 fun productImageUrl(context: Context, pictureName: String?): String? {

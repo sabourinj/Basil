@@ -1,5 +1,9 @@
 package com.basil.grocyscanner.data.repository
 
+import com.basil.grocyscanner.domain.model.ProductDueRules
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
 import com.basil.grocyscanner.data.remote.GrocyShoppingListNotesRequest
 import com.basil.grocyscanner.domain.model.ShoppingListNote
 import org.json.JSONObject
@@ -75,8 +79,12 @@ class GrocyInventoryDataSource(
     private val lookupRepository: BarcodeLookupRepository,
     private val settingsStore: SettingsDataStore,
     private val lowStockNotifier: LowStockNotifier,
+    // The last Grocy replies on disk, shown at once next time Basil opens
+    private val cache: GrocyCache = GrocyCache(null),
 ) {
     private val syncMutex = Mutex()
+    // Writes the disk cache without holding up the screens
+    private val cacheScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val itemsFlow = MutableStateFlow<List<InventoryItem>>(emptyList())
     private val locationsFlow = MutableStateFlow<List<InventoryLocationOption>>(emptyList())
     private val categoriesFlow = MutableStateFlow<List<InventoryCategoryOption>>(emptyList())
@@ -87,12 +95,43 @@ class GrocyInventoryDataSource(
     @Volatile
     private var lastSnapshot: GrocySnapshot? = null
 
+    /**
+     * Stock's items: what Basil had last (in memory, or on disk from the last time it
+     * ran) straight away, then fresh from Grocy. If Grocy can't be reached the last
+     * items stay on screen; with none to show, the error goes to the screen instead.
+     */
     fun observeItems(): Flow<List<InventoryItem>> = flow {
-        val snapshot = syncMutex.withLock {
-            fetchAndStoreSnapshotLocked()
+        if (itemsFlow.value.isEmpty()) publishCachedSnapshot()
+        val cached = itemsFlow.value
+        if (cached.isNotEmpty()) emit(cached)
+        try {
+            val snapshot = syncMutex.withLock {
+                fetchAndStoreSnapshotLocked()
+            }
+            emit(snapshot.items)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            if (cached.isEmpty()) throw e
+            Log.w(TAG, "Grocy unreachable, showing the last stock: ${e.message}")
         }
-        emit(snapshot.items)
         emitAll(itemsFlow)
+    }
+
+    /** Puts the snapshot from the disk cache on the screens, if there is one for this server. */
+    private suspend fun publishCachedSnapshot() {
+        val settings = settingsStore.getCurrentSettings()
+        val snapshot = withContext(Dispatchers.IO) {
+            cache.readInventory(settings.grocyServerUrl)?.let { raw ->
+                runCatching { buildSnapshot(raw, settings) }
+                    .onFailure { Log.w(TAG, "Cached stock unusable: ${it.message}") }
+                    .getOrNull()
+            }
+        } ?: return
+        syncMutex.withLock {
+            // A fetch that finished first has newer data
+            if (lastSnapshot == null) publish(snapshot)
+        }
     }
 
     fun observeLocations(): Flow<List<InventoryLocationOption>> = locationsFlow.asStateFlow()
@@ -489,23 +528,12 @@ class GrocyInventoryDataSource(
                     val existingItem = snapshot.items.firstOrNull { it.id == id }
                         ?: snapshot.items.firstOrNull { grocyProductIdFromItemId(it.id) == productId }
                     val currentQty = existingItem?.quantity ?: 0
-                    val existingItemLocationId = existingItem?.locationId?.toIntOrNull()?.takeIf { it > 0 }
+                    // Editing a product sets its default location; stock stays where it is
+                    val stockLocationId = existingItem?.locationId?.toIntOrNull()?.takeIf { it > 0 } ?: resolvedLocationId
                     val hasMultipleLocations = snapshot.items.count {
                         grocyProductIdFromItemId(it.id) == productId
                     } > 1
-                    val locationChanged = existingItemLocationId != null &&
-                        existingItemLocationId != resolvedLocationId
-
-                    // Keep the product's default location unchanged when moving a secondary stock batch
-                    val productDefaultLocationId = if (
-                        hasMultipleLocations &&
-                        existingProduct?.locationId != null &&
-                        existingItemLocationId != existingProduct.locationId
-                    ) {
-                        existingProduct.locationId
-                    } else {
-                        resolvedLocationId
-                    }
+                    val productDefaultLocationId = resolvedLocationId
 
                     val explicitNewUnitId = findExplicitlyChangedUnitId(
                         unitLabel = cleanUnit,
@@ -527,29 +555,9 @@ class GrocyInventoryDataSource(
                     }
                     ensureWriteSuccess(updateOutcome, "Failed to update product in Grocy")
 
-                    // In Grocy, existing stock entries keep their own location_id separately from the
-                    // product's default location, so moving in-stock items requires /stock/.../transfer.
-                    val shouldTransferStock = locationChanged && currentQty > 0 && clampedQty > 0
-                    if (shouldTransferStock) {
-                        val transferOutcome = withContext(Dispatchers.IO) {
-                            transferStockWithFallback(
-                                api = api,
-                                productId = productId,
-                                fromLocationId = existingItemLocationId!!,
-                                toLocationId = resolvedLocationId,
-                                fallbackAmount = currentQty.toDouble(),
-                            )
-                        }
-                        ensureWriteSuccess(transferOutcome, "Failed to move stock to new location in Grocy")
-                    }
-
                     if (clampedQty != currentQty) {
                         val qtyDelta = clampedQty - currentQty
-                        val stockAdjustLocationId = if (locationChanged && clampedQty == 0) {
-                            existingItemLocationId ?: resolvedLocationId
-                        } else {
-                            resolvedLocationId
-                        }
+                        val stockAdjustLocationId = stockLocationId
                         if (hasMultipleLocations) {
                             if (qtyDelta > 0) {
                                 val addOutcome = withContext(Dispatchers.IO) {
@@ -981,6 +989,89 @@ class GrocyInventoryDataSource(
     }
 
     /** The meal planner's week from [start]: recipes, products and notes, with recipe stock coverage. */
+    /** [productId]'s due date rules as Basil last read them from Grocy; null if unknown. */
+    /** The product's own default location in Grocy, as [productId]'s product master has it. */
+    fun productDefaultLocationId(productId: Int): Int? =
+        lastSnapshot?.productsById?.get(productId)?.locationId?.takeIf { it > 0 }
+
+    fun productDueRules(productId: Int): ProductDueRules? {
+        val p = lastSnapshot?.productsById?.get(productId) ?: return null
+        return ProductDueRules(
+            days = p.defaultBestBeforeDays ?: 0,
+            daysAfterOpen = p.defaultBestBeforeDaysAfterOpen ?: 0,
+            daysAfterFreezing = p.defaultBestBeforeDaysAfterFreezing ?: 0,
+            daysAfterThawing = p.defaultBestBeforeDaysAfterThawing ?: 0,
+            expires = p.dueType == ProductDueRules.DUE_TYPE_EXPIRES,
+            doNotFreeze = p.shouldNotBeFrozen == 1,
+        )
+    }
+
+    /** Saves [rules] on [productId] in Grocy, then re-reads Grocy so Basil has them. */
+    suspend fun saveProductDueRules(productId: Int, rules: ProductDueRules): Result<Unit> {
+        return try {
+            val settings = settingsStore.getCurrentSettings()
+            val api = createConfiguredClient(settings)
+            val outcome = withContext(Dispatchers.IO) {
+                readWriteOutcome(
+                    api.updateProductRaw(
+                        id = productId,
+                        body = GrocyClientFactory.mapToJsonRequestBody(rules.toGrocyFields(), serializeNulls = true),
+                    ),
+                )
+            }
+            ensureWriteSuccess(outcome, "Couldn't save the due date rules")
+            syncMutex.withLock { fetchAndStoreSnapshotLocked(api, settings) }
+            Result.success(Unit)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(formatErrorMessage(e), e))
+        }
+    }
+
+    /** Writes some of a meal plan entry's fields, e.g. done, day or section_id. */
+    suspend fun updateMealPlanEntry(entryId: Int, fields: Map<String, Any?>): Result<Unit> = mealPlanWrite("Couldn't update the meal") { api ->
+        api.updateMealPlanEntry(entryId, GrocyClientFactory.mapToJsonRequestBody(fields, serializeNulls = true))
+    }
+
+    suspend fun deleteMealPlanEntry(entryId: Int): Result<Unit> = mealPlanWrite("Couldn't delete the meal") { api ->
+        api.deleteMealPlanEntry(entryId)
+    }
+
+    private suspend fun mealPlanWrite(fallback: String, call: suspend (GrocyApi) -> Response<ResponseBody>): Result<Unit> {
+        return try {
+            val settings = settingsStore.getCurrentSettings()
+            val api = createConfiguredClient(settings)
+            val outcome = withContext(Dispatchers.IO) { readWriteOutcome(call(api)) }
+            ensureWriteSuccess(outcome, fallback)
+            Result.success(Unit)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(formatErrorMessage(e), e))
+        }
+    }
+
+    /** The week starting [start] as Basil last fetched it, from disk; null if it never did. */
+    suspend fun cachedMealPlanWeek(start: LocalDate): MealPlanWeek? {
+        val settings = settingsStore.getCurrentSettings()
+        return withContext(Dispatchers.IO) {
+            cache.readMealPlan(settings.grocyServerUrl, start.toString())
+                ?.let { runCatching { toMealPlanWeek(it) }.getOrNull() }
+        }
+    }
+
+    private fun toMealPlanWeek(raw: MealPlanCacheBundle): MealPlanWeek = MealPlanMapper.toWeek(
+        start = LocalDate.parse(raw.start),
+        entries = raw.entries,
+        sections = raw.sections,
+        recipes = raw.recipes,
+        fulfillment = raw.fulfillment,
+        products = raw.products,
+        quantityUnits = raw.units,
+        serverUrl = raw.serverUrl,
+    )
+
     suspend fun fetchMealPlanWeek(start: LocalDate): Result<MealPlanWeek> {
         return try {
             val settings = settingsStore.getCurrentSettings()
@@ -1003,19 +1094,20 @@ class GrocyInventoryDataSource(
                     }
                     val products = async { api.getProducts() }
                     val units = async { api.getQuantityUnits() }
-                    MealPlanMapper.toWeek(
-                        start = start,
+                    MealPlanCacheBundle(
+                        serverUrl = settings.grocyServerUrl,
+                        start = start.toString(),
                         entries = entries.await(),
                         sections = sections.await(),
                         recipes = recipes.await(),
                         fulfillment = fulfillment.await(),
                         products = products.await(),
-                        quantityUnits = units.await(),
-                        serverUrl = settings.grocyServerUrl,
+                        units = units.await(),
                     )
                 }
             }
-            Result.success(week)
+            cacheScope.launch { cache.writeMealPlan(week) }
+            Result.success(toMealPlanWeek(week))
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
@@ -1028,7 +1120,8 @@ class GrocyInventoryDataSource(
     /**
      * Plans a meal idea on [day], in [sectionId] (null: no section), as a note titled
      * [title]. Its [instructions] and [picture] (a JPEG) go in the meal plan's Instructions
-     * and Picture userfields, which Basil creates when it connects. On a Grocy without
+     * and Picture userfields, and [aiGenerated] ticks AI Generated, all of which Basil
+     * creates when it connects. On a Grocy without
      * them the instructions go in the note instead and the picture is dropped.
      */
     suspend fun addMealPlanIdea(
@@ -1037,6 +1130,7 @@ class GrocyInventoryDataSource(
         title: String,
         instructions: String,
         picture: ByteArray?,
+        aiGenerated: Boolean = false,
     ): Result<MealPlanIdeaOutcome> {
         return try {
             val settings = settingsStore.getCurrentSettings()
@@ -1047,6 +1141,7 @@ class GrocyInventoryDataSource(
                 }.getOrElse { emptySet() }
                 val hasInstructions = GrocyMapper.USERFIELD_MEAL_INSTRUCTIONS in fields
                 val hasPicture = GrocyMapper.USERFIELD_MEAL_PICTURE in fields
+                val hasAiFlag = GrocyMapper.USERFIELD_MEAL_AI_GENERATED in fields
 
                 val note = if (hasInstructions || instructions.isBlank()) title else "$title\n\n$instructions"
                 val created = readWriteOutcome(
@@ -1062,6 +1157,10 @@ class GrocyInventoryDataSource(
                 val values = mutableMapOf<String, Any?>()
                 if (hasInstructions && instructions.isNotBlank()) {
                     values[GrocyMapper.USERFIELD_MEAL_INSTRUCTIONS] = instructions
+                }
+                if (hasAiFlag && aiGenerated) {
+                    // Grocy's checkbox userfields hold "1" for ticked
+                    values[GrocyMapper.USERFIELD_MEAL_AI_GENERATED] = "1"
                 }
                 if (hasPicture && picture != null) {
                     uploadUserfile(api, picture, "jpg", "$title.jpg")?.let { values[GrocyMapper.USERFIELD_MEAL_PICTURE] = it }
@@ -1218,7 +1317,7 @@ class GrocyInventoryDataSource(
         val settings = existingSettings ?: settingsStore.getCurrentSettings()
         val api = existingClient ?: createConfiguredClient(settings)
 
-        val snapshot = withContext(Dispatchers.IO) {
+        val raw = withContext(Dispatchers.IO) {
             coroutineScope {
                 val stockDeferred = async { api.getCurrentStock() }
                 val productsDeferred = async { api.getProducts() }
@@ -1260,51 +1359,68 @@ class GrocyInventoryDataSource(
                     .awaitAll()
                     .flatten()
 
-                val items = GrocyMapper.toDomainItems(
+                InventoryCacheBundle(
+                    serverUrl = settings.grocyServerUrl,
+                    stock = stock,
                     products = products,
-                    stockEntries = stock,
                     locations = locations,
-                    productGroups = groups,
-                    quantityUnits = units,
-                    productBarcodes = barcodes,
-                    settings = settings,
-                    locationStockEntries = locationStockEntries,
-                )
-
-                val locationOptions = GrocyMapper.toLocationOptions(locations)
-                val categoryOptions = GrocyMapper.toCategoryOptions(groups)
-                val shoppingListItems = GrocyMapper.toShoppingListItems(
-                    entries = shoppingListEntries,
+                    groups = groups,
+                    units = units,
+                    barcodes = barcodes,
+                    shoppingListEntries = shoppingListEntries,
                     shoppingLists = shoppingLists,
-                    products = products,
-                    stockEntries = stock,
-                    locations = locations,
-                    quantityUnits = units,
-                    settings = settings,
-                    productGroups = groups,
-                )
-
-                GrocySnapshot(
-                    items = items,
-                    locations = locations,
-                    locationOptions = locationOptions,
-                    categoryOptions = categoryOptions,
-                    shoppingListItems = shoppingListItems,
-                    productsById = products.associateBy { it.id },
-                    barcodesByProductId = barcodes.groupBy { it.productId },
-                    productGroups = groups,
-                    quantityUnits = units,
-                    shoppingListNotes = GrocyMapper.toShoppingListNotes(shoppingLists),
+                    locationStockEntries = locationStockEntries,
                 )
             }
         }
+        cacheScope.launch { cache.writeInventory(raw) }
+        val snapshot = withContext(Dispatchers.Default) { buildSnapshot(raw, settings) }
+        publish(snapshot)
+        return snapshot
+    }
+
+    /** Stock and Shop's view of Grocy's replies. */
+    private fun buildSnapshot(raw: InventoryCacheBundle, settings: BasilSettings): GrocySnapshot {
+        val items = GrocyMapper.toDomainItems(
+            products = raw.products,
+            stockEntries = raw.stock,
+            locations = raw.locations,
+            productGroups = raw.groups,
+            quantityUnits = raw.units,
+            productBarcodes = raw.barcodes,
+            settings = settings,
+            locationStockEntries = raw.locationStockEntries,
+        )
+        return GrocySnapshot(
+            items = items,
+            locations = raw.locations,
+            locationOptions = GrocyMapper.toLocationOptions(raw.locations),
+            categoryOptions = GrocyMapper.toCategoryOptions(raw.groups),
+            shoppingListItems = GrocyMapper.toShoppingListItems(
+                entries = raw.shoppingListEntries,
+                shoppingLists = raw.shoppingLists,
+                products = raw.products,
+                stockEntries = raw.stock,
+                locations = raw.locations,
+                quantityUnits = raw.units,
+                settings = settings,
+                productGroups = raw.groups,
+            ),
+            productsById = raw.products.associateBy { it.id },
+            barcodesByProductId = raw.barcodes.groupBy { it.productId },
+            productGroups = raw.groups,
+            quantityUnits = raw.units,
+            shoppingListNotes = GrocyMapper.toShoppingListNotes(raw.shoppingLists),
+        )
+    }
+
+    private fun publish(snapshot: GrocySnapshot) {
         lastSnapshot = snapshot
         locationsFlow.value = snapshot.locationOptions
         categoriesFlow.value = snapshot.categoryOptions
         shoppingListFlow.value = snapshot.shoppingListItems
         shoppingNotesFlow.value = snapshot.shoppingListNotes
         itemsFlow.value = snapshot.items
-        return snapshot
     }
 
     private fun grocyProductIdFromItemId(itemId: String): Int? =

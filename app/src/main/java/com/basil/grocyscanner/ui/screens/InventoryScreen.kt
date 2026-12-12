@@ -1,5 +1,8 @@
 package com.basil.grocyscanner.ui.screens
 
+import androidx.compose.foundation.layout.RowScope
+import com.basil.grocyscanner.ui.components.clearFocusOnKeyboardClose
+import com.basil.grocyscanner.ui.components.clearFocusOnTap
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.buildAnnotatedString
@@ -30,6 +33,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -105,6 +109,8 @@ fun InventoryScreen(
     onSearchQueryChange: (String) -> Unit,
     onToggleLowStockOnly: () -> Unit,
     onToggleShowOutOfStock: () -> Unit,
+    // Clears every filter and the search, out of stock included
+    onShowAllItems: () -> Unit = onToggleShowOutOfStock,
     onOpenProduct: (StockGroup) -> Unit,
     onOpenScanner: () -> Unit,
     onAddManualItem: (String?) -> Unit,
@@ -120,7 +126,9 @@ fun InventoryScreen(
       Column(
           modifier = Modifier
               .widthIn(max = 720.dp)
-              .fillMaxSize(),
+              .fillMaxSize()
+              // A tap anywhere else lets go of the search
+              .clearFocusOnTap(),
       ) {
         // Pinned, not part of the list: it stays put while the list scrolls, in the same
         // spot as the barcode field on Scan (12dp under the header, 16dp in from each side)
@@ -279,7 +287,7 @@ fun InventoryScreen(
                         showingOutOfStock = uiState.showOutOfStock,
                         outOfStockCount = uiState.outOfStockCount,
                         selectedLocationId = uiState.selectedLocationId,
-                        onShowAll = onToggleShowOutOfStock,
+                        onShowAll = onShowAllItems,
                         onOpenScanner = onOpenScanner,
                         onAddManualItem = onAddManualItem,
                     )
@@ -324,7 +332,8 @@ private fun StockSearchField(
     var focused by remember { mutableStateOf(false) }
     // The text a product was picked at: no list again until the text changes
     var pickedAt by remember { mutableStateOf<String?>(null) }
-    val suggestions = remember(query, uiState.allItems) { StockGroup.suggest(uiState.allItems, query) }
+    // Plenty to scroll through; the list itself stays a handful of rows tall
+    val suggestions = remember(query, uiState.allItems) { StockGroup.suggest(uiState.allItems, query, limit = 50) }
     // Typing a product's whole name needs no list to pick it from
     val onlyExact = suggestions.size == 1 && suggestions[0].primary.name.equals(query.trim(), ignoreCase = true)
     val expanded = focused && query != pickedAt && suggestions.isNotEmpty() && !onlyExact
@@ -334,17 +343,24 @@ private fun StockSearchField(
             value = query,
             onValueChange = onSearchQueryChange,
             placeholder = {
-                Text(if (onScanSearch != null) "Search or scan a barcode" else "Search, or scan to look up")
+                Text(
+                    when {
+                        focused -> "A product's name, or every barcode digit"
+                        onScanSearch != null -> "Search or scan a barcode"
+                        else -> "Search, or scan to look up"
+                    },
+                    maxLines = 1,
+                )
             },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
+                // One at a time: the scanner while the field is empty, then the X to clear it
                 Row {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { onSearchQueryChange("") }) {
                             Icon(Icons.Default.Close, contentDescription = "Clear search")
                         }
-                    }
-                    if (onScanSearch != null) {
+                    } else if (onScanSearch != null) {
                         IconButton(onClick = onScanSearch) {
                             Icon(
                                 Icons.Default.QrCodeScanner,
@@ -367,6 +383,7 @@ private fun StockSearchField(
                 .fillMaxWidth()
                 .menuAnchor(MenuAnchorType.PrimaryEditable)
                 .onFocusChanged { focused = it.isFocused }
+                .clearFocusOnKeyboardClose()
                 .testTag("inventory_search_input"),
         )
         ExposedDropdownMenu(
@@ -374,6 +391,7 @@ private fun StockSearchField(
             onDismissRequest = { focusManager.clearFocus() },
             shape = RoundedCornerShape(16.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.heightIn(max = 340.dp).testTag("inventory_search_suggestions"),
         ) {
             suggestions.forEach { group ->
                 val detail = if (group.isOutOfStock) {
@@ -843,7 +861,7 @@ private fun InventoryEmptyCard(
         ) {
             Text(
                 text = if (hasAnyItems && !showingOutOfStock) {
-                    "Nothing currently in stock"
+                    "No matching stock found"
                 } else if (hasAnyItems) {
                     "No matching items"
                 } else {
@@ -862,8 +880,10 @@ private fun InventoryEmptyCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (hasAnyItems && !showingOutOfStock) {
-                OutlinedButton(
+            // With products in Grocy, a filter or the search hid them all: undoing that is
+            // the likely next step, so it's the highlighted button
+            if (hasAnyItems) {
+                Button(
                     onClick = onShowAll,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -877,16 +897,19 @@ private fun InventoryEmptyCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Button(
-                    onClick = onOpenScanner,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("empty_scan_button"),
-                ) {
+                val scanContent: @Composable RowScope.() -> Unit = {
                     Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Scan Barcode")
+                }
+                val scanModifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .testTag("empty_scan_button")
+                if (hasAnyItems) {
+                    OutlinedButton(onClick = onOpenScanner, modifier = scanModifier, content = scanContent)
+                } else {
+                    Button(onClick = onOpenScanner, modifier = scanModifier, content = scanContent)
                 }
                 OutlinedButton(
                     onClick = { onAddManualItem(selectedLocationId) },

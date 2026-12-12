@@ -51,6 +51,7 @@ object MealPlanMapper {
                     val section = sectionId?.let(sectionsById::get)
                     MealPlanSectionEntries(
                         name = section?.name?.takeIf { it.isNotBlank() },
+                        id = sectionId,
                         timeInfo = section?.timeInfo?.takeIf { it.isNotBlank() },
                         entries = rows.sortedBy { it.id }.mapNotNull { row ->
                             toEntry(row, recipesById, missingByRecipe, productsById, unitsById, serverUrl)
@@ -77,6 +78,8 @@ object MealPlanMapper {
         serverUrl: String,
     ): MealPlanEntry? {
         val done = row.done == 1
+        val day = runCatching { LocalDate.parse(row.day.take(10)) }.getOrNull()
+        val aiGenerated = GrocyMapper.parseBooleanUserfield(row.userfields, GrocyMapper.USERFIELD_MEAL_AI_GENERATED)
         return when (row.type?.lowercase()) {
             "recipe" -> {
                 val recipe = row.recipeId?.let(recipesById::get) ?: return null
@@ -89,6 +92,9 @@ object MealPlanMapper {
                     imageUrl = GrocyMapper.buildRecipePictureUrl(serverUrl, recipe.pictureFileName),
                     missingCount = missingByRecipe[recipe.id],
                     done = done,
+                    aiGenerated = aiGenerated,
+                    day = day,
+                    sectionId = row.sectionId,
                 )
             }
             "product" -> {
@@ -111,6 +117,9 @@ object MealPlanMapper {
                     imageUrl = GrocyMapper.buildProductPictureUrl(serverUrl, product.pictureFileName),
                     missingCount = null,
                     done = done,
+                    aiGenerated = aiGenerated,
+                    day = day,
+                    sectionId = row.sectionId,
                 )
             }
             "note" -> {
@@ -127,6 +136,9 @@ object MealPlanMapper {
                     ),
                     missingCount = null,
                     done = done,
+                    aiGenerated = aiGenerated,
+                    day = day,
+                    sectionId = row.sectionId,
                     instructions = userfields[GrocyMapper.USERFIELD_MEAL_INSTRUCTIONS]?.toString()?.trim()?.takeIf { it.isNotEmpty() },
                 )
             }

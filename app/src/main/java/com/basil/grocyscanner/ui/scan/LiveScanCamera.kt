@@ -1,5 +1,9 @@
 package com.basil.grocyscanner.ui.scan
 
+import com.basil.grocyscanner.ui.TorchButton
+import com.basil.grocyscanner.ui.rememberCameraPreviewView
+import com.basil.grocyscanner.ui.CameraFeed
+import androidx.compose.ui.draw.alpha
 import android.util.Size
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -37,7 +41,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -48,7 +51,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
@@ -95,13 +97,8 @@ fun LiveScanCamera(
     var camera by remember { mutableStateOf<Camera?>(null) }
     var torchOn by remember { mutableStateOf(false) }
 
-    val previewView = remember {
-        PreviewView(context).apply {
-            scaleType = PreviewView.ScaleType.FILL_CENTER
-            // TextureView-backed, so the feed clips to the card's rounded shape
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-        }
-    }
+    // Fades in over the card once frames arrive, rather than flashing black
+    val previewView = rememberCameraPreviewView()
 
     DisposableEffect(lifecycleOwner) {
         val executor = Executors.newSingleThreadExecutor()
@@ -193,27 +190,18 @@ fun LiveScanCamera(
     }
 
     Box(modifier = modifier) {
-        AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+        CameraFeed(previewView, modifier = Modifier.fillMaxSize())
         ScannerReticle(accentColor = accentColor, isPaused = paused, modifier = Modifier.fillMaxSize())
         if (camera?.cameraInfo?.hasFlashUnit() == true) {
-            IconButton(
-                onClick = {
+            TorchButton(
+                on = torchOn,
+                onToggle = {
                     torchOn = !torchOn
                     camera?.cameraControl?.enableTorch(torchOn)
                 },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(10.dp)
-                    .size(44.dp)
-                    .background(Color.Black.copy(alpha = 0.45f), CircleShape),
-            ) {
-                Icon(
-                    imageVector = if (torchOn) Icons.Filled.FlashlightOn else Icons.Filled.FlashlightOff,
-                    contentDescription = if (torchOn) "Turn off light" else "Turn on light",
-                    tint = if (torchOn) accentColor else Color.White,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+                accentColor = accentColor,
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
         }
     }
 }
@@ -241,22 +229,13 @@ private fun ScannerReticle(
         val boxHeight = (size.height * 0.5f).coerceAtMost(boxWidth * 0.68f)
         val left = (size.width - boxWidth) / 2f
         val top = (size.height - boxHeight) / 2f
-        val radius = CornerRadius(18.dp.toPx(), 18.dp.toPx())
-
+        // A square window, so nothing curves inside the square corner marks
         drawRect(color = Color.Black.copy(alpha = 0.45f))
-        drawRoundRect(
+        drawRect(
             color = Color.Transparent,
             topLeft = Offset(left, top),
             size = GeoSize(boxWidth, boxHeight),
-            cornerRadius = radius,
             blendMode = BlendMode.Clear,
-        )
-        drawRoundRect(
-            color = Color.White.copy(alpha = 0.25f),
-            topLeft = Offset(left, top),
-            size = GeoSize(boxWidth, boxHeight),
-            cornerRadius = radius,
-            style = Stroke(width = 1.dp.toPx()),
         )
 
         val len = 24.dp.toPx()

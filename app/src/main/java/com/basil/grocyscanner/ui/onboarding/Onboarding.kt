@@ -1,9 +1,13 @@
 package com.basil.grocyscanner.ui.onboarding
 
+import androidx.compose.foundation.background
+import com.basil.grocyscanner.ui.CameraBoxColor
+import com.basil.grocyscanner.ui.theme.SheetPurple
+import com.basil.grocyscanner.ui.theme.SheetScrim
 import com.basil.grocyscanner.ui.theme.DarkerHeaderPurple
 import com.basil.grocyscanner.ui.components.ForwardScannerKeys
 import com.basil.grocyscanner.ui.components.basilWordmark
-import com.basil.grocyscanner.ui.sheetBelowStatusBar
+import com.basil.grocyscanner.ui.sheetBelowHeader
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.compose.animation.AnimatedVisibility
@@ -311,7 +315,7 @@ fun GrocyConnectSheet(
         tested?.let {
             Notice(
                 Icons.Filled.CheckCircle,
-                "Connected to Grocy ${it.grocyVersion} · ${it.productCount} products, ${it.locations.size} locations",
+                "Connected to Grocy ${it.grocyVersion}\n${it.productCount} products · ${it.locations.size} locations",
                 SuccessGreen,
             )
         }
@@ -500,10 +504,10 @@ fun SetupExtrasSheet(
 private fun BasilSheet(onDismiss: () -> Unit, enabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
         onDismissRequest = { if (enabled) onDismiss() },
-        modifier = Modifier.sheetBelowStatusBar(),
+        modifier = Modifier.sheetBelowHeader(),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        // Darker than the welcome screen behind it, so the sheet stands apart
-        containerColor = DarkerHeaderPurple,
+        containerColor = SheetPurple,
+        scrimColor = SheetScrim,
         tonalElevation = 0.dp,
     ) {
         // A USB scanner's keys reach this sheet's window, not the activity
@@ -583,7 +587,8 @@ private fun InlineCamera(onScan: (String) -> Unit, onClose: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(240.dp)
-            .clip(RoundedCornerShape(18.dp)),
+            .clip(RoundedCornerShape(18.dp))
+            .background(CameraBoxColor),
         contentAlignment = Alignment.Center,
     ) {
         if (granted) {

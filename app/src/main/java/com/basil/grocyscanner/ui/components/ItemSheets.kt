@@ -1,8 +1,22 @@
 package com.basil.grocyscanner.ui.components
 
+import androidx.compose.material3.Switch
+import com.basil.grocyscanner.domain.model.ProductDueRules
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberUpdatedState
+import com.basil.grocyscanner.ui.CameraScanning
+import com.basil.grocyscanner.ui.rememberCameraScanner
+import com.basil.grocyscanner.ui.theme.SheetPurple
+import com.basil.grocyscanner.ui.theme.SheetScrim
+import com.basil.grocyscanner.ui.scan.rememberProductPhotoCapture
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.text.style.TextAlign
 import com.basil.grocyscanner.ui.PromptDialog
-import com.basil.grocyscanner.ui.sheetBelowStatusBar
+import com.basil.grocyscanner.ui.sheetBelowHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -128,7 +142,9 @@ fun NewItemDraftSheet(
     ModalBottomSheet(
         onDismissRequest = { if (!isSaving) onDismiss() },
         sheetState = sheetState,
-        modifier = Modifier.sheetBelowStatusBar(),
+        modifier = Modifier.sheetBelowHeader(),
+        containerColor = SheetPurple,
+        scrimColor = SheetScrim,
     ) {
         ForwardScannerKeys()
         Column(
@@ -230,6 +246,14 @@ fun NewItemDraftSheet(
                         .testTag("draft_name_input"),
                 )
 
+                // Or scan it: the camera pop-up fills the field with what it reads
+                val latestDraft by rememberUpdatedState(draft)
+                val scanBarcode = rememberCameraScanner(onScan = { code ->
+                    val d = latestDraft
+                    onNumbersChange(d.quantity, d.unit, d.lowStockThreshold, code.trim())
+                })
+                val context = LocalContext.current
+                val canScan = remember { CameraScanning.hasCamera(context) }
                 OutlinedTextField(
                     value = draft.barcode.orEmpty(),
                     onValueChange = {
@@ -238,6 +262,19 @@ fun NewItemDraftSheet(
                     label = { Text("Barcode") },
                     leadingIcon = {
                         Icon(Icons.Default.QrCode, contentDescription = null, modifier = Modifier.size(18.dp))
+                    },
+                    trailingIcon = if (canScan) {
+                        {
+                            IconButton(onClick = scanBarcode, modifier = Modifier.testTag("draft_barcode_scan")) {
+                                Icon(
+                                    Icons.Default.QrCodeScanner,
+                                    contentDescription = "Scan the barcode",
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
+                        }
+                    } else {
+                        null
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -543,18 +580,35 @@ fun EditItemSheet(
     isGrocyMode: Boolean,
     isSaving: Boolean = false,
     errorMessage: String? = null,
-    onSave: (InventoryItem) -> Unit,
+    // The product's due date rules from Grocy; null hides them (not known yet)
+    dueRules: ProductDueRules? = null,
+    // The edited product, and its rules as edited (null when they weren't shown)
+    onSave: (InventoryItem, ProductDueRules?) -> Unit,
     onDelete: (InventoryItem) -> Unit,
     onDismiss: () -> Unit,
+    // A photo taken for the product (its Grocy id, the JPEG's path); null hides the camera
+    onPhotoTaken: ((productId: Int, path: String) -> Unit)? = null,
 ) {
+    var rules by remember(item.id, dueRules) { mutableStateOf(dueRules) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var name by remember(item.id) { mutableStateOf(item.name) }
+    // A photo just taken: shown straight away while it goes up to Grocy
+    var newPhotoPath by remember(item.id) { mutableStateOf<String?>(null) }
+    val takePhoto = rememberProductPhotoCapture(
+        productId = item.productKey.toIntOrNull() ?: -1,
+        productName = name.ifBlank { item.name },
+        onPhotoTaken = { path ->
+            item.productKey.toIntOrNull()?.let { id ->
+                newPhotoPath = path
+                onPhotoTaken?.invoke(id, path)
+            }
+        },
+    )
     var locationId by remember(item.id) { mutableStateOf(item.locationId) }
     var locationName by remember(item.id) { mutableStateOf(item.locationName) }
     var productGroupId by remember(item.id) { mutableStateOf(item.productGroupId) }
     var productGroupName by remember(item.id) { mutableStateOf(item.productGroupName) }
     var category by remember(item.id) { mutableStateOf(item.category) }
-    var quantity by remember(item.id) { mutableIntStateOf(item.quantity) }
     var threshold by remember(item.id) { mutableIntStateOf(item.lowStockThreshold) }
     var notes by remember(item.id) { mutableStateOf(item.notes) }
 
@@ -570,7 +624,9 @@ fun EditItemSheet(
     ModalBottomSheet(
         onDismissRequest = { if (!isSaving) onDismiss() },
         sheetState = sheetState,
-        modifier = Modifier.sheetBelowStatusBar(),
+        modifier = Modifier.sheetBelowHeader(),
+        containerColor = SheetPurple,
+        scrimColor = SheetScrim,
     ) {
         ForwardScannerKeys()
         Column(
@@ -588,76 +644,39 @@ fun EditItemSheet(
                     .padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                // Like the product sheet it opens from: the picture, then what this is
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (!item.imageUrl.isNullOrBlank()) {
-                            SubcomposeAsyncImage(
-                                model = item.imageUrl,
-                                contentDescription = item.name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                            )
-                        }
-                        Column {
-                            Text("Edit Item", style = MaterialTheme.typography.headlineSmall)
-                            if (!item.barcode.isNullOrBlank()) {
-                                Text(
-                                    text = "Barcode: ${item.barcode}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            val expiryDays = remember(item.bestBeforeDate) {
-                                ExpirationHelper.daysUntilExpiration(item.bestBeforeDate)
-                            }
-                            if (item.bestBeforeDate != null && expiryDays != null) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Event,
-                                        contentDescription = null,
-                                        tint = if (expiryDays < 0) {
-                                            MaterialTheme.colorScheme.error
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        modifier = Modifier.size(13.dp),
-                                    )
-                                    Text(
-                                        text = "${item.bestBeforeDate} · ${ExpirationHelper.formatExpirationLabel(expiryDays)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (expiryDays < 0) {
-                                            MaterialTheme.colorScheme.error
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                    val productId = item.productKey.toIntOrNull()
+                    ProductPhotoTile(
+                        imageUrl = item.imageUrl,
+                        localPhoto = newPhotoPath,
+                        name = name.ifBlank { item.name },
+                        onTakePhoto = takePhoto.takeIf { productId != null && onPhotoTaken != null },
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Edit product", style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            text = name.ifBlank { item.name },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    TextButton(
+                    IconButton(
                         onClick = { confirmDelete = true },
                         enabled = !isSaving,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.testTag("edit_delete_button"),
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.delete_action))
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.delete_action),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
 
@@ -720,7 +739,7 @@ fun EditItemSheet(
                     }
 
                     CompactSmartPickerSection(
-                        title = "Grocy Location",
+                        title = "Default Location",
                         totalCount = availableLocations.size,
                         isTrimmed = availableLocations.size > COMPACT_CHIP_THRESHOLD,
                         visibleOptions = rankedLocations.map { loc ->
@@ -857,23 +876,15 @@ fun EditItemSheet(
                     )
                 }
 
-                Row(
+                // Product master data only: how much is in stock is the stock entries' business
+                QuantityStepperBox(
+                    label = "Low Alert At",
+                    value = threshold,
+                    onValueChange = { threshold = it },
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    QuantityStepperBox(
-                        label = "In Stock",
-                        value = quantity,
-                        onValueChange = { quantity = it },
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuantityStepperBox(
-                        label = "Low Alert At",
-                        value = threshold,
-                        onValueChange = { threshold = it },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                )
+
+                rules?.let { current -> DueRulesEditor(rules = current, onChange = { rules = it }) }
 
                 OutlinedTextField(
                     value = notes,
@@ -902,10 +913,10 @@ fun EditItemSheet(
                             productGroupId = productGroupId,
                             productGroupName = productGroupName,
                             category = category,
-                            quantity = quantity,
                             lowStockThreshold = threshold,
                             notes = notes.trim(),
                         ),
+                        rules,
                     )
                 },
             )
@@ -1495,5 +1506,176 @@ private fun DeleteProductPrompt(
                 ) { Text(stringResource(R.string.delete_action)) }
             }
         },
+    )
+}
+
+/**
+ * The product's picture in the Edit sheet, with a camera badge: tap to take a new one.
+ * [localPhoto] is one just taken, shown while it goes up; without any picture, it asks for one.
+ */
+@Composable
+private fun ProductPhotoTile(
+    imageUrl: String?,
+    localPhoto: String?,
+    name: String,
+    onTakePhoto: (() -> Unit)?,
+) {
+    val model: Any? = localPhoto?.let { java.io.File(it) } ?: imageUrl?.takeIf { it.isNotBlank() }
+    Box(
+        modifier = Modifier
+            .size(76.dp)
+            .then(
+                if (onTakePhoto != null) {
+                    Modifier.clickable(onClickLabel = "Take a photo of $name", onClick = onTakePhoto)
+                } else {
+                    Modifier
+                },
+            )
+            .testTag("edit_photo"),
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (model != null) {
+                SubcomposeAsyncImage(
+                    model = model,
+                    contentDescription = name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        Icons.Default.PhotoCamera,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(26.dp),
+                    )
+                    if (onTakePhoto != null) {
+                        Text("Add photo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        if (model != null && onTakePhoto != null) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 6.dp, y = 6.dp)
+                    .size(28.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The product's due date rules, as Grocy keeps them on the product: how many days a
+ * purchase keeps (or never due), how opening, freezing and thawing change that, whether
+ * the date is best before or a use-by, and whether it shouldn't be frozen. An empty
+ * days field leaves that rule off.
+ */
+@Composable
+private fun DueRulesEditor(rules: ProductDueRules, onChange: (ProductDueRules) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Due dates", style = MaterialTheme.typography.titleMedium)
+        ChoiceChips(
+            options = listOf(ChoiceChip(false, "Best before"), ChoiceChip(true, "Expires")),
+            selected = rules.expires,
+            onSelect = { onChange(rules.copy(expires = it)) },
+            testTagPrefix = "edit_due_type",
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            DueDaysField(
+                label = "Due after",
+                days = if (rules.neverDue) 0 else rules.days,
+                enabled = !rules.neverDue,
+                onChange = { onChange(rules.copy(days = it)) },
+                testTag = "edit_due_days",
+                modifier = Modifier.weight(1f),
+            )
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Never due", style = MaterialTheme.typography.bodyLarge)
+                Switch(
+                    checked = rules.neverDue,
+                    onCheckedChange = { never -> onChange(rules.copy(days = if (never) ProductDueRules.NEVER else 0)) },
+                    modifier = Modifier.testTag("edit_never_due"),
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DueDaysField(
+                label = "After opening",
+                days = rules.daysAfterOpen,
+                onChange = { onChange(rules.copy(daysAfterOpen = it)) },
+                testTag = "edit_due_open",
+                modifier = Modifier.weight(1f),
+            )
+            DueDaysField(
+                label = "After freezing",
+                days = rules.daysAfterFreezing,
+                onChange = { onChange(rules.copy(daysAfterFreezing = it)) },
+                testTag = "edit_due_freezing",
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            DueDaysField(
+                label = "After thawing",
+                days = rules.daysAfterThawing,
+                onChange = { onChange(rules.copy(daysAfterThawing = it)) },
+                testTag = "edit_due_thawing",
+                modifier = Modifier.weight(1f),
+            )
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Don't freeze", style = MaterialTheme.typography.bodyLarge)
+                Switch(
+                    checked = rules.doNotFreeze,
+                    onCheckedChange = { onChange(rules.copy(doNotFreeze = it)) },
+                    modifier = Modifier.testTag("edit_do_not_freeze"),
+                )
+            }
+        }
+    }
+}
+
+/** A number of days; empty is 0, which leaves the rule off. */
+@Composable
+private fun DueDaysField(
+    label: String,
+    days: Int,
+    onChange: (Int) -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    OutlinedTextField(
+        value = if (days > 0) days.toString() else "",
+        onValueChange = { text -> onChange(text.filter(Char::isDigit).take(4).toIntOrNull() ?: 0) },
+        label = { Text(label) },
+        placeholder = { Text("Off") },
+        suffix = { Text("days") },
+        enabled = enabled,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier.testTag(testTag),
     )
 }

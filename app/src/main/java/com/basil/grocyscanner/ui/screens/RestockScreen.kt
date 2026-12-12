@@ -119,7 +119,8 @@ fun RestockScreen(
     val isGrocy = uiState.settings.backendMode == DatabaseBackendMode.GROCY
     var showAddShoppingItemDialog by remember { mutableStateOf(false) }
     var editingNotes by remember { mutableStateOf<ShoppingListNote?>(null) }
-    // Low stock and expiring soon fold away until asked for
+    // The shopping list starts open; low stock and expiring soon fold away until asked for
+    var shoppingExpanded by rememberSaveable { mutableStateOf(true) }
     var lowStockExpanded by rememberSaveable { mutableStateOf(false) }
     var expiringExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -208,44 +209,24 @@ fun RestockScreen(
             if (isGrocy) {
                 item(key = "shopping_list_header") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ShoppingCart,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                Text(
-                                    text = "Shopping List",
-                                    style = MaterialTheme.typography.titleLarge,
-                                )
-                                if (shoppingListItems.isNotEmpty()) {
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                    ) {
-                                        Text(
-                                            text = "$remainingShoppingCount",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        CollapsibleSectionHeader(
+                            icon = Icons.Default.ShoppingCart,
+                            iconTint = MaterialTheme.colorScheme.primary,
+                            title = "Shopping List",
+                            count = remainingShoppingCount,
+                            countContainer = MaterialTheme.colorScheme.primaryContainer,
+                            countContent = MaterialTheme.colorScheme.onPrimaryContainer,
+                            expanded = shoppingExpanded,
+                            onToggle = { shoppingExpanded = !shoppingExpanded },
+                            testTag = "shopping_list_toggle",
+                            // Ticked-off items still fold away, with nothing left to buy
+                            canToggle = shoppingListItems.isNotEmpty(),
+                        )
 
                         // One row that scrolls sideways; it runs into the list's side padding so
-                        // chips slide off the screen edge rather than being cut 16dp short of it
-                        Row(
+                        // chips slide off the screen edge rather than being cut 16dp short of it.
+                        // It folds away with the list (an empty list can't fold, so it stays)
+                        if (shoppingExpanded || shoppingListItems.isEmpty()) Row(
                             modifier = Modifier
                                 .bleedHorizontally(16.dp)
                                 .horizontalScroll(rememberScrollState())
@@ -365,7 +346,7 @@ fun RestockScreen(
                             }
                         }
                     }
-                } else {
+                } else if (shoppingExpanded) {
                     // By product group, A to Z; notes and ungrouped products last, under Other
                     val grouped = shoppingListItems
                         .groupBy { it.productGroupName }
@@ -1172,12 +1153,13 @@ private fun CollapsibleSectionHeader(
     expanded: Boolean,
     onToggle: () -> Unit,
     testTag: String,
+    canToggle: Boolean = count > 0,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = count > 0, onClick = onToggle)
+            .clickable(enabled = canToggle, onClick = onToggle)
             .heightIn(min = 48.dp)
             .testTag(testTag),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1200,7 +1182,7 @@ private fun CollapsibleSectionHeader(
                 }
             }
         }
-        if (count > 0) {
+        if (canToggle) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),

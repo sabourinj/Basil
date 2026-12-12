@@ -454,4 +454,5 @@ object GrocyMapper {
     // On meal plan entries: a meal idea's instructions, and the picture Gemini drew of it
     const val USERFIELD_MEAL_INSTRUCTIONS = "instructions"
     const val USERFIELD_MEAL_PICTURE = "picture"
+    const val USERFIELD_MEAL_AI_GENERATED = "ai_generated"
 }

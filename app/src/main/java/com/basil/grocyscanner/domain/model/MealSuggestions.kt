@@ -31,6 +31,33 @@ data class MealSuggestion(
     }.joinToString("\n")
 }
 
+/**
+ * What the meal ideas are for, asked before Gemini is: which meal ("Dinner"), who's eating
+ * ("Kids") and anything else to bear in mind ("quick, no nuts").
+ */
+data class MealRequest(
+    val meal: String,
+    val eaters: String = EVERYONE,
+    val note: String = "",
+) {
+    /** "Kids · Dinner", or just "Dinner" for everyone. */
+    val label: String
+        get() = listOf(eaters.takeIf { it != EVERYONE }.orEmpty(), meal).filter { it.isNotBlank() }.joinToString(" · ")
+
+    companion object {
+        const val EVERYONE = "Everyone"
+        val MEALS = listOf("Breakfast", "Lunch", "Dinner", "Snack", "Dessert")
+        val EATERS = listOf(EVERYONE, "Kids", "Adults")
+
+        /** The meal it's likely time to plan: breakfast in the morning, lunch midday, then dinner. */
+        fun mealFor(time: java.time.LocalTime): String = when {
+            time.isBefore(java.time.LocalTime.of(10, 30)) -> "Breakfast"
+            time.isBefore(java.time.LocalTime.of(14, 30)) -> "Lunch"
+            else -> "Dinner"
+        }
+    }
+}
+
 object MealSuggestions {
     const val DEFAULT_COUNT = 4
 
@@ -46,6 +73,7 @@ object MealSuggestions {
         expiringSoonDays: Int,
         today: LocalDate = LocalDate.now(),
         count: Int = DEFAULT_COUNT,
+        request: MealRequest? = null,
     ): String {
         val inStock = items
             .filter { it.quantity > 0 && it.name.isNotBlank() }
@@ -74,9 +102,10 @@ object MealSuggestions {
         }
         val otherLines = others.take((MAX_ITEMS - expiring.size).coerceAtLeast(0)).joinToString("\n") { line(it) }
 
-        return listOf(
+        return (listOf(
             "You are helping a household decide what to cook from what they already have.",
             "Suggest $count different meals that can be made mostly from the stock below.",
+        ) + requestLines(request) + listOf(
             "Use up the expiring items first: every suggestion should use at least one of them if any are listed,",
             "and together the suggestions should cover as many of them as is sensible.",
             "Assume basic pantry staples (salt, pepper, cooking oil, water) are available.",
@@ -98,7 +127,28 @@ object MealSuggestions {
             """  "missing": ["ingredients not in stock"],""",
             """  "steps": ["3 to 5 short steps"]""",
             """}]}""",
-        ).joinToString("\n")
+        )).joinToString("\n")
+    }
+
+    // Which meal, for whom: a kids' dinner isn't a breakfast
+    private fun requestLines(request: MealRequest?): List<String> {
+        if (request == null) return emptyList()
+        val meal = request.meal.trim().ifBlank { return emptyList() }
+        val eaters = when (request.eaters.trim().lowercase()) {
+            "", MealRequest.EVERYONE.lowercase() -> "the whole household"
+            "kids" -> "kids"
+            "adults" -> "adults"
+            else -> request.eaters.trim()
+        }
+        return buildList {
+            add("They're planning ${meal.lowercase()} for $eaters.")
+            add("Every suggestion must suit that: a real ${meal.lowercase()} dish, at the size and effort that meal usually takes.")
+            when (eaters) {
+                "kids" -> add("Make them kid-friendly: familiar flavours, mild rather than spicy, easy to eat.")
+                "adults" -> add("They can be more grown-up in flavour; no need to keep them kid-friendly.")
+            }
+            request.note.trim().takeIf { it.isNotEmpty() }?.let { add("Also keep this in mind: $it") }
+        }
     }
 
     private fun daysLeft(item: InventoryItem, today: LocalDate): Int? {

@@ -1,5 +1,13 @@
 package com.basil.grocyscanner.ui.scan
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.focus.onFocusChanged
+import com.basil.grocyscanner.ui.components.clearFocusOnKeyboardClose
+import com.basil.grocyscanner.ui.components.clearFocusOnTap
+import androidx.compose.foundation.border
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -172,6 +180,9 @@ fun ScanScreen(
     // A dedicated scanner: no typing a barcode, and a third mode, Stock, that opens the
     // scanned product's stock sheet
     scanOnly: Boolean = false,
+    // Start the camera on arrival (a volume press elsewhere); [onCameraStarted] clears it
+    startCamera: Boolean = false,
+    onCameraStarted: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
@@ -228,13 +239,14 @@ fun ScanScreen(
             else -> {}
         }
     }
-    // ---- The camera: live unless resting, refused, or a hardware scanner device ----
+    // ---- The camera: live unless off, refused, or a hardware scanner device ----
     val hasCameraScanning = onCameraScan != null
     var permissionGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     val requestPermission = rememberCameraPermission(onGranted = { permissionGranted = true })
-    var cameraOn by rememberSaveable { mutableStateOf(true) }
+    // Off until asked for: a tap, or a volume button with that setting on
+    var cameraOn by rememberSaveable { mutableStateOf(false) }
     var lastActivity by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(state) { lastActivity = System.currentTimeMillis() }
     LaunchedEffect(cameraOn, lastActivity) {
@@ -246,6 +258,14 @@ fun ScanScreen(
         cameraTriggers?.collect {
             cameraOn = !cameraOn
             lastActivity = System.currentTimeMillis()
+        }
+    }
+    // A volume press on another screen brought Basil here: start the camera
+    LaunchedEffect(startCamera) {
+        if (startCamera) {
+            cameraOn = true
+            lastActivity = System.currentTimeMillis()
+            onCameraStarted()
         }
     }
     var showQuantityPrompt by remember { mutableStateOf(false) }
@@ -269,9 +289,12 @@ fun ScanScreen(
     // 12dp under the header, as on Stock, so the two boxes sit in the same place. Below
     // that, one even 20dp gap between the entry, the camera, the modes and the tab bar:
     // the 12dp spacing plus 8dp under the entry, 8dp over the modes and 20dp under them.
+    val focusManager = LocalFocusManager.current
     Column(
         modifier = modifier
             .fillMaxSize()
+            // A tap anywhere else lets go of the barcode field
+            .clearFocusOnTap()
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -298,6 +321,7 @@ fun ScanScreen(
                     onRequestPermission = requestPermission,
                     cameraOn = cameraOn,
                     onWakeCamera = {
+                        focusManager.clearFocus()
                         cameraOn = true
                         lastActivity = System.currentTimeMillis()
                     },
@@ -503,19 +527,30 @@ private fun ViewfinderCard(
     linkingProduct: String?,
     onScan: (String) -> Unit,
 ) {
-    // Black only frames a camera picture; a scanner-only device shows its messages
-    // straight on the page, and steps aside while a status takes the middle
+    // The frosted plum of the barcode field above, which the camera's picture fades in
+    // over once it starts; a scanner-only device shows its messages straight on the page,
+    // and steps aside while a status takes the middle
+    val shape = RoundedCornerShape(24.dp)
+    val cameraLive = hasCameraScanning && permissionGranted && cameraOn
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .then(if (hasCameraScanning) Modifier.background(Color.Black) else Modifier),
+            .clip(shape)
+            .then(
+                if (hasCameraScanning) {
+                    Modifier
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, shape)
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         when {
             !hasCameraScanning -> if (loading == null) CardMessage(
                 icon = Icons.Filled.QrCodeScanner,
-                title = "Ready to scan",
-                body = "Use this device's scanner, or a USB or Bluetooth barcode scanner",
+                title = "Ready to Scan",
+                body = null,
                 accent = accent,
             )
             !permissionGranted -> CardMessage(
@@ -534,8 +569,8 @@ private fun ViewfinderCard(
             ) {
                 CardMessage(
                     icon = Icons.Filled.PhotoCamera,
-                    title = "Camera resting",
-                    body = "Tap to start scanning",
+                    title = "Tap to Scan",
+                    body = null,
                     accent = accent,
                 )
             }
@@ -560,7 +595,7 @@ private fun ViewfinderCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (hasCameraScanning) Modifier.background(Color.Black.copy(alpha = 0.6f)) else Modifier),
+                    .then(if (cameraLive) Modifier.background(Color.Black.copy(alpha = 0.6f)) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -592,7 +627,7 @@ private fun ViewfinderCard(
 private fun CardMessage(
     icon: ImageVector,
     title: String,
-    body: String,
+    body: String?,
     accent: Color,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
@@ -604,8 +639,10 @@ private fun CardMessage(
         Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(56.dp))
         Spacer(modifier = Modifier.height(12.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center)
+        if (body != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center)
+        }
         if (actionLabel != null && onAction != null) {
             Spacer(modifier = Modifier.height(16.dp))
             Button(onClick = onAction) { Text(actionLabel) }
@@ -636,6 +673,7 @@ private fun CardBanner(icon: ImageVector, text: String, color: Color, modifier: 
 private fun ManualEntryRow(accent: Color, enabled: Boolean, onSubmit: (String) -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
     fun submit(keepFocus: Boolean = false) {
         val trimmed = code.trim()
         if (!enabled || trimmed.isEmpty()) return
@@ -646,17 +684,19 @@ private fun ManualEntryRow(accent: Color, enabled: Boolean, onSubmit: (String) -
     OutlinedTextField(
         value = code,
         onValueChange = { code = it },
-        placeholder = { Text("Type a barcode") },
+        // Typing it in, the digits people leave off are the small ones outside the bars
+        placeholder = { Text(if (focused) "Every digit, even the small end ones" else "Type a barcode", maxLines = 1) },
         leadingIcon = { Icon(Icons.Filled.Keyboard, contentDescription = null) },
         trailingIcon = {
-            if (code.isNotBlank()) {
-                IconButton(onClick = { submit() }, enabled = enabled) {
+            when {
+                code.isNotBlank() -> IconButton(onClick = { submit() }, enabled = enabled) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = "Look up barcode",
                         tint = accent,
                     )
                 }
+                focused -> BarcodeDigitsExample(accent = accent)
             }
         },
         singleLine = true,
@@ -674,6 +714,8 @@ private fun ManualEntryRow(accent: Color, enabled: Boolean, onSubmit: (String) -
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clearFocusOnKeyboardClose()
             .onPreviewKeyEvent { event ->
                 // A physical Enter (a keyboard, or a scanner typing into the field) is taken
                 // here, whole: submitted on release, with the field keeping focus for the next
@@ -685,6 +727,37 @@ private fun ManualEntryRow(accent: Color, enabled: Boolean, onSubmit: (String) -
                 true
             },
     )
+}
+
+/**
+ * A little barcode with its digits under it, the small first and last ones (outside the
+ * bars, and the easiest to miss) in [accent]: shown in the barcode field while typing.
+ */
+@Composable
+private fun BarcodeDigitsExample(accent: Color) {
+    val ink = Color.White.copy(alpha = 0.85f)
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        modifier = Modifier
+            .padding(end = 12.dp)
+            .semantics { contentDescription = "Example: include the small digits at each end" },
+    ) {
+        Text("0", color = accent, fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 2.dp)) {
+            Canvas(modifier = Modifier.size(width = 46.dp, height = 16.dp)) {
+                // Bar widths in thin units, alternating bar and gap
+                val pattern = intArrayOf(1, 1, 1, 2, 2, 1, 1, 1, 3, 1, 1, 2, 1, 1, 2, 1, 1, 3, 1, 1, 2, 2, 1, 1, 1, 1, 1)
+                val unit = size.width / pattern.sum()
+                var x = 0f
+                pattern.forEachIndexed { i, w ->
+                    if (i % 2 == 0) drawRect(ink, topLeft = Offset(x, 0f), size = Size(w * unit, size.height))
+                    x += w * unit
+                }
+            }
+            Text("12345 67890", color = ink, fontSize = 7.sp, lineHeight = 8.sp, maxLines = 1)
+        }
+        Text("5", color = accent, fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold)
+    }
 }
 
 // ---------------------------------------------------------------- Result sheet

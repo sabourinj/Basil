@@ -49,38 +49,12 @@ fun ProductPhotoPrompt(
     onPhotoTaken: (PhotoPrompt, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val showMessage = rememberBasilMessage()
     val currentPrompt by rememberUpdatedState(prompt)
-    // The file the camera app is writing to; kept across the trip out to the camera app
-    var pendingPath by rememberSaveable { mutableStateOf<String?>(null) }
-
-    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
-        val path = pendingPath ?: return@rememberLauncherForActivityResult
-        pendingPath = null
-        val file = File(path)
-        if (saved && file.length() > 0) {
-            onPhotoTaken(currentPrompt, path)
-            showMessage("Adding the photo to ${currentPrompt.productName}", false)
-        } else {
-            file.delete()
-        }
-    }
-    val launchCamera = remember(context) {
-        {
-            val file = File(ProductPictureWorker.photoDir(context), "${currentPrompt.productId}-${System.currentTimeMillis()}.jpg")
-            val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
-            pendingPath = file.path
-            try {
-                takePicture.launch(uri)
-            } catch (e: android.content.ActivityNotFoundException) {
-                pendingPath = null
-                showMessage("No camera app to take the photo", true)
-            }
-        }
-    }
-    // The phone's camera app needs Basil's camera permission too, since Basil asks for it
-    val withCamera = rememberCameraPermission(onGranted = { launchCamera() })
+    val withCamera = rememberProductPhotoCapture(
+        productId = prompt.productId,
+        productName = prompt.productName,
+        onPhotoTaken = { path -> onPhotoTaken(currentPrompt, path) },
+    )
 
     PromptDialog(
         onDismissRequest = onDismiss,
@@ -134,4 +108,51 @@ fun ProductPhotoPrompt(
             }
         },
     )
+}
+
+/**
+ * Takes a photo of [productId] with the phone's camera app, asking for the camera first if
+ * need be. [onPhotoTaken] gets the JPEG's path, in the folder the picture queue reads from;
+ * call the returned function to start.
+ */
+@Composable
+fun rememberProductPhotoCapture(
+    productId: Int,
+    productName: String,
+    onPhotoTaken: (String) -> Unit,
+): () -> Unit {
+    val context = LocalContext.current
+    val showMessage = rememberBasilMessage()
+    val currentId by rememberUpdatedState(productId)
+    val currentName by rememberUpdatedState(productName)
+    val currentOnTaken by rememberUpdatedState(onPhotoTaken)
+    // The file the camera app is writing to; kept across the trip out to the camera app
+    var pendingPath by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val path = pendingPath ?: return@rememberLauncherForActivityResult
+        pendingPath = null
+        val file = File(path)
+        if (saved && file.length() > 0) {
+            currentOnTaken(path)
+            showMessage("Adding the photo to $currentName", false)
+        } else {
+            file.delete()
+        }
+    }
+    val launchCamera = remember(context) {
+        {
+            val file = File(ProductPictureWorker.photoDir(context), "$currentId-${System.currentTimeMillis()}.jpg")
+            val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
+            pendingPath = file.path
+            try {
+                takePicture.launch(uri)
+            } catch (e: android.content.ActivityNotFoundException) {
+                pendingPath = null
+                showMessage("No camera app to take the photo", true)
+            }
+        }
+    }
+    // The phone's camera app needs Basil's camera permission too, since Basil asks for it
+    return rememberCameraPermission(onGranted = { launchCamera() })
 }

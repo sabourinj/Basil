@@ -68,6 +68,11 @@ data class GrocyProductDto(
     @Json(name = "qu_id_price") val quIdPrice: Int? = null,
     @Json(name = "min_stock_amount") val minStockAmount: Double? = null,
     @Json(name = "default_best_before_days") val defaultBestBeforeDays: Int? = null,
+    @Json(name = "default_best_before_days_after_open") val defaultBestBeforeDaysAfterOpen: Int? = null,
+    @Json(name = "default_best_before_days_after_freezing") val defaultBestBeforeDaysAfterFreezing: Int? = null,
+    @Json(name = "default_best_before_days_after_thawing") val defaultBestBeforeDaysAfterThawing: Int? = null,
+    @Json(name = "due_type") val dueType: Int? = null,
+    @Json(name = "should_not_be_frozen") val shouldNotBeFrozen: Int? = null,
     @Json(name = "picture_file_name") val pictureFileName: String? = null,
     @Json(name = "row_created_timestamp") val rowCreatedTimestamp: String? = null,
     val userfields: Map<String, Any?>? = null,
@@ -366,6 +371,16 @@ interface GrocyApi {
 
     @POST("api/objects/meal_plan")
     suspend fun createMealPlanEntry(@Body body: GrocyMealPlanNoteRequest): Response<ResponseBody>
+
+    // Some of an entry's fields: done, day, section_id
+    @PUT("api/objects/meal_plan/{id}")
+    suspend fun updateMealPlanEntry(
+        @Path("id") id: Int,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
+
+    @DELETE("api/objects/meal_plan/{id}")
+    suspend fun deleteMealPlanEntry(@Path("id") id: Int): Response<ResponseBody>
 
     // Userfield definitions, e.g. "entity=meal_plan"
     @GET("api/objects/userfields")

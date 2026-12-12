@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -98,8 +99,9 @@ class MainActivity : ComponentActivity(), ScannerKeyHost {
         if (intent.getBooleanExtra(MealIdeasNotifier.EXTRA_OPEN_MEAL_IDEAS, false)) openMealIdeasRequest = true
     }
 
-    // While scanning with the camera, either volume button turns the camera on or off.
-    // Set from Compose: only on the scanner screen, in camera mode, with the setting on.
+    // While scanning with the camera, either volume button starts it: on Scan it turns the
+    // camera on or off, on Stock it opens the search camera, and elsewhere it goes to Scan
+    // with the camera on. Set from Compose: in camera mode with the setting on.
     @Volatile private var volumeKeysScan = false
     private val cameraTriggers = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -166,6 +168,11 @@ class MainActivity : ComponentActivity(), ScannerKeyHost {
      */
     override fun onWindowKey(event: KeyEvent, inTextField: Boolean): Boolean {
         noteScreenActivity()
+        // The volume buttons scan from behind a sheet too
+        if (volumeKeysScan && isVolumeKey(event.keyCode)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) cameraTriggers.tryEmit(Unit)
+            return true
+        }
         return onWedgeScan != null && wedgeKey(event, inTextField)
     }
 
@@ -276,8 +283,13 @@ class MainActivity : ComponentActivity(), ScannerKeyHost {
                     if (!scanOnly) shellTab = BasilTab.RESTOCK
                     openRestockRequest = false
                 }
+                // Set by a meal ideas notification; the view model reopens them once it's up
+                var reopenMealIdeas by remember { mutableStateOf(false) }
                 if (openMealIdeasRequest) {
-                    if (!scanOnly) shellTab = BasilTab.PLAN
+                    if (!scanOnly) {
+                        shellTab = BasilTab.PLAN
+                        reopenMealIdeas = true
+                    }
                     openMealIdeasRequest = false
                 }
                 var aiEnabledState by remember { mutableStateOf(sharedPrefs.getBoolean("AI_ENABLED", false)) }
@@ -389,8 +401,27 @@ class MainActivity : ComponentActivity(), ScannerKeyHost {
                     // Camera scans feed the same path as the hardware scanner
                     val onCameraScan: ((String) -> Unit)? =
                         if (cameraScanEnabled) { code -> handleScan(code, fromHardware = false) } else null
-                    val volumeKeysActive = cameraScanEnabled && volumeScanEnabled && currentScreen == "scanner" && shellTab == BasilTab.SCAN
+                    // On every screen of the app, not just Scan
+                    val volumeKeysActive = cameraScanEnabled && volumeScanEnabled && currentScreen == "scanner"
                     SideEffect { volumeKeysScan = volumeKeysActive }
+                    // Where a volume press goes: Scan's camera, Stock's search camera, or (from a
+                    // screen with no scanner) over to Scan with its camera starting
+                    val scanCameraToggles = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+                    val searchCameraOpens = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+                    var startScanCamera by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        cameraTriggers.collect {
+                            when (shellTab) {
+                                BasilTab.SCAN -> scanCameraToggles.tryEmit(Unit)
+                                BasilTab.INVENTORY -> searchCameraOpens.tryEmit(Unit)
+                                else -> {
+                                    if (shellTab.inBar) lastBarTab = shellTab
+                                    shellTab = BasilTab.SCAN
+                                    startScanCamera = true
+                                }
+                            }
+                        }
+                    }
 
                     // Without the camera, USB/Bluetooth keyboard-style scanners count as the
                     // hardware scanner too, so they also answer "How will you scan?"
@@ -482,6 +513,12 @@ class MainActivity : ComponentActivity(), ScannerKeyHost {
                                     appContext = applicationContext,
                                 ),
                             )
+                            LaunchedEffect(reopenMealIdeas) {
+                                if (reopenMealIdeas) {
+                                    basilVm.reopenMealIdeas()
+                                    reopenMealIdeas = false
+                                }
+                            }
                             val vmLocations by it.locations.collectAsState()
                             val deviceSettings = DeviceSettings(
                                 isAiEnabled = aiEnabledState,
@@ -652,11 +689,15 @@ class MainActivity : ComponentActivity(), ScannerKeyHost {
                                     onCloseSettings = { shellTab = lastBarTab },
                                     deviceSettings = deviceSettings,
                                     productSheet = { target, stock, onEdit, onDismiss ->
-                                        ProductStockSheet(scanner = it, target = target, stock = stock, onEdit = onEdit, onDismiss = onDismiss)
+                                        ProductStockSheet(
+                                            scanner = it, target = target, stock = stock, onEdit = onEdit, onDismiss = onDismiss,
+                                            onStockChanged = { basilVm.refreshBackend(silent = true) },
+                                        )
                                     },
                                     inventoryScans = inventoryScans,
                                     stockScans = stockScans,
                                     cameraSearch = cameraScanEnabled,
+                                    searchCameraOpens = if (volumeKeysActive) searchCameraOpens else null,
                                     scanContent = {
                                         ScanScreen(
                                             viewModel = it,
@@ -665,7 +706,9 @@ class MainActivity : ComponentActivity(), ScannerKeyHost {
                                             onManualScan = { code -> handleScan(code, fromHardware = false) },
                                             soundEnabled = soundEnabled,
                                             vibrationEnabled = vibrationEnabled,
-                                            cameraTriggers = if (volumeKeysActive) cameraTriggers else null,
+                                            cameraTriggers = if (volumeKeysActive) scanCameraToggles else null,
+                                            startCamera = startScanCamera,
+                                            onCameraStarted = { startScanCamera = false },
                                             scanOnly = scanOnly,
                                         )
                                     },
@@ -830,6 +873,17 @@ class MainActivity : ComponentActivity(), ScannerKeyHost {
                 name = "instructions",
                 caption = "Instructions",
                 type = "text-multi-line",
+                entity = "meal_plan",
+                config = null
+            ))
+        }
+        // And whether Basil's meal ideas (Gemini) came up with the entry
+        if (existingFields.none { it.name == "ai_generated" && it.entity == "meal_plan" }) {
+            Log.d("BasilDebug", "Injecting meal_plan ai_generated field...")
+            api.createUserfield(UserfieldCreateRequest(
+                name = "ai_generated",
+                caption = "AI Generated",
+                type = "checkbox",
                 entity = "meal_plan",
                 config = null
             ))

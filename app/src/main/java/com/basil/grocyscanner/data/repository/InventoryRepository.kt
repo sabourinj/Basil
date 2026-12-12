@@ -31,12 +31,14 @@ class InventoryRepository(
     private val lookupRepository: BarcodeLookupRepository,
     private val settingsStore: SettingsDataStore,
     lowStockNotifier: LowStockNotifier,
+    cacheDir: java.io.File? = null,
 ) : UnknownProductLookup {
 
     private val grocyDataSource = GrocyInventoryDataSource(
         lookupRepository = lookupRepository,
         settingsStore = settingsStore,
         lowStockNotifier = lowStockNotifier,
+        cache = GrocyCache(cacheDir),
     )
 
     val settingsFlow: Flow<BasilSettings> = settingsStore.settingsFlow
@@ -232,13 +234,27 @@ class InventoryRepository(
 
     suspend fun fetchMealPlanWeek(start: java.time.LocalDate) = grocyDataSource.fetchMealPlanWeek(start)
 
+    suspend fun cachedMealPlanWeek(start: java.time.LocalDate) = grocyDataSource.cachedMealPlanWeek(start)
+
+    suspend fun updateMealPlanEntry(entryId: Int, fields: Map<String, Any?>) = grocyDataSource.updateMealPlanEntry(entryId, fields)
+
+    suspend fun deleteMealPlanEntry(entryId: Int) = grocyDataSource.deleteMealPlanEntry(entryId)
+
+    fun productDueRules(productId: Int) = grocyDataSource.productDueRules(productId)
+
+    fun productDefaultLocationId(productId: Int) = grocyDataSource.productDefaultLocationId(productId)
+
+    suspend fun saveProductDueRules(productId: Int, rules: com.basil.grocyscanner.domain.model.ProductDueRules) =
+        grocyDataSource.saveProductDueRules(productId, rules)
+
     suspend fun addMealPlanIdea(
         day: java.time.LocalDate,
         sectionId: Int?,
         title: String,
         instructions: String,
         picture: ByteArray?,
-    ) = grocyDataSource.addMealPlanIdea(day, sectionId, title, instructions, picture)
+        aiGenerated: Boolean = false,
+    ) = grocyDataSource.addMealPlanIdea(day, sectionId, title, instructions, picture, aiGenerated)
 
     suspend fun addProductsToShoppingList(products: List<Pair<Int, Double>>): Result<Int> =
         grocyDataSource.addProductsToShoppingList(products)

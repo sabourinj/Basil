@@ -9,6 +9,7 @@ import com.basil.grocyscanner.data.remote.GrocyRecipeFulfillmentDto
 import com.basil.grocyscanner.data.remote.MealPlanMapper
 import com.basil.grocyscanner.domain.model.MealPlanKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -106,6 +107,19 @@ class MealPlanMapperTest {
     fun `done entries are marked`() {
         val result = week(listOf(GrocyMealPlanEntryDto(id = 1, day = "2026-12-07", type = "note", note = "Prep", done = 1)))
         assertTrue(result.days[0].sections.single().entries.single().done)
+    }
+
+    @Test
+    fun `the AI Generated userfield marks an entry`() {
+        val result = week(listOf(
+            GrocyMealPlanEntryDto(id = 1, day = "2026-12-07", type = "note", note = "Chili", userfields = mapOf("ai_generated" to "1")),
+            GrocyMealPlanEntryDto(id = 2, day = "2026-12-07", type = "note", note = "Tacos", userfields = mapOf("ai_generated" to "0")),
+            GrocyMealPlanEntryDto(id = 3, day = "2026-12-07", type = "note", note = "Leftovers"),
+        ))
+        val byTitle = result.days[0].sections.single().entries.associateBy { it.title }
+        assertTrue(byTitle.getValue("Chili").aiGenerated)
+        assertFalse(byTitle.getValue("Tacos").aiGenerated)
+        assertFalse(byTitle.getValue("Leftovers").aiGenerated)
     }
 
     @Test

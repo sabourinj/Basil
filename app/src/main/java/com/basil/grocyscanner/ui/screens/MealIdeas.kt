@@ -1,5 +1,23 @@
 package com.basil.grocyscanner.ui.screens
 
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.BoxScope
+import androidx.activity.compose.BackHandler
+import com.basil.grocyscanner.ui.theme.SheetPurple
+import com.basil.grocyscanner.ui.theme.SheetScrim
 import com.basil.grocyscanner.ui.components.ForwardScannerKeys
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +44,10 @@ import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,12 +70,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.basil.grocyscanner.domain.model.MealPlanSection
+import com.basil.grocyscanner.domain.model.MealRequest
 import com.basil.grocyscanner.domain.model.MealSuggestion
 import com.basil.grocyscanner.ui.MealIdeasUiState
-import com.basil.grocyscanner.ui.sheetBelowStatusBar
+import com.basil.grocyscanner.ui.sheetBelowHeader
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -94,51 +123,96 @@ fun MealIdeasCard(aiAvailable: Boolean, isLoading: Boolean, onSuggest: () -> Uni
     }
 }
 
-/** Gemini's ideas, each with what it uses and a day to put it on. */
+/**
+ * Gemini's ideas, each with what it uses and a day to put it on. A card floating at the
+ * bottom of the Plan tab, above the tab bar, over the dimmed plan: a tap outside it,
+ * Back or its X closes it. Put it in a Box filling the tab's area.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MealIdeasSheet(
+fun BoxScope.MealIdeasSheet(
     state: MealIdeasUiState,
     days: List<LocalDate>,
     today: LocalDate,
     // Grocy's meal plan sections, its user config; none skips that question
     sections: List<MealPlanSection>,
     onAdd: (MealSuggestion, LocalDate, MealPlanSection?) -> Unit,
-    onRetry: () -> Unit,
+    // Gemini, for the meal and eaters picked
+    onSuggest: (MealRequest) -> Unit,
+    // Back to the question, to change the meal or who's eating
+    onAsk: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        modifier = Modifier.sheetBelowStatusBar(),
+    BackHandler(onBack = onDismiss)
+    // The plan behind it dims, and a tap there closes the card
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .background(SheetScrim)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
+    )
+    Surface(
+        color = SheetPurple,
+        shape = RoundedCornerShape(28.dp),
+        shadowElevation = 8.dp,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(12.dp)
+            .widthIn(max = 720.dp)
+            .fillMaxWidth()
+            .fillMaxHeight(0.86f)
+            .wrapContentHeight(Alignment.Bottom)
+            // Scrolling to the end of the ideas stops here, not at the plan's pull to refresh
+            .nestedScroll(ConsumeLeftoverScroll)
+            .testTag("meal_ideas_card"),
     ) {
-        ForwardScannerKeys()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp),
+                .padding(start = 20.dp, end = 8.dp, top = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Meal ideas", style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "From your stock, expiring items first",
+                        when {
+                            state.asking -> "From your stock, expiring items first"
+                            state.request != null -> "${state.request.label} · expiring items first"
+                            else -> "From your stock, expiring items first"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (!state.isLoading) {
-                    TextButton(onClick = onRetry, modifier = Modifier.testTag("meal_ideas_retry")) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (state.error != null) "Try again" else "New ideas")
+                if (!state.asking && !state.isLoading && state.adding == null) {
+                    TextButton(onClick = onAsk, modifier = Modifier.testTag("meal_ideas_change")) {
+                        Text("Change")
                     }
+                    state.request?.let { request ->
+                        TextButton(onClick = { onSuggest(request) }, modifier = Modifier.testTag("meal_ideas_retry")) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (state.error != null) "Try again" else "New ideas")
+                        }
+                    }
+                }
+                IconButton(onClick = onDismiss, modifier = Modifier.testTag("meal_ideas_close")) {
+                    Icon(Icons.Default.Close, contentDescription = "Close meal ideas")
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
 
-            when {
+            // The 8dp the X sits in on the right, given back to the content below it
+            Column(modifier = Modifier.padding(end = 12.dp).weight(1f, fill = false)) { when {
+                state.asking -> MealRequestForm(
+                    initial = state.request,
+                    sections = sections,
+                    onSubmit = onSuggest,
+                )
                 state.isLoading -> Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -152,6 +226,13 @@ fun MealIdeasSheet(
                         "Looking through your stock…",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "This takes a little while. Feel free to leave: Basil will notify you when they're ready.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
                 state.error != null -> Text(
@@ -178,7 +259,95 @@ fun MealIdeasSheet(
                         )
                     }
                 }
+            } }
+        }
+    }
+}
+
+/** Takes whatever scroll a list inside the card didn't use, so it goes no further up. */
+private val ConsumeLeftoverScroll = object : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset = available
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
+}
+
+/**
+ * The question before Gemini is asked: which meal, who's eating, and anything else to
+ * bear in mind. A kids' dinner and a breakfast want different ideas.
+ */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun MealRequestForm(
+    initial: MealRequest?,
+    sections: List<MealPlanSection>,
+    onSubmit: (MealRequest) -> Unit,
+) {
+    // The usual meals, and any other meal Grocy's plan has a section for
+    val meals = remember(sections) {
+        val known = MealRequest.MEALS.map { it.lowercase() }.toSet()
+        MealRequest.MEALS + sections.map { it.name.trim() }
+            .filter { it.isNotEmpty() && it.lowercase() !in known }
+            .distinctBy { it.lowercase() }
+    }
+    var meal by rememberSaveable { mutableStateOf(initial?.meal ?: MealRequest.mealFor(LocalTime.now())) }
+    var eaters by rememberSaveable { mutableStateOf(initial?.eaters ?: MealRequest.EVERYONE) }
+    var note by rememberSaveable { mutableStateOf(initial?.note.orEmpty()) }
+    val submit = { onSubmit(MealRequest(meal = meal, eaters = eaters, note = note.trim())) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("What are you planning?", style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                meals.forEach { option ->
+                    FilterChip(
+                        selected = meal == option,
+                        onClick = { meal = option },
+                        label = { Text(option) },
+                        modifier = Modifier.testTag("meal_request_meal_$option"),
+                    )
+                }
             }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Who's eating?", style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MealRequest.EATERS.forEach { option ->
+                    FilterChip(
+                        selected = eaters == option,
+                        onClick = { eaters = option },
+                        label = { Text(option) },
+                        modifier = Modifier.testTag("meal_request_eaters_$option"),
+                    )
+                }
+            }
+        }
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it.take(200) },
+            label = { Text("Anything else? (optional)") },
+            placeholder = { Text("e.g. quick, vegetarian, no nuts") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Go),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { submit() }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("meal_request_note"),
+        )
+        Button(
+            onClick = submit,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("meal_request_submit"),
+        ) {
+            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Suggest ${meal.lowercase()} ideas")
         }
     }
 }
