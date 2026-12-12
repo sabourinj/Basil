@@ -353,7 +353,7 @@ fun BasilShell(
 
                             BasilTab.SCAN -> scanContent()
 
-                            BasilTab.PLAN -> PullToRefresh(mealPlan.isLoading, { viewModel.loadMealPlan(announce = true) }) { PlanScreen(
+                            BasilTab.PLAN -> PullToRefresh(mealPlan.isLoading, viewModel::refreshMealPlan) { PlanScreen(
                                 state = mealPlan,
                                 onPreviousWeek = { viewModel.shiftMealPlanWeek(-1) },
                                 onNextWeek = { viewModel.shiftMealPlanWeek(1) },

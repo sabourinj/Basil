@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 
 data class ScanFeedbackBanner(
     val title: String,
@@ -1413,7 +1414,13 @@ class BasilViewModel(
     private var mealPlanJob: Job? = null
 
     /** Loads the 7 days from [start], the days already showing by default; [announce] says when it's done. */
-    fun loadMealPlan(start: LocalDate = _mealPlan.value.start, announce: Boolean = false) {
+    /**
+     * Plan's pull-down: the meal plan and stock together, since the leftovers Plan offers come
+     * from stock (and a stock sync clears away leftovers eaten elsewhere). One message after both.
+     */
+    fun refreshMealPlan() = loadMealPlan(announce = true, withStock = true)
+
+    fun loadMealPlan(start: LocalDate = _mealPlan.value.start, announce: Boolean = false, withStock: Boolean = false) {
         mealPlanJob?.cancel()
         if (start == LocalDate.now()) upcomingFrom = start
         _mealPlan.update {
@@ -1426,6 +1433,7 @@ class BasilViewModel(
             )
         }
         mealPlanJob = viewModelScope.launch {
+            val stock = if (withStock) async { repository.refreshFromBackend() } else null
             // The week as Basil last saw it, from disk, while Grocy is asked again
             if (_mealPlan.value.week == null) {
                 repository.cachedMealPlanWeek(start)?.let { cached ->
@@ -1434,10 +1442,23 @@ class BasilViewModel(
             }
             repository.fetchMealPlanWeek(start)
                 .onSuccess { week ->
-                    _mealPlan.update { it.copy(week = week, isLoading = false) }
-                    if (announce) sheetState.update { it.copy(snackbarMessage = "Meal plan synced with Grocy") }
+                    _mealPlan.update { it.copy(week = week) }
+                    // Done once stock is in too, so the leftovers shown are current
+                    val stockError = stock?.await()?.exceptionOrNull()
+                    _mealPlan.update { it.copy(isLoading = false) }
+                    if (announce) {
+                        val message = if (stockError == null) {
+                            "Meal plan synced with Grocy"
+                        } else {
+                            "Meal plan synced, but stock didn't: ${stockError.localizedMessage ?: "Error"}"
+                        }
+                        sheetState.update { it.copy(snackbarMessage = message) }
+                    }
                 }
-                .onFailure { e -> _mealPlan.update { it.copy(isLoading = false, error = e.message ?: "Couldn't load the meal plan.") } }
+                .onFailure { e ->
+                    stock?.await()
+                    _mealPlan.update { it.copy(isLoading = false, error = e.message ?: "Couldn't load the meal plan.") }
+                }
         }
     }
 
