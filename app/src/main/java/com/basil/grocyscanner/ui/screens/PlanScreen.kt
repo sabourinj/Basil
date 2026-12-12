@@ -537,6 +537,7 @@ private fun NotDoneCard(entries: List<MealPlanEntry>, onDone: (MealPlanEntry) ->
                         modifier = Modifier
                             .padding(vertical = 4.dp)
                             .height(40.dp)
+                            .widthIn(min = MealCardButtonWidth)
                             .testTag("plan_not_done_${entry.id}"),
                     ) { Text("Done") }
                 }

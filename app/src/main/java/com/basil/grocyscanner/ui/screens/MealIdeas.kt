@@ -117,6 +117,7 @@ fun MealIdeasCard(aiAvailable: Boolean, isLoading: Boolean, onSuggest: () -> Uni
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 modifier = Modifier
                     .height(40.dp)
+                    .widthIn(min = MealCardButtonWidth)
                     .testTag("plan_suggest_meals"),
             ) {
                 Text("Suggest")
@@ -124,6 +125,9 @@ fun MealIdeasCard(aiAvailable: Boolean, isLoading: Boolean, onSuggest: () -> Uni
         }
     }
 }
+
+// The buttons on the Plan tab's cards (Suggest, Plan, Done) share one width, so they line up
+internal val MealCardButtonWidth = 104.dp
 
 /**
  * Cooked leftovers still good for the open meal, soonest due first: Plan puts one there.
@@ -174,6 +178,7 @@ fun LeftoversCard(
                         modifier = Modifier
                             .padding(vertical = 4.dp)
                             .height(40.dp)
+                            .widthIn(min = MealCardButtonWidth)
                             .testTag("plan_leftover_${item.productKey}"),
                     ) { Text("Plan") }
                 }
