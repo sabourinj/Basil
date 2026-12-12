@@ -10,6 +10,10 @@ import com.basil.grocyscanner.ui.rememberCameraScanner
 import com.basil.grocyscanner.ui.theme.SheetPurple
 import com.basil.grocyscanner.ui.theme.SheetScrim
 import com.basil.grocyscanner.ui.scan.rememberProductPhotoCapture
+import com.basil.grocyscanner.ui.scan.rememberProductPhotoPick
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.offset
@@ -594,15 +598,21 @@ fun EditItemSheet(
     var name by remember(item.id) { mutableStateOf(item.name) }
     // A photo just taken: shown straight away while it goes up to Grocy
     var newPhotoPath by remember(item.id) { mutableStateOf<String?>(null) }
+    val photoAdded: (String) -> Unit = { path ->
+        item.productKey.toIntOrNull()?.let { id ->
+            newPhotoPath = path
+            onPhotoTaken?.invoke(id, path)
+        }
+    }
     val takePhoto = rememberProductPhotoCapture(
         productId = item.productKey.toIntOrNull() ?: -1,
         productName = name.ifBlank { item.name },
-        onPhotoTaken = { path ->
-            item.productKey.toIntOrNull()?.let { id ->
-                newPhotoPath = path
-                onPhotoTaken?.invoke(id, path)
-            }
-        },
+        onPhotoTaken = photoAdded,
+    )
+    val choosePhoto = rememberProductPhotoPick(
+        productId = item.productKey.toIntOrNull() ?: -1,
+        productName = name.ifBlank { item.name },
+        onPhotoTaken = photoAdded,
     )
     var locationId by remember(item.id) { mutableStateOf(item.locationId) }
     var locationName by remember(item.id) { mutableStateOf(item.locationName) }
@@ -656,6 +666,7 @@ fun EditItemSheet(
                         localPhoto = newPhotoPath,
                         name = name.ifBlank { item.name },
                         onTakePhoto = takePhoto.takeIf { productId != null && onPhotoTaken != null },
+                        onChoosePhoto = choosePhoto,
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Edit product", style = MaterialTheme.typography.headlineSmall)
@@ -1510,29 +1521,53 @@ private fun DeleteProductPrompt(
 }
 
 /**
- * The product's picture in the Edit sheet, with a camera badge: tap to take a new one.
- * [localPhoto] is one just taken, shown while it goes up; without any picture, it asks for one.
+ * The product's picture in the Edit sheet, with a camera badge: tap to take a new one or
+ * choose one from the phone's photos. [localPhoto] is one just added, shown while it goes
+ * up; without any picture, it asks for one.
  */
 @Composable
 private fun ProductPhotoTile(
     imageUrl: String?,
     localPhoto: String?,
     name: String,
+    // Null (with no product to add to) leaves the picture as it is
     onTakePhoto: (() -> Unit)?,
+    onChoosePhoto: () -> Unit,
 ) {
     val model: Any? = localPhoto?.let { java.io.File(it) } ?: imageUrl?.takeIf { it.isNotBlank() }
+    var choosing by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .size(76.dp)
             .then(
                 if (onTakePhoto != null) {
-                    Modifier.clickable(onClickLabel = "Take a photo of $name", onClick = onTakePhoto)
+                    Modifier.clickable(onClickLabel = "Add a photo of $name", onClick = { choosing = true })
                 } else {
                     Modifier
                 },
             )
             .testTag("edit_photo"),
     ) {
+        DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+            DropdownMenuItem(
+                text = { Text("Take photo") },
+                leadingIcon = { Icon(Icons.Default.PhotoCamera, contentDescription = null) },
+                onClick = {
+                    choosing = false
+                    onTakePhoto?.invoke()
+                },
+                modifier = Modifier.testTag("edit_photo_camera"),
+            )
+            DropdownMenuItem(
+                text = { Text("Choose from gallery") },
+                leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null) },
+                onClick = {
+                    choosing = false
+                    onChoosePhoto()
+                },
+                modifier = Modifier.testTag("edit_photo_gallery"),
+            )
+        }
         Box(
             modifier = Modifier
                 .matchParentSize()
