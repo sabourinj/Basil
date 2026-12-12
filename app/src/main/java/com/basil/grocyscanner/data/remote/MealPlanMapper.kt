@@ -12,8 +12,9 @@ import java.time.LocalDate
 object MealPlanMapper {
 
     /** Grocy filters for the week's rows: `day>=start` and `day<=end`. */
+    // The 7 days from [start], and the day before for meals left unmarked there
     fun weekFilters(start: LocalDate): List<String> =
-        listOf("day>=$start", "day<=${start.plusDays(6)}")
+        listOf("day>=${start.minusDays(1)}", "day<=${start.plusDays(6)}")
 
     fun toWeek(
         start: LocalDate,
@@ -40,8 +41,7 @@ object MealPlanMapper {
             .mapNotNull { dto -> runCatching { LocalDate.parse(dto.day.take(10)) }.getOrNull()?.let { it to dto } }
             .groupBy({ it.first }, { it.second })
 
-        val days = (0L..6L).map { offset ->
-            val date = start.plusDays(offset)
+        fun dayOf(date: LocalDate): MealPlanDay {
             val dayEntries = byDay[date].orEmpty()
             val grouped = dayEntries
                 .groupBy { dto -> dto.sectionId?.takeIf { it in sectionsById } }
@@ -59,14 +59,15 @@ object MealPlanMapper {
                     )
                 }
                 .filter { it.entries.isNotEmpty() }
-            MealPlanDay(date = date, sections = grouped)
+            return MealPlanDay(date = date, sections = grouped)
         }
+        val days = (0L..6L).map { offset -> dayOf(start.plusDays(offset)) }
         // The sections a meal can go in: Grocy's named ones, in its order
         val named = sections
             .filter { !it.name.isNullOrBlank() }
             .sortedWith(compareBy({ it.sortNumber ?: 0 }, { it.id }))
             .map { MealPlanSection(id = it.id, name = it.name!!.trim(), timeInfo = it.timeInfo?.takeIf { t -> t.isNotBlank() }) }
-        return MealPlanWeek(start = start, days = days, sections = named)
+        return MealPlanWeek(start = start, days = days, sections = named, dayBefore = dayOf(start.minusDays(1)))
     }
 
     private fun toEntry(

@@ -48,8 +48,6 @@ import com.basil.grocyscanner.data.SecurePrefs
 import com.basil.grocyscanner.work.EnrichmentWorker
 import com.basil.grocyscanner.domain.model.StockAuditOutcome
 import java.time.LocalDate
-import java.time.temporal.TemporalAdjusters
-import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -176,15 +174,13 @@ data class StockAuditUiState(
 )
 
 data class MealPlanUiState(
-    val weekStart: LocalDate,
+    // The first of the 7 days on screen: today, unless swiped away from it
+    val start: LocalDate,
     val week: MealPlanWeek? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
 )
 
-/** The first day of this week, by the device's locale (Monday or Sunday). */
-fun currentWeekStart(today: LocalDate = LocalDate.now()): LocalDate =
-    today.with(TemporalAdjusters.previousOrSame(WeekFields.of(Locale.getDefault()).firstDayOfWeek))
 
 class BasilViewModel(
     private val repository: InventoryRepository,
@@ -1332,7 +1328,11 @@ class BasilViewModel(
     fun setPlanOnScreen(onScreen: Boolean) {
         planOnScreen = onScreen
         MealIdeasWorker.planOnScreen = onScreen
-        if (onScreen) mealNotifier.clear()
+        if (onScreen) {
+            mealNotifier.clear()
+            val today = LocalDate.now()
+            if (_mealPlan.value.start == upcomingFrom && upcomingFrom != today) loadMealPlan(today)
+        }
     }
 
     // ---- Stock audit ----
@@ -1408,18 +1408,19 @@ class BasilViewModel(
         _audit.value = StockAuditUiState()
     }
 
-    private val _mealPlan = MutableStateFlow(MealPlanUiState(weekStart = currentWeekStart()))
+    private val _mealPlan = MutableStateFlow(MealPlanUiState(start = LocalDate.now()))
     val mealPlan: StateFlow<MealPlanUiState> = _mealPlan.asStateFlow()
     private var mealPlanJob: Job? = null
 
-    /** Loads the meal plan for [weekStart], the week already showing by default; [announce] says when it's done. */
-    fun loadMealPlan(weekStart: LocalDate = _mealPlan.value.weekStart, announce: Boolean = false) {
+    /** Loads the 7 days from [start], the days already showing by default; [announce] says when it's done. */
+    fun loadMealPlan(start: LocalDate = _mealPlan.value.start, announce: Boolean = false) {
         mealPlanJob?.cancel()
+        if (start == LocalDate.now()) upcomingFrom = start
         _mealPlan.update {
             // Keep the old week on screen while the same week reloads; clear it for a new one
             it.copy(
-                weekStart = weekStart,
-                week = it.week?.takeIf { week -> week.start == weekStart },
+                start = start,
+                week = it.week?.takeIf { week -> week.start == start },
                 isLoading = true,
                 error = null,
             )
@@ -1427,11 +1428,11 @@ class BasilViewModel(
         mealPlanJob = viewModelScope.launch {
             // The week as Basil last saw it, from disk, while Grocy is asked again
             if (_mealPlan.value.week == null) {
-                repository.cachedMealPlanWeek(weekStart)?.let { cached ->
-                    _mealPlan.update { if (it.weekStart == weekStart && it.week == null) it.copy(week = cached) else it }
+                repository.cachedMealPlanWeek(start)?.let { cached ->
+                    _mealPlan.update { if (it.start == start && it.week == null) it.copy(week = cached) else it }
                 }
             }
-            repository.fetchMealPlanWeek(weekStart)
+            repository.fetchMealPlanWeek(start)
                 .onSuccess { week ->
                     _mealPlan.update { it.copy(week = week, isLoading = false) }
                     if (announce) sheetState.update { it.copy(snackbarMessage = "Meal plan synced with Grocy") }
@@ -1440,9 +1441,14 @@ class BasilViewModel(
         }
     }
 
-    fun shiftMealPlanWeek(weeks: Long) = loadMealPlan(_mealPlan.value.weekStart.plusWeeks(weeks))
+    fun shiftMealPlanWeek(weeks: Long) = loadMealPlan(_mealPlan.value.start.plusWeeks(weeks))
 
-    fun showThisWeeksMealPlan() = loadMealPlan(currentWeekStart())
+    /** Back to the 7 days from today. */
+    fun showUpcomingMeals() = loadMealPlan(LocalDate.now())
+
+    // The day the upcoming days were last loaded from: when Plan comes back on another
+    // day while still showing them, they move on to start from the new today
+    private var upcomingFrom: LocalDate = LocalDate.now()
 
     /** Marks [entry] done or not; the card changes at once and Grocy follows. */
     /**
@@ -1519,17 +1525,14 @@ class BasilViewModel(
     private fun editMealPlanLocally(edit: (MealPlanEntry) -> MealPlanEntry?) {
         _mealPlan.update { state ->
             val week = state.week ?: return@update state
-            state.copy(
-                week = week.copy(
-                    days = week.days.map { day ->
-                        day.copy(
-                            sections = day.sections
-                                .map { section -> section.copy(entries = section.entries.mapNotNull(edit)) }
-                                .filter { it.entries.isNotEmpty() },
-                        )
-                    },
-                ),
-            )
+            val editDay: (com.basil.grocyscanner.domain.model.MealPlanDay) -> com.basil.grocyscanner.domain.model.MealPlanDay = { day ->
+                day.copy(
+                    sections = day.sections
+                        .map { section -> section.copy(entries = section.entries.mapNotNull(edit)) }
+                        .filter { it.entries.isNotEmpty() },
+                )
+            }
+            state.copy(week = week.copy(days = week.days.map(editDay), dayBefore = week.dayBefore?.let(editDay)))
         }
     }
 

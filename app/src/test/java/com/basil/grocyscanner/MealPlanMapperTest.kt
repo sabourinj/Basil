@@ -34,8 +34,8 @@ class MealPlanMapperTest {
     )
 
     @Test
-    fun `filters cover the seven days from the start`() {
-        assertEquals(listOf("day>=2026-12-07", "day<=2026-12-13"), MealPlanMapper.weekFilters(monday))
+    fun `filters cover the seven days from the start, and the day before`() {
+        assertEquals(listOf("day>=2026-12-06", "day<=2026-12-13"), MealPlanMapper.weekFilters(monday))
     }
 
     @Test

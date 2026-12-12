@@ -40,6 +40,9 @@ import com.basil.grocyscanner.ui.sheetBelowHeader
 import com.basil.grocyscanner.ui.theme.SheetPurple
 import com.basil.grocyscanner.ui.theme.SheetScrim
 import java.time.LocalTime
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material3.FilledTonalButton
+import com.basil.grocyscanner.domain.model.parseMealTime
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.DisposableEffect
@@ -108,7 +111,6 @@ import com.basil.grocyscanner.ui.MealIdeasUiState
 import com.basil.grocyscanner.domain.model.MealRequest
 import com.basil.grocyscanner.domain.model.MealSuggestion
 import com.basil.grocyscanner.ui.components.StockIcons
-import com.basil.grocyscanner.ui.currentWeekStart
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -212,7 +214,8 @@ fun PlanScreen(
         ) {
             item(key = "week_switcher") {
                 WeekSwitcher(
-                    weekStart = state.weekStart,
+                    start = state.start,
+                    today = today,
                     onPreviousWeek = onPreviousWeek,
                     onNextWeek = onNextWeek,
                     onThisWeek = onThisWeek,
@@ -220,12 +223,19 @@ fun PlanScreen(
             }
 
             val week = state.week
+            // Yesterday's meals nobody ticked off, so it needn't be swiped back to
+            val unfinished = week?.takeIf { state.start == today }?.unfinishedBefore.orEmpty()
+            if (unfinished.isNotEmpty()) {
+                item(key = "not_done") {
+                    NotDoneCard(entries = unfinished, onDone = { onSetMealDone(it, true) })
+                }
+            }
             when {
                 week != null -> {
                     if (week.mealCount == 0 && !state.isLoading) {
                         item(key = "empty_week") {
                             Text(
-                                "Nothing planned this week. Plan meals in Grocy's meal planner and they show up here.",
+                                "Nothing planned for these 7 days. Plan meals here or in Grocy's meal planner.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
@@ -282,9 +292,15 @@ fun PlanScreen(
                                     SectionLabel(name = section.name, timeInfo = section.timeInfo)
                                 }
                             }
+                            // Gone by: an earlier day, or today's meal whose time has passed
+                            val past = day.date.isBefore(today) || (
+                                day.date == today &&
+                                    section.timeInfo?.let(::parseMealTime)?.let { LocalTime.now().isAfter(it) } == true
+                                )
                             items(section.entries, key = { "entry_${it.id}" }) { entry ->
                                 EntryCard(
                                     entry = entry,
+                                    past = past,
                                     onToggleDone = { onSetMealDone(entry, !entry.done) },
                                     onMove = { moving = entry },
                                     onDelete = { deleting = entry },
@@ -425,7 +441,10 @@ private fun MealSlotSheet(
 ) {
     var day by remember(title) { mutableStateOf(startDay) }
     var sectionId by remember(title) { mutableStateOf(startSectionId?.takeIf { id -> sections.any { it.id == id } }) }
-    var weekStart by remember(title) { mutableStateOf(currentWeekStart(startDay)) }
+    // Pages of 7 days from today, like the plan itself, on the one holding [startDay]
+    var weekStart by remember(title) {
+        mutableStateOf(today.plusWeeks(Math.floorDiv(java.time.temporal.ChronoUnit.DAYS.between(today, startDay), 7L)))
+    }
     val dayFormat = DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())
     val rangeFormat = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
 
@@ -490,23 +509,60 @@ private fun MealSlotSheet(
     }
 }
 
+/** Yesterday's meals that weren't marked done, each with a Done button. */
+@Composable
+private fun NotDoneCard(entries: List<MealPlanEntry>, onDone: (MealPlanEntry) -> Unit) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("plan_not_done"),
+    ) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
+            Text("Yesterday · not marked done", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            entries.forEach { entry ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        entry.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    FilledTonalButton(
+                        onClick = { onDone(entry) },
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        modifier = Modifier
+                            .padding(vertical = 4.dp)
+                            .height(40.dp)
+                            .testTag("plan_not_done_${entry.id}"),
+                    ) { Text("Done") }
+                }
+            }
+        }
+    }
+}
+
+/** The 7 days on screen: from today by default, a week back or on with the arrows. */
 @Composable
 private fun WeekSwitcher(
-    weekStart: LocalDate,
+    start: LocalDate,
+    today: LocalDate,
     onPreviousWeek: () -> Unit,
     onNextWeek: () -> Unit,
     onThisWeek: () -> Unit,
 ) {
-    val thisWeek = currentWeekStart()
-    val title = when (weekStart) {
-        thisWeek -> "This week"
-        thisWeek.plusWeeks(1) -> "Next week"
-        thisWeek.minusWeeks(1) -> "Last week"
-        else -> "Week of ${weekStart.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()))}"
+    val title = when (start) {
+        today -> "Next 7 days"
+        today.minusWeeks(1) -> "Last 7 days"
+        today.plusWeeks(1) -> "The 7 days after"
+        else -> "From ${start.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()))}"
     }
-    val end = weekStart.plusDays(6)
-    val sameMonth = weekStart.month == end.month
-    val range = weekStart.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())) + " – " +
+    val end = start.plusDays(6)
+    val sameMonth = start.month == end.month
+    val range = start.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())) + " – " +
         end.format(DateTimeFormatter.ofPattern(if (sameMonth) "d" else "MMM d", Locale.getDefault()))
 
     Surface(
@@ -516,25 +572,25 @@ private fun WeekSwitcher(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
             IconButton(onClick = onPreviousWeek, modifier = Modifier.testTag("plan_prev_week")) {
-                Icon(Icons.Default.ChevronLeft, contentDescription = "Previous week")
+                Icon(Icons.Default.ChevronLeft, contentDescription = "Previous 7 days")
             }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable(enabled = weekStart != thisWeek, onClick = onThisWeek)
+                    .clickable(enabled = start != today, onClick = onThisWeek)
                     .padding(vertical = 6.dp),
             ) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    if (weekStart != thisWeek) "$range · tap for this week" else range,
+                    if (start != today) "$range · tap for today" else range,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = onNextWeek, modifier = Modifier.testTag("plan_next_week")) {
-                Icon(Icons.Default.ChevronRight, contentDescription = "Next week")
+                Icon(Icons.Default.ChevronRight, contentDescription = "Next 7 days")
             }
         }
     }
@@ -590,6 +646,8 @@ private fun SectionLabel(name: String, timeInfo: String?) {
 @Composable
 private fun EntryCard(
     entry: MealPlanEntry,
+    // A meal that's gone by is shown faded
+    past: Boolean = false,
     onToggleDone: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
@@ -602,6 +660,7 @@ private fun EntryCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         modifier = Modifier
             .fillMaxWidth()
+            .alpha(if (past) 0.55f else 1f)
             .clip(RoundedCornerShape(18.dp))
             .then(
                 if (entry.instructions != null) Modifier.clickable { showInstructions = !showInstructions } else Modifier,

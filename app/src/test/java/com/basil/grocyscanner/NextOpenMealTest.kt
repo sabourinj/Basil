@@ -37,6 +37,16 @@ class NextOpenMealTest {
     )
 
     @Test
+    fun `the day before keeps its meals nobody marked done`() {
+        val done = note(2, sunday.minusDays(1), 1).copy(done = 1)
+        val w = week(listOf(note(1, sunday.minusDays(1), 2), done, note(3, sunday, 1)))
+        assertEquals(sunday.minusDays(1), w.dayBefore?.date)
+        assertEquals(listOf(1), w.unfinishedBefore.map { it.id })
+        // The day before isn't one of the 7
+        assertEquals(1, w.mealCount)
+    }
+
+    @Test
     fun `open meals come one after another`() {
         val today = sunday.plusDays(2)
         val open = week(listOf(note(1, today.plusDays(1), 1))).openMeals(today, LocalTime.of(12, 0)).take(2).toList()

@@ -9,8 +9,14 @@ data class MealPlanWeek(
     val days: List<MealPlanDay>,
     // Grocy's named meal plan sections (Breakfast, Dinner...), in its order: user config
     val sections: List<MealPlanSection> = emptyList(),
+    // The day before [start], read for its meals nobody marked done
+    val dayBefore: MealPlanDay? = null,
 ) {
     val mealCount: Int get() = days.sumOf { day -> day.sections.sumOf { it.entries.size } }
+
+    /** The day before's meals that aren't marked done. */
+    val unfinishedBefore: List<MealPlanEntry>
+        get() = dayBefore?.sections.orEmpty().flatMap { it.entries }.filter { !it.done }
 
     /**
      * The first meal from [today] on with nothing planned: a section of a day, or a whole

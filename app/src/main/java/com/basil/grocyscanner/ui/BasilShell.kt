@@ -357,7 +357,7 @@ fun BasilShell(
                                 state = mealPlan,
                                 onPreviousWeek = { viewModel.shiftMealPlanWeek(-1) },
                                 onNextWeek = { viewModel.shiftMealPlanWeek(1) },
-                                onThisWeek = viewModel::showThisWeeksMealPlan,
+                                onThisWeek = viewModel::showUpcomingMeals,
                                 onRetry = { viewModel.loadMealPlan() },
                                 mealIdeas = mealIdeas,
                                 aiAvailable = deviceSettings.isAiEnabled && deviceSettings.hasGeminiKey,
