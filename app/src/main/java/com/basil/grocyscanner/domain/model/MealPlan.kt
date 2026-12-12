@@ -16,20 +16,22 @@ data class MealPlanWeek(
      * The first meal from [today] on with nothing planned: a section of a day, or a whole
      * empty day when Grocy has no sections. Today's meals whose time has gone by are skipped.
      */
-    fun nextOpenMeal(today: LocalDate, now: LocalTime): MealSlot? {
+    fun nextOpenMeal(today: LocalDate, now: LocalTime): MealSlot? = openMeals(today, now).firstOrNull()
+
+    /** Every meal [nextOpenMeal] could give, in order: the first, then the next, and so on. */
+    fun openMeals(today: LocalDate, now: LocalTime): Sequence<MealSlot> = sequence {
         days.filter { !it.date.isBefore(today) }.forEach { day ->
             if (sections.isEmpty()) {
-                if (day.isEmpty) return MealSlot(day.date, null)
+                if (day.isEmpty) yield(MealSlot(day.date, null))
                 return@forEach
             }
             sections.forEach { section ->
                 val time = section.timeInfo?.let(::parseMealTime)
                 val past = day.date == today && time != null && now.isAfter(time)
                 val planned = day.sections.any { it.id == section.id && it.entries.isNotEmpty() }
-                if (!past && !planned) return MealSlot(day.date, section)
+                if (!past && !planned) yield(MealSlot(day.date, section))
             }
         }
-        return null
     }
 }
 

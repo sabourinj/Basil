@@ -232,40 +232,50 @@ fun PlanScreen(
                             )
                         }
                     }
-                    // Meal ideas wait in the next meal with nothing planned
-                    val slot = week.nextOpenMeal(today, LocalTime.now())
+                    // Leftovers wait in the next meal with nothing planned, and meal ideas
+                    // in the open meal after that (or alongside, when there isn't one)
                     val sectionOrder = week.sections.withIndex().associate { it.value.id to it.index }
                     // Leftovers already on this week's plan aren't offered again
                     val plannedTitles = week.days.flatMap { day -> day.sections.flatMap { s -> s.entries.map { it.title } } }
-                    val slotItems: LazyListScope.(MealSlot) -> Unit = { open ->
+                    val openMeals = week.openMeals(today, LocalTime.now()).take(2).toList()
+                    val placed = placeOpenMeals(openMeals) { open ->
+                        com.basil.grocyscanner.domain.model.Leftovers.stillGood(stock, open.date, plannedTitles)
+                    }
+                    val slotItems: LazyListScope.(OpenMealCards) -> Unit = { cards ->
+                        val open = cards.slot
+                        val key = "${open.date}_${open.section?.id}"
                         open.section?.let { section ->
-                            item(key = "slot_label") { SectionLabel(name = section.name, timeInfo = section.timeInfo) }
+                            item(key = "slot_label_$key") { SectionLabel(name = section.name, timeInfo = section.timeInfo) }
                         }
-                        val leftovers = com.basil.grocyscanner.domain.model.Leftovers.stillGood(stock, open.date, plannedTitles)
-                        if (leftovers.isNotEmpty()) {
+                        if (cards.leftovers.isNotEmpty()) {
                             item(key = "leftovers") {
                                 LeftoversCard(
-                                    leftovers = leftovers,
+                                    leftovers = cards.leftovers,
                                     today = today,
                                     planned = plannedLeftovers,
                                     onPlan = { placingLeftover = it to open },
                                 )
                             }
                         }
-                        item(key = "meal_ideas") {
-                            MealIdeasCard(aiAvailable = aiAvailable, isLoading = mealIdeas.isLoading, onSuggest = { onSuggestMeals(open) })
+                        if (cards.suggest) {
+                            item(key = "meal_ideas") {
+                                MealIdeasCard(aiAvailable = aiAvailable, isLoading = mealIdeas.isLoading, onSuggest = { onSuggestMeals(open) })
+                            }
                         }
                     }
                     week.days.forEach { day ->
                         item(key = "day_${day.date}") { DayHeader(day = day, today = today) }
-                        val open = slot?.takeIf { it.date == day.date }
-                        val openIndex = open?.section?.let { sectionOrder[it.id] }
-                        var slotPlaced = open == null
+                        // This day's open meals, each before the first planned section that comes after it
+                        val waiting = placed
+                            .filter { it.slot.date == day.date }
+                            .sortedBy { cards -> cards.slot.section?.let { sectionOrder[it.id] } ?: Int.MAX_VALUE }
+                            .toMutableList()
                         day.sections.forEachIndexed { index, section ->
                             val order = section.id?.let(sectionOrder::get) ?: -1
-                            if (!slotPlaced && openIndex != null && order > openIndex) {
-                                slotItems(open!!)
-                                slotPlaced = true
+                            while (waiting.isNotEmpty()) {
+                                val before = waiting.first().slot.section?.let { sectionOrder[it.id] } ?: break
+                                if (order <= before) break
+                                slotItems(waiting.removeAt(0))
                             }
                             if (section.name != null) {
                                 item(key = "section_${day.date}_$index") {
@@ -281,7 +291,7 @@ fun PlanScreen(
                                 )
                             }
                         }
-                        if (!slotPlaced) slotItems(open!!)
+                        waiting.forEach { slotItems(it) }
                     }
                 }
                 state.error != null -> item(key = "error") { ErrorCard(message = state.error, onRetry = onRetry) }
@@ -788,5 +798,30 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
             )
             TextButton(onClick = onRetry) { Text("Retry") }
         }
+    }
+}
+
+/** What an open meal on the plan shows: leftovers to eat, the meal ideas card, or both. */
+internal data class OpenMealCards(
+    val slot: MealSlot,
+    val leftovers: List<com.basil.grocyscanner.domain.model.InventoryItem>,
+    val suggest: Boolean,
+)
+
+/**
+ * Leftovers go in the first of [openMeals] when any are still good then; meal ideas go in
+ * the next open meal, or share the first when there's no other (or no leftovers).
+ */
+internal fun placeOpenMeals(
+    openMeals: List<MealSlot>,
+    leftoversFor: (MealSlot) -> List<com.basil.grocyscanner.domain.model.InventoryItem>,
+): List<OpenMealCards> {
+    val first = openMeals.firstOrNull() ?: return emptyList()
+    val leftovers = leftoversFor(first)
+    val second = openMeals.getOrNull(1)
+    return when {
+        leftovers.isEmpty() -> listOf(OpenMealCards(first, emptyList(), suggest = true))
+        second == null -> listOf(OpenMealCards(first, leftovers, suggest = true))
+        else -> listOf(OpenMealCards(first, leftovers, suggest = false), OpenMealCards(second, emptyList(), suggest = true))
     }
 }
