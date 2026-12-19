@@ -1,6 +1,6 @@
 # Plan: pair Capture devices with Basil Server
 
-Status: proposal, nothing built. Needs a yes on the schema change (migration 9004) before work starts.
+Status: approved. Step 1 is merged; step 2 (the server) is built and tested, not yet released.
 
 ## Goal
 
@@ -110,10 +110,10 @@ CREATE TABLE basil_devices (
 );
 ```
 
-**Import from Grocy:** grocy has no devices, so there's nothing to fill. An import replaces the database, which
-empties this table and (as today) drops API keys, so devices have to pair again afterwards. Each Pi sees its key
-refused, shows "unpaired" and waits for a new code. The importer tests check that the table exists and is empty
-after an import. If the "keep an existing key" import option gets built, devices could survive an import too.
+**Import from Grocy:** grocy has no devices, so there's nothing to fill from it. An import already keeps Basil
+Server's own API keys (moved to the user with the same name), so it keeps the devices too: their rows are carried
+over with their keys' ids, and they stay paired with their settings. The import's notes say how many. Tested in
+`test_import_from_grocy`.
 
 ## 5. Capture (the Pi)
 
@@ -150,7 +150,7 @@ after an import. If the "keep an existing key" import option gets built, devices
 * Server: MQTT settings round trip with the password never returned; the test button against a fake broker; pair
   with a good code, a used code and an expired code; the rate limit; config and heartbeat only with the device's
   own key; remove revokes the key; first device gets `basil/capture` and unique prefixes after that; `device_pairing`
-  is listed; migration 9004; importer leaves the table empty.
+  is listed; migration 9004; devices stay paired through an import.
 * Contract: add pair, config and heartbeat to Capture's `CALLS`.
 * Capture: the `basilpair:` scan path (paired and unpaired), `device.json` written and read, starting from cached
   config with the server down, 401 back to unpaired, `config.yaml` winning over the server, topics built from the
