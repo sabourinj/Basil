@@ -1,0 +1,60 @@
+# Basil hub
+
+Start Basil sessions here. This repo holds no app code: it maps the suite, and `.claude/settings.json` adds the
+five sibling repos as working directories, so one session can read, change, test and ship all of them.
+Machine-specific facts (Home Assistant host, Pi hostname, device names, adb serials) go in `CLAUDE.local.md`,
+which is gitignored. Never put them in this file: the repo is public.
+
+## The repos (all siblings of this folder)
+
+| Repo | Stack | Tests | Branching and commits |
+|---|---|---|---|
+| `../basil-server` | Python 3.11+, FastAPI, SQLite on grocy's schema | `cd server && ../.venv/bin/pytest` | Straight to `main`. Every commit is a release: "Summary sentence (0.1.9)" |
+| `../basil-web` | Plain HTML/CSS/JS in `basil/www/`, no build step, nginx | None. Demo: `cd basil/www && python3 -m http.server 8766`, open `demo.html` | Straight to `main`. Every commit is a release: "0.5.6: summary" |
+| `../basil-android` | Kotlin, Compose, Ktor, kotlinx.serialization | `./gradlew testDebugUnitTest` | Feature branch, PR into `master`. Version bumped only at a release |
+| `../basil-capture` | Python on a Pi (`pi/`), ESPHome displays (`hmi/`), MQTT | `cd pi && python3 -m unittest discover -s tests` | Feature branch, PR into `main`. No versions |
+| `../basil-bulk` | ESPHome C++ (`hmi/`), Python tools (`tools/`) | `cd tools && python3 -m unittest discover -s tests` | Mostly straight to `main`. No versions |
+
+* **basil-android**: the local checkout may sit on an old branch (it was on `ktor-gemini-rest-b3` in December
+  2026). Run `git status` and confirm the base branch before starting work there. The README's "Retrofit/Moshi"
+  is out of date: the app uses Ktor.
+* **basil-bulk**: the bulk rules exist twice, in `hmi/basil_bulk.h` and `tools/basil_bulk_rules.py`. Change both
+  together.
+* **Hands off**: `basil-server/data/` (a real database and API key), any `secrets.yaml`, and the Pi's
+  `pi/config.yaml`.
+
+## The contract
+
+Every client speaks grocy's REST API under `/api`, with the key in a `GROCY-API-KEY` header. basil-server is the
+reference implementation. Grocy's own spec is `basil-server/server/basil_server/grocy.openapi.json`.
+
+* **Stay grocy-compatible.** Every client must keep working against an unmodified grocy server. This is the
+  standing rule until the user changes it. Ask before breaking it.
+* **Basil-only API** goes under its own prefix: `/api/admin/...` exists already for the server's admin page. A
+  feature that clients use goes under `/api/basil/...`. Advertise it in the `server` object that basil-server adds
+  to `/api/system/info` (grocy has no such object), and have clients hide the feature when it isn't listed.
+* **Schema changes**: before adding a table or column to basil-server, raise the data-model plan with the user.
+  Basil's migrations need numbering apart from grocy's, and the "Import from Grocy" importer
+  (`server/basil_server/services/grocy_import.py`) is where grocy userfields become real columns.
+* **Contract tests**: `contract/` checks every call each client makes against basil-server's routes. The web and
+  Android calls are read from their source, so new calls are covered automatically. Capture's and Bulk's calls
+  are listed by hand in `CALLS`: add to them when those clients change. Run them with
+  `../basil-server/.venv/bin/pytest contract` from this folder.
+
+## Building a feature across repos
+
+1. Say which repos the feature touches and why, before writing code.
+2. Server first: routes and tests in basil-server, compatible with grocy as above.
+3. Add the new calls to `contract/` and run it.
+4. Then the clients. Where a repo uses branches, give the branch the same name in every repo.
+5. Run the tests of every repo you touched, plus `contract/`.
+6. Ship with the `/deploy` skill, which knows each repo's release steps and the order.
+
+`scripts/status.sh` prints every repo's branch, uncommitted changes, unpushed commits and version. Run it at the
+start and the end of cross-repo work.
+
+## Pushing
+
+Command-line git on this Mac had no GitHub credentials in December 2026; GitHub Desktop held them. If a push fails
+with "could not read Username", the user needs to run `gh auth login` and then `gh auth setup-git`, or push from
+GitHub Desktop.

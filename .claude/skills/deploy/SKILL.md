@@ -1,0 +1,68 @@
+---
+name: deploy
+description: Ship Basil changes to every repo they touch, in dependency order (basil-server, basil-web, basil-android, basil-capture, basil-bulk). Use when the user says deploy, ship, release or push for Basil work, or at the end of a cross-repo feature.
+---
+
+# Deploy Basil
+
+Asking for this skill is the go-ahead to commit and push the changes of the work at hand. Still ask first before
+tagging an Android release, before pushing anything unrelated to that work, and before anything that runs on the
+user's devices (an OTA flash, restarting the Pi service).
+
+## 1. See what needs shipping
+
+Run `scripts/status.sh` from the hub. A repo needs shipping if it has uncommitted changes or unpushed commits that
+belong to this work. Leave everything else alone, and mention any unrelated changes you saw.
+
+## 2. Check before shipping
+
+For every repo you're about to ship, run its tests (see CLAUDE.md), then the contract tests from the hub:
+`../basil-server/.venv/bin/pytest contract`. Stop and report if anything fails.
+
+## 3. Ship in this order
+
+Server first, so a client never calls an endpoint that isn't live yet. Skip repos with nothing to ship.
+
+### basil-server (Home Assistant add-on, built on the user's Home Assistant)
+1. Pick the next version (patch for fixes and small features, minor for something large). Set it in all four
+   places: `server/config.yaml` `version:`, `server/pyproject.toml` `version`, `server/basil_server/config.py`
+   `VERSION`, and a new `## X.Y.Z` section at the top of `server/CHANGELOG.md` (user-facing bullets, same tone as
+   the sections below it).
+2. Commit as "Summary sentence (X.Y.Z)" and push `main`.
+3. The user updates it in Home Assistant: Settings › Add-ons › Basil Server › Update (or ⋮ › Check for updates
+   first). Home Assistant builds the image itself, so the push is the whole release.
+
+### basil-web (Home Assistant add-on)
+1. Bump the version in three places: `basil/config.yaml` `version:`, `basil/www/app.js` `const VERSION`, and a new
+   `## X.Y.Z` section at the top of `basil/CHANGELOG.md`.
+2. Commit as "X.Y.Z: summary" and push `main`.
+3. The user updates the Basil add-on in Home Assistant, as for the server.
+
+### basil-android
+1. Work on a feature branch. Push it and open a PR into `master`. Merge only when the user says so.
+2. For the user to try it: `./gradlew assembleDebug`. If `adb devices` lists a device, install the debug APK from
+   `app/build/outputs/apk/debug/` with `adb install -r`. The debug build installs as `com.basil.grocyscanner.dev`,
+   next to the release app.
+3. A release is the user's call: bump `app-version-name` in `gradle/libs.versions.toml` (`versionCode` is set
+   from the build time on its own), merge, and tag `vX.Y.Z`. The user builds the signed APK in Android Studio;
+   the keystore is not in the repo.
+
+### basil-capture
+1. Feature branch, PR into `main`, merged when the user says so.
+2. Pi service (`pi/`): once merged, update from the Pi's web admin (port 8088, "update"), or over ssh:
+   `cd ~/basil-capture && git pull && sudo systemctl restart basil-capture basil-capture-web`.
+3. Display firmware (`hmi/`): `esphome -s device indicator run hmi/basil-hmi.yaml` (or `-s device reterminal`),
+   OTA after the first USB flash. Or the user clicks Install in the ESPHome dashboard.
+
+### basil-bulk
+1. Commit and push `main`. If you changed the bulk rules, check that `hmi/basil_bulk.h` and
+   `tools/basil_bulk_rules.py` still agree.
+2. ESPHome Builder pulls `hmi/basil-bulk.yaml` from GitHub when it builds, so the user clicks Install on the panel
+   in the ESPHome dashboard. From the command line:
+   `cd hmi && esphome -s device reterminal run basil-bulk.yaml`.
+
+## 4. Report
+
+Finish with a short table: repo, new version (or branch/PR), pushed or not, and what the user still has to do
+(update an add-on, install firmware, merge a PR, sign an APK). Machine-specific details (hosts, device names) are
+in `CLAUDE.local.md` if it exists.

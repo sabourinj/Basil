@@ -1,0 +1,7 @@
+# Machine-specific notes and settings (hostnames, devices, local paths)
+CLAUDE.local.md
+.claude/settings.local.json
+
+__pycache__/
+.pytest_cache/
+.DS_Store

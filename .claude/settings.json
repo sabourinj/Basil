@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "additionalDirectories": [
+      "../basil-android",
+      "../basil-web",
+      "../basil-server",
+      "../basil-capture",
+      "../basil-bulk"
+    ]
+  }
+}
