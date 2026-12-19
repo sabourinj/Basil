@@ -1,8 +1,10 @@
-"""basil-capture (pi/basil_capture/grocy_client.py): scan to consume, undo, open, label, shopping list."""
+"""basil-capture (pi/basil_capture/grocy_client.py): scan to consume, undo, open, label, shopping list.
+And pairing with Basil Server (pi/basil_capture/pairing.py)."""
 
 import httpx
 
-from conftest import check_calls
+from basil_server.services import devices
+from conftest import Api, check_calls
 
 CALLS = [
 	('GET', '/stock/products/by-barcode/4006381333931'),
@@ -11,6 +13,10 @@ CALLS = [
 	('POST', '/stock/transactions/abc/undo'),
 	('GET', '/stock/products/1/printlabel'),
 	('POST', '/stock/shoppinglist/add-product'),
+	# pairing.py
+	('POST', '/basil/devices/pair'),
+	('GET', '/basil/devices/me/config'),
+	('POST', '/basil/devices/me/heartbeat'),
 ]
 
 
@@ -54,3 +60,28 @@ def test_errors_carry_error_message(api, product):
 	err = api.post(f"/stock/products/by-barcode/{product['barcode']}/consume", {'amount': 5}, expect=400)
 	assert err['error_message']
 	assert api.get('/stock/products/by-barcode/0000', expect=400)['error_message']
+
+
+def test_pairing(api):
+	# What the admin page's Add a Capture makes
+	code = devices.new_code(1)['code']
+	# The scanner types lowercase; pairing sends no key
+	res = api.client.post('/api/basil/devices/pair', json={'code': code.lower(), 'hostname': 'pantry-pi',
+		'hardware_id': 'b8:27:eb:00:00:01', 'version': 'abc1234'})
+	assert res.status_code == 200, res.text
+	paired = res.json()
+	# pairing.pair reads api_key and device.id; effective_config reads settings and mqtt
+	assert paired['api_key'] and paired['device']['id'] and paired['device']['name'] == 'pantry-pi'
+	assert {'consume_amount', 'spoil_on_consume', 'shopping_list_id', 'shopping_list_amount',
+		'consume_timeout_sec', 'result_display_sec', 'beeps'} <= set(paired['settings'])
+	assert paired['mqtt'] is None  # no broker set on the server
+	assert paired['config_version'] == 1
+
+	device = Api(api.client, paired['api_key'])
+	assert device.get('/basil/devices/me/config')['device']['id'] == paired['device']['id']
+	assert device.post('/basil/devices/me/heartbeat', {'version': 'abc1234', 'queue_depth': 0})['config_version'] == 1
+	# The device's key works on the grocy calls above
+	assert device.get('/system/info')['server']['name'] == 'basil-server'
+	# A wrong code and a key that's no device's: what pairing.py reads as PairError and Unpaired
+	assert api.client.post('/api/basil/devices/pair', json={'code': code}).status_code == 403
+	api.get('/basil/devices/me/config', expect=404)
