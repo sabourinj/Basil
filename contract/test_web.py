@@ -74,3 +74,15 @@ def test_connect_a_phone(api):
 	key = api.post('/admin/api-keys', {'description': 'Phone'})
 	assert key['api_key'] and key['id']
 	assert 'public_url' in api.get('/admin/me')
+
+
+def test_module_access(api):
+	# Both apps read the caller's level for each module (None, View, Edit, Manage) to hide a module
+	# or make it read-only, when the server lists "module_access"
+	assert 'module_access' in api.get('/system/info')['server']['features']
+	api.post('/users', {'username': 'kim', 'password': 'kimkimkim'}, expect=204)
+	kim = next(u['id'] for u in api.get('/users') if u['username'] == 'kim')
+	api.put(f'/admin/users/{kim}/modules', {'modules': {'chores': 'none', 'stock': 'view'}}, expect=200)
+	mine = api.get('/basil/me/modules', headers={'BASIL-ACT-AS': str(kim)})
+	assert mine['chores'] == 'none' and mine['stock'] == 'view' and mine['recipes'] == 'edit'
+	assert api.get('/basil/me/modules')['stock'] == 'manage'
