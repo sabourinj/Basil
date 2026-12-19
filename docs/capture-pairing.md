@@ -1,6 +1,6 @@
 # Plan: pair Capture devices with Basil Server
 
-Status: approved. Step 1 is merged; step 2 (the server) is built and tested, not yet released.
+Status: built. The server shipped in 0.2.0; Capture is PR #31 (branch `device-pairing`), not merged yet.
 
 ## Goal
 
