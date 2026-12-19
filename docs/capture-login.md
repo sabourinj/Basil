@@ -1,6 +1,14 @@
 # Plan: sign in to a Capture's page with Basil Server
 
-Status: proposed, not approved.
+Status: **superseded.** You chose a simpler version, built in Capture PR #32:
+* **Sign-in on the Pi**: a paired Pi's sign-in screen takes a Basil Server username and password itself. It
+  checks them with `POST /api/admin/login` and `GET /api/admin/me` (admins only), closes that server session at
+  once, and keeps its own session for 12 hours.
+* **No server change**, so it works with 0.2.0 and later.
+* **The trade-off**: the password reaches the Pi, over the LAN's plain HTTP, as the token always has.
+* **The token** is offered only when the server can't be reached.
+
+The hand-off design below is kept for reference, in case the password should stop reaching the Pi.
 
 ## Goal
 
