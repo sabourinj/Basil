@@ -1,5 +1,7 @@
 """basil-capture (pi/basil_capture/grocy_client.py): scan to consume, undo, open, label, shopping list."""
 
+import httpx
+
 from conftest import check_calls
 
 CALLS = [
@@ -34,10 +36,15 @@ def test_scan_consume_and_undo(api, product):
 	assert float(api.get(f'/stock/products/by-barcode/{bc}')['stock_amount']) == 3
 
 
-def test_open_label_and_shopping_list(api, product):
+def test_open_label_and_shopping_list(api, product, config):
 	pid = product['id']
 	api.post(f'/stock/products/{pid}/add', {'amount': 2})
 	assert api.post(f'/stock/products/{pid}/open', {'amount': 1})
+	# No printer set up: a 400 with error_message, which the display shows as "No label printer"
+	assert api.get(f'/stock/products/{pid}/printlabel', expect=400)['error_message']
+	# With one, a 200
+	config.label_http_client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, text='OK')))
+	config.settings['LABEL_PRINTER_WEBHOOK'] = 'http://printer.test:8000/print'
 	api.get(f'/stock/products/{pid}/printlabel')
 	api.post('/stock/shoppinglist/add-product', {'product_id': pid, 'list_id': 1, 'product_amount': 1}, expect=204)
 
