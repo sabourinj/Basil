@@ -27,19 +27,32 @@ Shell scripts like `scripts/status.sh` run in Git Bash on Windows.
 * **Hands off**: `basil-server/data/` (a real database and API key), any `secrets.yaml`, and the Pi's
   `pi/config.yaml`.
 
+## Direction: separating from grocy
+
+Basil started as grocy clients and is becoming its own system (decided December 2026). Factor this into every
+design:
+
+* **basil-server may drift from grocy.** New tables and columns, and new or changed endpoints, are allowed.
+  Grocy's schema and API are where it started, not a limit. Prefer a clean Basil design to squeezing a feature into
+  grocy's shapes (userfields, `user_settings`, `permission_hierarchy` rows and the like).
+* **"Import from Grocy" is permanent.** It is grocy users' upgrade path (`server/basil_server/services/grocy_import.py`).
+  Every schema change must say how imported grocy data fills it, and come with importer tests.
+* **Clients still work against an unmodified grocy server, for now.** That is a transition, not a goal: a feature
+  may be basil-server-only, as long as clients hide it on grocy. Ask before dropping grocy support from a client.
+
 ## The contract
 
-Every client speaks grocy's REST API under `/api`, with the key in a `GROCY-API-KEY` header. basil-server is the
-reference implementation. Grocy's own spec is `basil-server/server/basil_server/grocy.openapi.json`.
+Clients speak grocy's REST API under `/api`, with the key in a `GROCY-API-KEY` header, plus basil-server's own
+API. basil-server is the reference implementation. Grocy's own spec is
+`basil-server/server/basil_server/grocy.openapi.json`.
 
-* **Stay grocy-compatible.** Every client must keep working against an unmodified grocy server. This is the
-  standing rule until the user changes it. Ask before breaking it.
 * **Basil-only API** goes under its own prefix: `/api/admin/...` exists already for the server's admin page. A
   feature that clients use goes under `/api/basil/...`. Advertise it in the `server` object that basil-server adds
   to `/api/system/info` (grocy has no such object), and have clients hide the feature when it isn't listed.
-* **Schema changes**: before adding a table or column to basil-server, raise the data-model plan with the user.
-  Basil's migrations need numbering apart from grocy's, and the "Import from Grocy" importer
-  (`server/basil_server/services/grocy_import.py`) is where grocy userfields become real columns.
+* **Changing a grocy endpoint** in basil-server: clients must still handle grocy's version while they support
+  grocy servers.
+* **Schema changes**: before adding a table or column to basil-server, raise the data-model plan with the user,
+  including how the importer fills it. Basil's migrations are numbered from 9001, apart from grocy's.
 * **Contract tests**: `contract/` checks every call each client makes against basil-server's routes. The web and
   Android calls are read from their source, so new calls are covered automatically. Capture's and Bulk's calls
   are listed by hand in `CALLS`: add to them when those clients change. Run them with
@@ -48,7 +61,7 @@ reference implementation. Grocy's own spec is `basil-server/server/basil_server/
 ## Building a feature across repos
 
 1. Say which repos the feature touches and why, before writing code.
-2. Server first: routes and tests in basil-server, compatible with grocy as above.
+2. Server first: routes and tests in basil-server, plus importer changes and tests if the schema changes.
 3. Add the new calls to `contract/` and run it.
 4. Then the clients. Where a repo uses branches, give the branch the same name in every repo.
 5. Run the tests of every repo you touched, plus `contract/`.
