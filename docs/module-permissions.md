@@ -1,6 +1,6 @@
 # Plan: per-user module permissions
 
-Status: proposed, not approved. Changes the schema (migration 9005).
+Status: proposed, not approved. Changes the schema (migration 9006).
 
 ## Goal
 
@@ -37,7 +37,7 @@ Repos:
 After this work, a module shows for a user only when **the server flag is on _and_ the user's level isn't
 None**.
 
-## Data model: migration 9005
+## Data model: migration 9006
 
 ```sql
 CREATE TABLE basil_module_access (

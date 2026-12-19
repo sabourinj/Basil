@@ -56,3 +56,21 @@ def test_connect_screen(api):
 	assert api.get('/system/info')['grocy_version']
 	assert api.get('/system/config')
 	assert api.get('/user')
+
+
+def test_act_as(api):
+	# More > Account: an admin acts as another user with the BASIL-ACT-AS header, and
+	# /admin/me says who is behind it
+	assert 'act_as' in api.get('/system/info')['server']['features']
+	api.post('/users', {'username': 'sam', 'password': 'samsamsam'}, expect=204)
+	sam = next(u['id'] for u in api.get('/users') if u['username'] == 'sam')
+	me = api.get('/admin/me', headers={'BASIL-ACT-AS': str(sam)})
+	assert me['user']['username'] == 'sam'
+	assert me['acting_by']['username'] == 'admin'
+
+
+def test_connect_a_phone(api):
+	# More > Account: any user makes an API key for their own phone, shown as a QR code
+	key = api.post('/admin/api-keys', {'description': 'Phone'})
+	assert key['api_key'] and key['id']
+	assert 'public_url' in api.get('/admin/me')
