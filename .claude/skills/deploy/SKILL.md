@@ -41,7 +41,7 @@ Server first, so a client never calls an endpoint that isn't live yet. Skip repo
 3. The user updates the Basil add-on in Home Assistant, as for the server.
 
 ### basil-android
-1. Work on a feature branch. Push it and open a PR into `master`. Merge only when the user says so.
+1. Work on a feature branch. Push it and open a PR into `main`. Merge only when the user says so.
 2. For the user to try it: `./gradlew assembleDebug`. If `adb devices` lists a device, install the debug APK from
    `app/build/outputs/apk/debug/` with `adb install -r`. The debug build installs as `com.basil.grocyscanner.dev`,
    next to the release app.

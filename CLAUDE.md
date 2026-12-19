@@ -15,13 +15,13 @@ Shell scripts like `scripts/status.sh` run in Git Bash on Windows.
 |---|---|---|---|
 | `../basil-server` | Python 3.11+ (uv uses 3.12, like the Docker image), FastAPI, SQLite on grocy's schema | `cd server && uv run pytest` | Straight to `main`. Every commit is a release: "Summary sentence (0.1.9)" |
 | `../basil-web` | Plain HTML/CSS/JS in `basil/www/`, no build step, nginx | None. Demo: `cd basil/www && uv run --no-project python -m http.server 8766`, open `demo.html` | Straight to `main`. Every commit is a release: "0.5.6: summary" |
-| `../basil-android` | Kotlin, Compose, Ktor, kotlinx.serialization | `./gradlew testDebugUnitTest` | Feature branch, PR into `master`. Version bumped only at a release |
+| `../basil-android` | Kotlin, Compose, Ktor, kotlinx.serialization | `./gradlew testDebugUnitTest` | Feature branch, PR into `main`. Version bumped only at a release |
 | `../basil-capture` | Python on a Pi (`pi/`), ESPHome displays (`hmi/`), MQTT | `cd pi && uv run --no-project --with "paho-mqtt>=1.6,<2.0" --with PyYAML --with requests --with pyserial python -m unittest discover -s tests` (not `--with-requirements`: `evdev` only builds on Linux) | Feature branch, PR into `main`. No versions |
 | `../basil-bulk` | ESPHome C++ (`hmi/`), Python tools (`tools/`) | `cd tools && uv run --no-project python -m unittest discover -s tests` | Mostly straight to `main`. No versions |
 
-* **basil-android**: the local checkout may sit on an old branch (it was on `ktor-gemini-rest-b3` in December
-  2026). Run `git status` and confirm the base branch before starting work there. The README's "Retrofit/Moshi"
-  is out of date: the app uses Ktor.
+* **basil-android**: its base branch is `main`, renamed from `master` in December 2026. A checkout made before then
+  still has `master`: run `git status` and confirm the base branch before starting work there. The README's
+  "Retrofit/Moshi" is out of date: the app uses Ktor.
 * **basil-bulk**: the bulk rules exist twice, in `hmi/basil_bulk.h` and `tools/basil_bulk_rules.py`. Change both
   together.
 * **Hands off**: `basil-server/data/` (a real database and API key), any `secrets.yaml`, and the Pi's
