@@ -53,7 +53,7 @@ Server first, so a client never calls an endpoint that isn't live yet. Skip repo
 1. Feature branch, PR into `main`, merged when the user says so.
 2. Pi service (`pi/`): once merged, update from the Pi's web admin (port 8088, "update"), or over ssh:
    `cd ~/basil-capture && git pull && sudo systemctl restart basil-capture basil-capture-web`.
-3. Display firmware (`hmi/`): `esphome -s device indicator run hmi/basil-hmi.yaml` (or `-s device reterminal`),
+3. Display firmware (`hmi/`, the SenseCAP Indicator): `esphome run hmi/basil-hmi.yaml`,
    OTA after the first USB flash. Or the user clicks Install in the ESPHome dashboard.
 
 ### basil-bulk
