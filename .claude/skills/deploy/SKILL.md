@@ -30,7 +30,9 @@ Server first, so a client never calls an endpoint that isn't live yet. Skip repo
    the sections below it). Then run `uv lock` in `server/`, so `uv.lock` records the new version too.
 2. Commit as "Summary sentence (X.Y.Z)" and push `main`.
 3. The user updates it in Home Assistant: Settings › Add-ons › Basil Server › Update (or ⋮ › Check for updates
-   first). Home Assistant builds the image itself, so the push is the whole release.
+   first). Home Assistant builds the image itself, so the push is the whole release. Updating through Home
+   Assistant's API instead (`update.install` on the add-on's update entity): pass `"backup": false`. The user
+   doesn't want add-on backups before these updates; skipping them saves time.
 
 ### basil-web (Home Assistant add-on)
 1. Bump the version in three places: `basil/config.yaml` `version:`, `basil/www/app.js` `const VERSION`, and a new

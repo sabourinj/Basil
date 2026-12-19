@@ -1,4 +1,10 @@
-# Basil 🌿
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/header-dark.svg">
+    <img src="docs/header.svg" alt="Basil" height="64">
+  </picture>
+</h1>
+
 ### *Scan things in and out, see what's in the cupboard, plan meals and shop.*
 
 Basil is a family of small apps for keeping a home pantry honest. This repository is the hub: it maps how the
@@ -52,4 +58,4 @@ done
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).
