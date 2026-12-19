@@ -86,3 +86,14 @@ def test_module_access(api):
 	mine = api.get('/basil/me/modules', headers={'BASIL-ACT-AS': str(kim)})
 	assert mine['chores'] == 'none' and mine['stock'] == 'view' and mine['recipes'] == 'edit'
 	assert api.get('/basil/me/modules')['stock'] == 'manage'
+
+
+def test_user_options(api):
+	# Both apps read what an admin set for the user: Scan only (the device can't turn it off) and
+	# whether AI is allowed at all, when the server lists "user_options"
+	assert 'user_options' in api.get('/system/info')['server']['features']
+	api.post('/users', {'username': 'lee', 'password': 'leeleelee'}, expect=204)
+	lee = next(u['id'] for u in api.get('/users') if u['username'] == 'lee')
+	api.put(f'/admin/users/{lee}/modules', {'scan_only': True}, expect=200)
+	api.put(f'/admin/users/{lee}/ai', {'allowed': False})
+	assert api.get('/basil/me', headers={'BASIL-ACT-AS': str(lee)}) == {'scan_only': True, 'ai_allowed': False}
