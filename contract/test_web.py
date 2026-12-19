@@ -20,6 +20,9 @@ EXTRA = [
 	('GET', '/files/recipepictures/eA=='),
 	('GET', '/files/userfiles/eA=='),
 	('POST', '/admin/login'),
+	# ai.js: Gemini through the server, when it lists the "gemini" feature
+	('GET', '/basil/gemini/v1beta/models'),
+	('POST', '/basil/gemini/v1beta/models/gemini-flash-latest:generateContent'),
 ]
 
 

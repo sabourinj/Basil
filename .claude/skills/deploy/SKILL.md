@@ -27,7 +27,7 @@ Server first, so a client never calls an endpoint that isn't live yet. Skip repo
 1. Pick the next version (patch for fixes and small features, minor for something large). Set it in all four
    places: `server/config.yaml` `version:`, `server/pyproject.toml` `version`, `server/basil_server/config.py`
    `VERSION`, and a new `## X.Y.Z` section at the top of `server/CHANGELOG.md` (user-facing bullets, same tone as
-   the sections below it).
+   the sections below it). Then run `uv lock` in `server/`, so `uv.lock` records the new version too.
 2. Commit as "Summary sentence (X.Y.Z)" and push `main`.
 3. The user updates it in Home Assistant: Settings › Add-ons › Basil Server › Update (or ⋮ › Check for updates
    first). Home Assistant builds the image itself, so the push is the whole release.

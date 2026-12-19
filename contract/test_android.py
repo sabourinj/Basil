@@ -31,8 +31,20 @@ def test_the_scan_finds_the_calls():
 	assert len(android_calls()) > 30, 'the scan found too few calls: has GrocyApi.kt changed how it calls the API?'
 
 
+# GeminiClient.kt, not GrocyApi.kt: Gemini through the server, when it lists the "gemini" feature
+GEMINI = [
+	('GET', '/basil/gemini/v1beta/models'),
+	('POST', '/basil/gemini/v1beta/models/gemini-flash-latest:generateContent'),
+]
+
+
 def test_every_call_is_served(app):
-	check_calls(app, android_calls())
+	check_calls(app, android_calls() + GEMINI)
+
+
+def test_server_lists_its_features(api):
+	# Both apps read server.features to decide whether to offer the server's Gemini
+	assert api.get('/system/info')['server']['features'] == []
 
 
 def test_scan_a_barcode(api, product):
