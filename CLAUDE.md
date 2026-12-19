@@ -5,15 +5,19 @@ five sibling repos as working directories, so one session can read, change, test
 Machine-specific facts (Home Assistant host, Pi hostname, device names, adb serials) go in `CLAUDE.local.md`,
 which is gitignored. Never put them in this file: the repo is public.
 
+The user works on both a Mac and a Windows PC, so commands here must read the same on both. Python always runs
+through [uv](https://docs.astral.sh/uv/) (`uv run ...`), never `python3`, `.venv/bin/...` or `.venv\Scripts\...`.
+Shell scripts like `scripts/status.sh` run in Git Bash on Windows.
+
 ## The repos (all siblings of this folder)
 
 | Repo | Stack | Tests | Branching and commits |
 |---|---|---|---|
-| `../basil-server` | Python 3.11+, FastAPI, SQLite on grocy's schema | `cd server && ../.venv/bin/pytest` | Straight to `main`. Every commit is a release: "Summary sentence (0.1.9)" |
-| `../basil-web` | Plain HTML/CSS/JS in `basil/www/`, no build step, nginx | None. Demo: `cd basil/www && python3 -m http.server 8766`, open `demo.html` | Straight to `main`. Every commit is a release: "0.5.6: summary" |
+| `../basil-server` | Python 3.11+ (uv uses 3.12, like the Docker image), FastAPI, SQLite on grocy's schema | `cd server && uv run pytest` | Straight to `main`. Every commit is a release: "Summary sentence (0.1.9)" |
+| `../basil-web` | Plain HTML/CSS/JS in `basil/www/`, no build step, nginx | None. Demo: `cd basil/www && uv run --no-project python -m http.server 8766`, open `demo.html` | Straight to `main`. Every commit is a release: "0.5.6: summary" |
 | `../basil-android` | Kotlin, Compose, Ktor, kotlinx.serialization | `./gradlew testDebugUnitTest` | Feature branch, PR into `master`. Version bumped only at a release |
-| `../basil-capture` | Python on a Pi (`pi/`), ESPHome displays (`hmi/`), MQTT | `cd pi && python3 -m unittest discover -s tests` | Feature branch, PR into `main`. No versions |
-| `../basil-bulk` | ESPHome C++ (`hmi/`), Python tools (`tools/`) | `cd tools && python3 -m unittest discover -s tests` | Mostly straight to `main`. No versions |
+| `../basil-capture` | Python on a Pi (`pi/`), ESPHome displays (`hmi/`), MQTT | `cd pi && uv run --no-project --with "paho-mqtt>=1.6,<2.0" --with PyYAML --with requests --with pyserial python -m unittest discover -s tests` (not `--with-requirements`: `evdev` only builds on Linux) | Feature branch, PR into `main`. No versions |
+| `../basil-bulk` | ESPHome C++ (`hmi/`), Python tools (`tools/`) | `cd tools && uv run --no-project python -m unittest discover -s tests` | Mostly straight to `main`. No versions |
 
 * **basil-android**: the local checkout may sit on an old branch (it was on `ktor-gemini-rest-b3` in December
   2026). Run `git status` and confirm the base branch before starting work there. The README's "Retrofit/Moshi"
@@ -39,7 +43,7 @@ reference implementation. Grocy's own spec is `basil-server/server/basil_server/
 * **Contract tests**: `contract/` checks every call each client makes against basil-server's routes. The web and
   Android calls are read from their source, so new calls are covered automatically. Capture's and Bulk's calls
   are listed by hand in `CALLS`: add to them when those clients change. Run them with
-  `../basil-server/.venv/bin/pytest contract` from this folder.
+  `uv run --project ../basil-server/server pytest contract` from this folder.
 
 ## Building a feature across repos
 
@@ -55,6 +59,6 @@ start and the end of cross-repo work.
 
 ## Pushing
 
-Command-line git on this Mac had no GitHub credentials in December 2026; GitHub Desktop held them. If a push fails
-with "could not read Username", the user needs to run `gh auth login` and then `gh auth setup-git`, or push from
-GitHub Desktop.
+Command-line git may have no GitHub credentials on a machine where GitHub Desktop holds them (`CLAUDE.local.md`
+says which). If a push fails with "could not read Username", the user needs to run `gh auth login` and then
+`gh auth setup-git`, or push from GitHub Desktop.

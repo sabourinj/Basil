@@ -20,7 +20,7 @@ def normalize(path: str) -> str:
 
 
 def android_calls():
-	src = next(ANDROID.glob('app/src/main/**/data/remote/GrocyApi.kt')).read_text()
+	src = next(ANDROID.glob('app/src/main/**/data/remote/GrocyApi.kt')).read_text(encoding='utf-8')
 	calls = {('GET', normalize(p)) for p in GET_CALL.findall(src)}
 	calls |= {(m.upper(), normalize(p)) for m, p in SEND_CALL.findall(src)}
 	return sorted(calls)

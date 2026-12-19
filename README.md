@@ -39,11 +39,12 @@ done
 ```
 
 * `scripts/status.sh` shows every repo's branch, uncommitted changes, unpushed commits and version.
-* `contract/` holds contract tests: the API calls each app makes, run against basil-server. They need
-  basil-server's virtualenv:
+* `contract/` holds contract tests: the API calls each app makes, run against basil-server. They run in
+  basil-server's environment through [uv](https://docs.astral.sh/uv/), with the same command on macOS, Windows
+  and Linux:
 
   ```bash
-  ../basil-server/.venv/bin/pytest contract
+  uv run --project ../basil-server/server pytest contract
   ```
 
 * `CLAUDE.md` and `.claude/` set up [Claude Code](https://claude.com/claude-code) to work across all the repos

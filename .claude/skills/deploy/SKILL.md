@@ -17,7 +17,7 @@ belong to this work. Leave everything else alone, and mention any unrelated chan
 ## 2. Check before shipping
 
 For every repo you're about to ship, run its tests (see CLAUDE.md), then the contract tests from the hub:
-`../basil-server/.venv/bin/pytest contract`. Stop and report if anything fails.
+`uv run --project ../basil-server/server pytest contract`. Stop and report if anything fails.
 
 ## 3. Ship in this order
 

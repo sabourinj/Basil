@@ -33,7 +33,7 @@ def web_calls():
 	for js in WWW.glob('*.js'):
 		if js.name in ('mock.js', 'config.js'):
 			continue  # the demo's fake server, and settings
-		src = js.read_text()
+		src = js.read_text(encoding='utf-8')
 		calls |= {(HELPERS[m], normalize(p)) for m, p in HELPER_CALL.findall(src)}
 		calls |= {(m, normalize(p)) for m, p in RAW_CALL.findall(src)}
 	return sorted(calls)
