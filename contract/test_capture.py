@@ -13,6 +13,11 @@ CALLS = [
 	('POST', '/stock/transactions/abc/undo'),
 	('GET', '/stock/products/1/printlabel'),
 	('POST', '/stock/shoppinglist/add-product'),
+	# A consume that finishes a leftover deletes the product: the flag is the product's own column on Basil
+	# Server, a userfield on grocy
+	('GET', '/objects/products/1'),
+	('GET', '/userfields/products/1'),
+	('DELETE', '/objects/products/1'),
 	# pairing.py
 	('POST', '/basil/devices/pair'),
 	('GET', '/basil/devices/me/config'),
@@ -53,6 +58,16 @@ def test_open_label_and_shopping_list(api, product, config):
 	config.settings['LABEL_PRINTER_WEBHOOK'] = 'http://printer.test:8000/print'
 	api.get(f'/stock/products/{pid}/printlabel')
 	api.post('/stock/shoppinglist/add-product', {'product_id': pid, 'list_id': 1, 'product_amount': 1}, expect=204)
+
+
+def test_finished_leftover_is_deleted(api, product):
+	qu = product['qu_id']
+	pid = api.post('/objects/products', {'name': 'Chili', 'location_id': product['location_id'], 'qu_id_purchase': qu,
+		'qu_id_stock': qu, 'qu_id_consume': qu, 'qu_id_price': qu, 'leftover': 1})['created_object_id']
+	# Reads the leftover column from the product, then deletes it
+	assert api.get(f'/objects/products/{pid}')['leftover'] == 1
+	api.call('DELETE', f'/objects/products/{pid}', expect=204)
+	api.get(f'/objects/products/{pid}', expect=404)
 
 
 def test_errors_carry_error_message(api, product):
