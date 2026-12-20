@@ -45,7 +45,7 @@ def test_every_call_is_served(app):
 def test_server_lists_its_features(api):
 	# Both apps read server.features to decide what to offer: the server's Gemini (no key here), its
 	# barcode lookup (on unless an admin turns it off), and the product columns grocy hasn't got
-	assert api.get('/system/info')['server']['features'] == ['barcode_lookup', 'product_brand', 'product_flags', 'product_fields', 'key_names', 'device_pairing', 'act_as', 'module_access', 'user_options']
+	assert api.get('/system/info')['server']['features'] == ['barcode_lookup', 'product_brand', 'product_flags', 'product_fields', 'key_names', 'nav_order', 'device_pairing', 'act_as', 'module_access', 'user_options']
 
 
 def test_scan_a_barcode(api, product):
