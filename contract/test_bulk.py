@@ -60,17 +60,19 @@ def test_pairing(api, product):
 	assert res.status_code == 200, res.text
 	paired = res.json()
 	# The panel reads api_key, device.kind (an older server ignores kind and says capture),
-	# settings.bulk_field and settings.shopping_list_id, and config_version
+	# settings.shopping_list_id and config_version (which products: their bulk column, migration 9009)
 	assert paired['api_key'] and paired['device']['kind'] == 'bulk'
-	assert paired['settings'] == {'bulk_field': 'bulk', 'shopping_list_id': 1}
+	assert paired['settings'] == {'shopping_list_id': 1}
 	assert paired['mqtt'] is None and paired['config_version'] == 1
 
 	panel = Api(api.client, paired['api_key'])
 	assert panel.post('/basil/devices/me/heartbeat', {'version': 'Dec 19 2026, 10:00:00', 'uptime_sec': 60,
 		'item_count': 0, 'sync_age_sec': -1, 'last_result': ''})['config_version'] == 1
-	assert panel.get('/basil/devices/me/config')['settings']['bulk_field'] == 'bulk'
+	assert panel.get('/basil/devices/me/config')['settings'] == {'shopping_list_id': 1}
 	# The key works on the grocy calls above
 	assert any(r['id'] == product['id'] for r in panel.get('/objects/products', params={'limit': 20, 'offset': 0}))
+	# ...and each product carries the bulk column the panel filters on
+	assert all('bulk' in r for r in panel.get('/objects/products', params={'limit': 20, 'offset': 0}))
 	# A used code: the panel shows the server's error_message
 	res = api.client.post('/api/basil/devices/pair', json={'code': code, 'kind': 'bulk'})
 	assert res.status_code == 403 and res.json()['error_message']
