@@ -47,10 +47,12 @@ a { color: var(--link); }
 /* The bar along the top of every page */
 .bar { background: var(--plum-deep); color: #fbf6f9; }
 .bar .in { max-width: 1080px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
-.brand { display: flex; align-items: center; gap: 10px; color: #fbf6f9; text-decoration: none; }
-.brand b { font: 700 28px/1 var(--wordmark); letter-spacing: -.5px; }
-.brand img { height: 30px; }
-.brand span { font: 300 22px/1 var(--wordmark); color: #dcc9d5; }
+/* Basil's wordmark as Basil Web and the READMEs' headers draw it: the name in Roboto bold, the sprig 0.82 of the
+   name's size after it, and a module's name in Roboto light (basil-web basil.css .brand, docs/header.svg) */
+.brand { --logo-h: 28px; display: flex; align-items: center; gap: 8px; color: #fbf6f9; text-decoration: none; }
+.brand b { font: 700 calc(var(--logo-h) / .82)/1 var(--wordmark); letter-spacing: 0; }
+.brand img { height: var(--logo-h); aspect-ratio: 804 / 615; }
+.brand span { margin-left: 1px; font: 300 calc(var(--logo-h) / .82)/1 var(--wordmark); color: rgba(251, 246, 249, .72); }
 .bar nav { margin-left: auto; display: flex; gap: 20px; font-weight: 600; font-size: 15px; }
 .bar nav a { color: #dcc9d5; text-decoration: none; }
 .bar nav a:hover, .bar nav a.on { color: #a5d6a7; }
