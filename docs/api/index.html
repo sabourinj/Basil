@@ -5,20 +5,56 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Basil Server API</title>
 	<meta name="description" content="Basil Server's REST API: grocy's API plus Basil's own, as OpenAPI 3.1.">
+	<meta name="theme-color" content="#422939">
+	<link rel="icon" href="../assets/favicon.png">
 	<link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css">
+	<link rel="stylesheet" href="../assets/site.css">
 	<style>
-		body { margin: 0; background: #fafafa; }
-		.top { padding: 16px 24px; background: #2f5d34; color: #fff; font: 15px/1.4 system-ui, sans-serif; }
-		.top a { color: #d8f0c8; }
-		.top b { font-size: 18px; margin-right: 12px; }
+		/* Swagger UI draws on white, so this page keeps Basil's light palette whatever the system's theme */
+		body { background: #f7f1f4; color: #2b1724; }
+		/* line everything up with the bar: 1080px wide, 24px in from each side */
+		.intro { max-width: 1080px; margin: 0 auto; padding: 28px 24px 0; }
+		.swagger-ui .wrapper { max-width: 1080px; padding: 0 24px; }
+		.swagger-ui .scheme-container .wrapper { padding: 0 20px; }
+		.swagger-ui main { max-width: none; margin: 0; padding: 0; } /* not site.css's page main */
+		.intro p { margin: 0; color: #6e5a67; max-width: 60em; }
+		.intro a { color: #5d3a50; }
+		.swagger-ui, .swagger-ui .info .title, .swagger-ui .opblock-tag, .swagger-ui .opblock .opblock-summary-description,
+		.swagger-ui .btn, .swagger-ui select, .swagger-ui input, .swagger-ui .markdown p, .swagger-ui .info li,
+		.swagger-ui .info p, .swagger-ui .info table, .swagger-ui label, .swagger-ui .model-title, .swagger-ui table thead tr th,
+		.swagger-ui .response-col_status, .swagger-ui .parameter__name, .swagger-ui .tab li, .swagger-ui section.models h4 {
+			font-family: var(--font);
+		}
+		.swagger-ui .info { margin: 24px 0; }
+		.swagger-ui .info .title { color: #422939; font-weight: 800; }
+		.swagger-ui .info .title small { background: #5d3a50; }
+		.swagger-ui .info .title small.version-stamp { background: #2e7d32; }
+		.swagger-ui .info a, .swagger-ui a.nostyle { color: #5d3a50; }
+		.swagger-ui .scheme-container { background: #fff; box-shadow: 0 10px 30px rgba(93, 58, 80, .12); border-radius: 16px; max-width: 1032px; margin: 0 auto 24px; }
+		@media (max-width: 1080px) { .swagger-ui .scheme-container { margin: 0 24px 24px; } }
+		@media (max-width: 760px) { .intro { padding: 20px 16px 0; } .swagger-ui .wrapper { padding: 0 16px; } .swagger-ui .scheme-container { margin: 0 16px 16px; } }
+		.swagger-ui .btn.authorize { color: #2e7d32; border-color: #2e7d32; border-radius: 999px; }
+		.swagger-ui .btn.authorize svg { fill: #2e7d32; }
+		.swagger-ui .btn.execute { background: #2e7d32; border-color: #2e7d32; border-radius: 999px; }
+		.swagger-ui .opblock-tag { color: #2b1724; border-bottom-color: #e6d8e1; }
+		.swagger-ui .opblock { border-radius: 12px; }
+		.swagger-ui section.models { border-color: #e6d8e1; border-radius: 16px; background: #fff; }
 	</style>
 </head>
 <body>
-	<div class="top">
-		<b>Basil Server API</b>
-		<a href="openapi.json">openapi.json</a> ·
-		<a href="https://github.com/sabourinj/Basil">The Basil hub</a> ·
-		A running server serves its own copy at <code>/api/openapi/specification</code>
+	<header class="bar"><div class="in">
+		<a class="brand" href="../"><b>Basil</b><img src="../assets/basil-leaf.png" alt=""><span>API</span></a>
+		<nav>
+			<a href="https://github.com/sabourinj/Basil#readme">About</a>
+			<a class="on" href="./">API</a>
+			<a href="https://github.com/sabourinj/Basil/discussions">Discussions</a>
+			<a href="https://github.com/sabourinj/Basil">GitHub</a>
+		</nav>
+	</div></header>
+	<div class="intro">
+		<p>Download <a href="openapi.json">openapi.json</a> to import it into Swagger, SwaggerHub or Postman. A running Basil
+			Server serves its own copy at <code>/api/openapi/specification</code>. To try a call, set your server's address
+			below and add your API key under Authorize.</p>
 	</div>
 	<div id="swagger-ui"></div>
 	<script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js" crossorigin></script>

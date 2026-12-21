@@ -1,0 +1,88 @@
+/* Basil's look for the hub's GitHub Pages site: the palette and type of Basil Web (basil-web/basil/www/basil.css) */
+
+@font-face {
+	font-family: "Plus Jakarta Sans";
+	src: url("PlusJakartaSans.ttf") format("truetype");
+	font-weight: 200 800;
+	font-display: swap;
+}
+
+:root {
+	--font: "Plus Jakarta Sans", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+	--wordmark: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
+	--plum: #5d3a50;
+	--plum-deep: #422939;
+	--bg: #f7f1f4;
+	--surface: #ffffff;
+	--border: #e6d8e1;
+	--text: #2b1724;
+	--muted: #6e5a67;
+	--accent: #2e7d32;
+	--accent-ink: #ffffff;
+	--accent-soft: #e5f3e6;
+	--link: #5d3a50;
+	--radius: 16px;
+	--shadow: 0 10px 30px rgba(93, 58, 80, .12);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #422939;
+		--surface: #5d3a50;
+		--border: rgba(255, 255, 255, .16);
+		--text: #fbf6f9;
+		--muted: #dcc9d5;
+		--accent: #a5d6a7;
+		--accent-ink: #1f3d22;
+		--accent-soft: rgba(165, 214, 167, .16);
+		--link: #a5d6a7;
+		--shadow: 0 10px 30px rgba(0, 0, 0, .25);
+	}
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var(--font); }
+a { color: var(--link); }
+
+/* The bar along the top of every page */
+.bar { background: var(--plum-deep); color: #fbf6f9; }
+.bar .in { max-width: 1080px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; color: #fbf6f9; text-decoration: none; }
+.brand b { font: 700 28px/1 var(--wordmark); letter-spacing: -.5px; }
+.brand img { height: 30px; }
+.brand span { font: 300 22px/1 var(--wordmark); color: #dcc9d5; }
+.bar nav { margin-left: auto; display: flex; gap: 20px; font-weight: 600; font-size: 15px; }
+.bar nav a { color: #dcc9d5; text-decoration: none; }
+.bar nav a:hover, .bar nav a.on { color: #a5d6a7; }
+
+/* The front page */
+.hero { background: var(--plum); color: #fbf6f9; }
+.hero .in { max-width: 1080px; margin: 0 auto; padding: 56px 24px 64px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; }
+.hero h1 { margin: 0 0 16px; font-size: clamp(30px, 4.5vw, 46px); line-height: 1.12; font-weight: 800; letter-spacing: -.5px; }
+.hero p { margin: 0 0 24px; font-size: 18px; color: #ecdde7; max-width: 34em; }
+.hero img { width: 100%; border-radius: var(--radius); box-shadow: 0 20px 40px rgba(0, 0, 0, .3); }
+.buttons { display: flex; gap: 12px; flex-wrap: wrap; }
+.button { display: inline-block; padding: 12px 22px; border-radius: 999px; font-weight: 700; text-decoration: none; background: #a5d6a7; color: #1f3d22; }
+.button.quiet { background: rgba(255, 255, 255, .12); color: #fbf6f9; }
+
+main { max-width: 1080px; margin: 0 auto; padding: 48px 24px 24px; }
+h2 { font-size: 24px; margin: 0 0 6px; letter-spacing: -.2px; }
+.lead { color: var(--muted); margin: 0 0 22px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-bottom: 48px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; text-decoration: none; color: var(--text); box-shadow: var(--shadow); display: block; }
+.card:hover { border-color: var(--accent); }
+.card b { display: block; font-size: 17px; margin-bottom: 4px; }
+.card small { display: block; color: var(--muted); font-size: 14px; }
+.card .tag { display: inline-block; margin-top: 10px; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; }
+.photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 48px; }
+.photos figure { margin: 0; }
+.photos img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--radius); box-shadow: var(--shadow); }
+.photos figcaption { margin-top: 8px; font-size: 14px; color: var(--muted); text-align: center; }
+footer { max-width: 1080px; margin: 0 auto; padding: 24px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--border); }
+
+@media (max-width: 760px) {
+	.hero .in { grid-template-columns: 1fr; padding: 40px 20px 48px; }
+	.photos { grid-template-columns: 1fr; }
+	.photos img { aspect-ratio: 4 / 3; }
+	.bar nav { margin-left: 0; }
+}

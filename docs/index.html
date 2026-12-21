@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Basil: scan things in and out, see what's in the cupboard, plan meals and shop</title>
+	<meta name="description" content="Basil is a family of self-hosted apps for keeping track of what's in your home: scan things in and out, plan meals and shop.">
+	<meta name="theme-color" content="#422939">
+	<link rel="icon" href="assets/favicon.png">
+	<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+	<header class="bar"><div class="in">
+		<a class="brand" href="./"><b>Basil</b><img src="assets/basil-leaf.png" alt=""></a>
+		<nav>
+			<a href="https://github.com/sabourinj/Basil#readme">About</a>
+			<a href="api/">API</a>
+			<a href="https://github.com/sabourinj/Basil/discussions">Discussions</a>
+			<a href="https://github.com/sabourinj/Basil">GitHub</a>
+		</nav>
+	</div></header>
+
+	<section class="hero"><div class="in">
+		<div>
+			<h1>Scan things in and out, see what's in the cupboard, plan meals and shop.</h1>
+			<p>Basil keeps track of what's in your home: the food in the pantry and freezer, and your own lists of anything
+				else. It's self-hosted, so your data stays on your own server at home.</p>
+			<div class="buttons">
+				<a class="button" href="https://github.com/sabourinj/Basil#getting-started">Get started</a>
+				<a class="button quiet" href="api/">The API</a>
+			</div>
+		</div>
+		<img src="images/android-pda.jpg" alt="Basil for Android on a handheld barcode scanner in its cradle, showing a scanned product">
+	</div></section>
+
+	<main>
+		<h2>One server, an app for every place</h2>
+		<p class="lead">Each piece is built for one spot in the home. They share one server, so a scan on any of them shows up on all the others.</p>
+		<div class="cards">
+			<a class="card" href="https://github.com/sabourinj/basil-server"><b>Basil Server</b><small>Keeps everything: stock, lists, meal plan and users. A Home Assistant add-on, or Docker.</small><span class="tag">The core</span></a>
+			<a class="card" href="https://github.com/sabourinj/basil-android"><b>Basil for Android</b><small>Scan, check stock, plan and shop, on a phone or a handheld scanner.</small><span class="tag">Most people start here</span></a>
+			<a class="card" href="https://github.com/sabourinj/basil-web"><b>Basil Web</b><small>The same screens in a browser, plus setting things up.</small></a>
+			<a class="card" href="https://github.com/sabourinj/basil-capture"><b>Basil Capture</b><small>A scanner that stays put: scan an item as you use it up.</small><span class="tag">Optional</span></a>
+			<a class="card" href="https://github.com/sabourinj/basil-bulk"><b>Basil Bulk</b><small>A touch panel for things bought by the case: tap to take one.</small><span class="tag">Optional</span></a>
+		</div>
+
+		<h2>Basil today</h2>
+		<p class="lead">In the kitchen, by the pantry and in the garage. It started in 2010 as a netbook and a barcode scanner on the counter.</p>
+		<div class="photos">
+			<figure><img src="images/capture.jpg" alt="Basil Capture's small screen, Ready to Scan, beside a countertop barcode scanner"><figcaption>Capture, by the pantry</figcaption></figure>
+			<figure><img src="images/bulk.jpg" alt="Basil Bulk's wall panel on a pegboard, showing 69 AAA batteries with Take buttons"><figcaption>Bulk, in the garage</figcaption></figure>
+			<figure><img src="images/2010-first-install.jpg" alt="Basil in 2010: a touchscreen netbook in a bamboo stand with a barcode scanner beside it"><figcaption>Where it began, in 2010</figcaption></figure>
+		</div>
+
+		<h2>Already using Grocy?</h2>
+		<p class="lead">Point the Basil apps at your Grocy server and they work with it as it is. Or move to Basil Server with
+			Import from Grocy, which copies everything across and never changes Grocy itself.</p>
+
+		<div class="cards">
+			<a class="card" href="api/"><b>The Basil Server API</b><small>Grocy's REST API plus Basil's own, as OpenAPI 3.1. Read it and try it in the browser.</small></a>
+			<a class="card" href="https://github.com/sabourinj/Basil/discussions"><b>Questions and ideas</b><small>Ask, share how you use Basil, suggest what's next.</small></a>
+			<a class="card" href="https://github.com/sabourinj/Basil/issues"><b>Bugs and requests</b><small>Something not right? Tell us here.</small></a>
+		</div>
+	</main>
+
+	<footer>Basil · open source under the MIT licence · since 2010</footer>
+</body>
+</html>
