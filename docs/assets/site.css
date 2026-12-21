@@ -81,6 +81,8 @@ h2 { font-size: 24px; margin: 0 0 6px; letter-spacing: -.2px; }
 .cards:has(+ .sub) { margin-bottom: 22px; }
 .sub { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .sub::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+.sub-lead { margin: -4px 0 16px; max-width: 46em; }
+.card small em { font-style: normal; font-weight: 700; color: var(--text); }
 
 /* Suggested hardware: closed until asked for */
 .hw { margin: -26px 0 48px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
