@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.8.1",
+    "version": "0.8.2",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
