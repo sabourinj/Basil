@@ -79,6 +79,19 @@ h2 { font-size: 24px; margin: 0 0 6px; letter-spacing: -.2px; }
 .cards:has(+ .sub) { margin-bottom: 22px; }
 .sub { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .sub::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+
+/* Suggested hardware: closed until asked for */
+.hw { margin: -26px 0 48px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.hw summary { cursor: pointer; padding: 14px 20px; font-weight: 700; list-style: none; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.hw summary::-webkit-details-marker { display: none; }
+.hw summary::before { content: "▸"; color: var(--accent); transition: transform .15s; display: inline-block; }
+.hw[open] summary::before { transform: rotate(90deg); }
+.hw summary small { font-weight: 400; color: var(--muted); }
+.hw dl { margin: 0; padding: 4px 20px 18px; display: grid; grid-template-columns: 170px 1fr; gap: 12px 20px; }
+.hw dt { font-weight: 700; }
+.hw dd { margin: 0; color: var(--muted); }
+.hw dd b { color: var(--text); font-weight: 600; }
+@media (max-width: 760px) { .hw dl { grid-template-columns: 1fr; gap: 2px; } .hw dd { margin-bottom: 12px; } }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; text-decoration: none; color: var(--text); box-shadow: var(--shadow); display: block; }
 .card:hover { border-color: var(--accent); }
 .card b { display: block; font-size: 17px; margin-bottom: 4px; }

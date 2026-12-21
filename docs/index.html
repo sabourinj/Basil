@@ -34,7 +34,6 @@
 			<p class="small">Self-hosted: your data stays on your own server at home.</p>
 			<div class="buttons">
 				<a class="button" href="https://github.com/sabourinj/Basil#getting-started">Get started</a>
-				<a class="button quiet" href="api/">The API</a>
 			</div>
 		</div>
 		<img src="images/android-pda.jpg" alt="Basil for Android on a handheld barcode scanner in its cradle, showing a scanned product">
@@ -53,6 +52,24 @@
 			<a class="card" href="https://github.com/sabourinj/basil-capture"><b>Basil Capture</b><small>A scanner that stays put: scan an item as you use it up.</small><span class="tag">Optional</span></a>
 			<a class="card" href="https://github.com/sabourinj/basil-bulk"><b>Basil Bulk</b><small>A touch panel for things bought by the case: tap to take one.</small><span class="tag">Optional</span></a>
 		</div>
+
+		<details class="hw">
+			<summary>Suggested hardware <small>What Basil runs on at home. Anything similar works.</small></summary>
+			<dl>
+				<dt>Server</dt>
+				<dd><b>Raspberry Pi 4</b> running Home Assistant OS, with the Basil Server and Basil Web add-ons, and the
+					Mosquitto broker add-on if you have Capture. No Home Assistant? Basil Server also runs in Docker on any
+					computer that's always on.</dd>
+				<dt>Basil for Android</dt>
+				<dd><b>An Android handheld scanner (PDA)</b> with a built-in barcode reader and a charging cradle, on the
+					kitchen counter. Any phone with Android 13 or newer works too, scanning with its camera.</dd>
+				<dt>Basil Capture</dt>
+				<dd><b>Raspberry Pi Zero 2 W</b>, a <b>Zebra DS9308</b> barcode scanner (it reads QR codes, so it can pair
+					itself, and it beeps when something's wrong), and a <b>SenseCAP Indicator D1</b> 4" screen beside it.</dd>
+				<dt>Basil Bulk</dt>
+				<dd><b>Seeed reTerminal D1001</b>: an 8" touch panel on Wi-Fi, mounted where the cases are kept.</dd>
+			</dl>
+		</details>
 
 		<h2>Basil today</h2>
 		<p class="lead">In the kitchen, by the pantry and in the garage. It started in 2010 as a netbook and a barcode scanner on the counter.</p>
