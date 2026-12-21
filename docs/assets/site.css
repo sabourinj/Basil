@@ -98,9 +98,10 @@ h2 { font-size: 24px; margin: 0 0 6px; letter-spacing: -.2px; }
 .hw dd b { color: var(--text); font-weight: 600; }
 .hw dd a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
 @media (max-width: 760px) { .hw dl { grid-template-columns: 1fr; gap: 2px; } .hw dd { margin-bottom: 6px; } .hw dd.cost { margin-bottom: 16px; } }
-/* Each app's symbol, on a tile like Basil's own app icon */
-.card .ico { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 12px; border-radius: 11px; background: #5d3a50; }
-.card .ico svg { width: 22px; height: 22px; fill: #a5d6a7; }
+/* Each app's symbol: small, quiet, beside its name */
+.card .ico { float: left; margin: 2px 8px 0 0; line-height: 0; }
+.card .ico svg { width: 18px; height: 18px; fill: var(--muted); opacity: .8; }
+.card:hover .ico svg { fill: var(--accent); opacity: 1; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; text-decoration: none; color: var(--text); box-shadow: var(--shadow); display: block; }
 .card:hover { border-color: var(--accent); }
 .card b { display: block; font-size: 17px; margin-bottom: 4px; }
