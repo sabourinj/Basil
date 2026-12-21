@@ -91,6 +91,7 @@ h2 { font-size: 24px; margin: 0 0 6px; letter-spacing: -.2px; }
 .hw dt { font-weight: 700; }
 .hw dd { margin: 0; color: var(--muted); }
 .hw dd b { color: var(--text); font-weight: 600; }
+.hw dd a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
 @media (max-width: 760px) { .hw dl { grid-template-columns: 1fr; gap: 2px; } .hw dd { margin-bottom: 12px; } }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; text-decoration: none; color: var(--text); box-shadow: var(--shadow); display: block; }
 .card:hover { border-color: var(--accent); }
