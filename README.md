@@ -43,6 +43,17 @@ so a scan on any of them shows up on all the others straight away.
   Bulk panel ───────┘
 ```
 
+## Your own lists
+
+Beyond food, you can make a list of anything, with the fields you choose: text, dates, pictures, choices, yes or no.
+Some ideas:
+
+* **Plants**: what each one is, where it lives, when it was last watered or repotted, and a photo.
+* **Warranties**: what you bought, where, the receipt and the date the cover ends. Filter for what runs out soon.
+* **Maintenance**: the furnace filter, the smoke alarms, the car. When it was done and when it's due next.
+* **Tools**: what you own and where it's kept, with a printed label on each one to scan.
+* **Books and music**: scan the barcode and Basil fills in the title, author or artist and cover.
+
 ## Already using Grocy?
 
 Basil's apps grew up as a friendlier way to use [Grocy](https://grocy.info/), and they still speak Grocy's language.
