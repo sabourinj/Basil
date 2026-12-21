@@ -89,12 +89,18 @@ h2 { font-size: 24px; margin: 0 0 6px; letter-spacing: -.2px; }
 .hw summary::before { content: "▸"; color: var(--accent); transition: transform .15s; display: inline-block; }
 .hw[open] summary::before { transform: rotate(90deg); }
 .hw summary small { font-weight: 400; color: var(--muted); }
-.hw dl { margin: 0; padding: 4px 20px 18px; display: grid; grid-template-columns: 170px 1fr; gap: 12px 20px; }
+.hw dl { margin: 0; padding: 4px 20px 10px; display: grid; grid-template-columns: 150px 1fr 190px; gap: 14px 20px; }
+.hw dd.cost { color: var(--text); font-weight: 700; }
+.hw dd.cost small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
+.hw .note { margin: 0; padding: 0 20px 18px; font-size: 13px; color: var(--muted); }
 .hw dt { font-weight: 700; }
 .hw dd { margin: 0; color: var(--muted); }
 .hw dd b { color: var(--text); font-weight: 600; }
 .hw dd a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
-@media (max-width: 760px) { .hw dl { grid-template-columns: 1fr; gap: 2px; } .hw dd { margin-bottom: 12px; } }
+@media (max-width: 760px) { .hw dl { grid-template-columns: 1fr; gap: 2px; } .hw dd { margin-bottom: 6px; } .hw dd.cost { margin-bottom: 16px; } }
+/* Each app's symbol, on a tile like Basil's own app icon */
+.card .ico { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 12px; border-radius: 11px; background: #5d3a50; }
+.card .ico svg { width: 22px; height: 22px; fill: #a5d6a7; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; text-decoration: none; color: var(--text); box-shadow: var(--shadow); display: block; }
 .card:hover { border-color: var(--accent); }
 .card b { display: block; font-size: 17px; margin-bottom: 4px; }

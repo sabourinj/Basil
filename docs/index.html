@@ -23,7 +23,7 @@
 	<section class="hero"><div class="in">
 		<div>
 			<h1>Scan. Plan. Shop.<br><span class="save"><span aria-hidden="true">→ </span>Save.</span></h1>
-			<p>Basil knows what's already in your pantry and freezer, so less money goes on food that's thrown away
+			<p>Basil knows what's already in your pantry and fridge, so less money goes on food that's thrown away
 				or bought twice.</p>
 			<ul class="wins">
 				<li>Use what you have before it goes bad</li>
@@ -43,14 +43,14 @@
 		<h2>One server, an app for every place</h2>
 		<p class="lead">Each piece is built for one spot in the home. They share one server, so a scan on any of them shows up on all the others.</p>
 		<div class="cards">
-			<a class="card" href="https://github.com/sabourinj/basil-server"><b>Basil Server</b><small>Keeps everything: stock, lists, meal plan and users. A Home Assistant add-on, or Docker.</small><span class="tag">The core</span></a>
-			<a class="card" href="https://github.com/sabourinj/basil-android"><b>Basil for Android</b><small>Scan, check stock, plan and shop, on a phone or a handheld scanner.</small><span class="tag">Most people start here</span></a>
-			<a class="card" href="https://github.com/sabourinj/basil-web"><b>Basil Web</b><small>Basil in any browser, nothing to install. Scan with the camera, and share it with your household: they just sign in. Setup is here too.</small></a>
+			<a class="card" href="https://github.com/sabourinj/basil-server"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z"/></svg></span><b>Basil Server</b><small>Keeps everything: stock, lists, meal plan and users. A Home Assistant add-on, or Docker.</small><span class="tag">The core</span></a>
+			<a class="card" href="https://github.com/sabourinj/basil-android"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 1H8C6.34 1 5 2.34 5 4v16c0 1.66 1.34 3 3 3h8c1.66 0 3-1.34 3-3V4c0-1.66-1.34-3-3-3zm-2 20h-4v-1h4v1zm3.25-3H6.75V4h10.5v14z"/></svg></span><b>Basil for Android</b><small>Scan, check stock, plan and shop, on a phone or a handheld scanner.</small><span class="tag">Most people start here</span></a>
+			<a class="card" href="https://github.com/sabourinj/basil-web"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-5 14H4v-4h11v4zm0-5H4V9h11v4zm5 5h-4V9h4v9z"/></svg></span><b>Basil Web</b><small>Basil in any browser, nothing to install. Scan with the camera, and share it with your household: they just sign in. Setup is here too.</small></a>
 		</div>
 		<h3 class="sub">Purpose-specific devices</h3>
 		<div class="cards">
-			<a class="card" href="https://github.com/sabourinj/basil-capture"><b>Basil Capture</b><small>A scanner that stays put: scan an item as you use it up.</small><span class="tag">Optional</span></a>
-			<a class="card" href="https://github.com/sabourinj/basil-bulk"><b>Basil Bulk</b><small>A touch panel for things bought by the case: tap to take one.</small><span class="tag">Optional</span></a>
+			<a class="card" href="https://github.com/sabourinj/basil-capture"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 6h2v12H2zm3 0h1v12H5zm2 0h3v12H7zm4 0h1v12h-1zm3 0h2v12h-2zm3 0h1v12h-1zm2 0h3v12h-3z"/></svg></span><b>Basil Capture</b><small>A scanner that stays put: scan an item as you use it up.</small><span class="tag">Optional</span></a>
+			<a class="card" href="https://github.com/sabourinj/basil-bulk"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20,2H4C3,2,2,2.9,2,4v3.01C2,7.73,2.43,8.35,3,8.7V20c0,1.1,1.1,2,2,2h14c0.9,0,2-0.9,2-2V8.7c0.57-0.35,1-0.97,1-1.69V4 C22,2.9,21,2,20,2z M15,14H9v-2h6V14z M20,7H4V4h16V7z"/></svg></span><b>Basil Bulk</b><small>A touch panel for things bought by the case: tap to take one.</small><span class="tag">Optional</span></a>
 		</div>
 
 		<details class="hw">
@@ -60,16 +60,22 @@
 				<dd><b><a href="https://www.raspberrypi.com/products/raspberry-pi-4-model-b/">Raspberry Pi 4</a></b> running Home Assistant OS, with the Basil Server and Basil Web add-ons, and the
 					Mosquitto broker add-on if you have Capture. No Home Assistant? Basil Server also runs in Docker on any
 					computer that's always on.</dd>
+				<dd class="cost">About $110<small>Pi 4 (4GB), power supply, case and storage</small></dd>
 				<dt>Basil for Android</dt>
 				<dd><b><a href="https://munbyn.com/products/ipda089pro-barcode-scanner-mobile-computer">MUNBYN IPDA089 Pro</a></b>:
 					an Android handheld scanner (PDA) with a built-in barcode reader, in its charging cradle on the kitchen
 					counter. Any phone with Android 13 or newer works too, scanning with its camera.</dd>
+				<dd class="cost">About $500<small>The scanner is $429; leave room for a cradle. A phone you have: $0</small></dd>
 				<dt>Basil Capture</dt>
 				<dd><b><a href="https://www.raspberrypi.com/products/raspberry-pi-zero-2-w/">Raspberry Pi Zero 2 W</a></b>, a <b>Zebra DS9308</b> barcode scanner (it reads QR codes, so it can pair
 					itself, and it beeps when something's wrong), and a <b><a href="https://www.seeedstudio.com/SenseCAP-Indicator-D1-p-5643.html">SenseCAP Indicator D1</a></b> 4" screen beside it.</dd>
+				<dd class="cost">About $500<small>Zebra about $410, screen $49, Pi and parts $40. A basic 2D USB scanner instead: about $150 in all</small></dd>
 				<dt>Basil Bulk</dt>
 				<dd><b><a href="https://www.seeedstudio.com/reTerminal-D1001-p-6729.html">Seeed reTerminal D1001</a></b>: an 8" touch panel on Wi-Fi, mounted where the cases are kept.</dd>
+				<dd class="cost">About $100<small>The panel is $85, plus a USB-C power supply</small></dd>
 			</dl>
+			<p class="note">Conservative US prices for new hardware, from the makers' and stores' sites in December 2026, rounded up.
+				To start, the server and the phones you already have come to about $110.</p>
 		</details>
 
 		<h2>Basil today</h2>
