@@ -69,6 +69,10 @@ main { max-width: 1080px; margin: 0 auto; padding: 48px 24px 24px; }
 h2 { font-size: 24px; margin: 0 0 6px; letter-spacing: -.2px; }
 .lead { color: var(--muted); margin: 0 0 22px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-bottom: 48px; }
+/* A quiet label for a second group of cards under the first */
+.cards:has(+ .sub) { margin-bottom: 22px; }
+.sub { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.sub::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; text-decoration: none; color: var(--text); box-shadow: var(--shadow); display: block; }
 .card:hover { border-color: var(--accent); }
 .card b { display: block; font-size: 17px; margin-bottom: 4px; }
