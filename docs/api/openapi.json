@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.8.2",
+    "version": "0.8.3",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
@@ -46,9 +46,6 @@
     },
     {
       "name": "Chores"
-    },
-    {
-      "name": "Tasks"
     },
     {
       "name": "Files"
@@ -4036,138 +4033,6 @@
           },
           "400": {
             "description": "The operation was not successful (possible errors are: Not existing chore, error on WebHook execution)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error400"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/tasks": {
-      "get": {
-        "summary": "Returns all tasks which are not done yet",
-        "tags": [
-          "Tasks"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/query"
-          },
-          {
-            "$ref": "#/components/parameters/order"
-          },
-          {
-            "$ref": "#/components/parameters/limit"
-          },
-          {
-            "$ref": "#/components/parameters/offset"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "An array of CurrentTaskResponse objects",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CurrentTaskResponse"
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The operation was not successful (possible errors are invalid field names or conditions in filter parameters provided)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error500"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/tasks/{taskId}/complete": {
-      "post": {
-        "summary": "Marks the given task as completed",
-        "tags": [
-          "Tasks"
-        ],
-        "parameters": [
-          {
-            "in": "path",
-            "name": "taskId",
-            "required": true,
-            "description": "A valid task id",
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "done_time": {
-                    "type": "string",
-                    "format": "date-time",
-                    "description": "The time of when the task was completed, when omitted, the current time is used"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "The operation was successful"
-          },
-          "400": {
-            "description": "The operation was not successful (possible errors are: Not existing task)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error400"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/tasks/{taskId}/undo": {
-      "post": {
-        "summary": "Marks the given task as not completed",
-        "tags": [
-          "Tasks"
-        ],
-        "parameters": [
-          {
-            "in": "path",
-            "name": "taskId",
-            "required": true,
-            "description": "A valid task id",
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "The operation was successful"
-          },
-          "400": {
-            "description": "The operation was not successful (possible errors are: Not existing task)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8817,8 +8682,6 @@
           "recipes",
           "recipes_pos",
           "recipes_nestings",
-          "tasks",
-          "task_categories",
           "product_groups",
           "api_keys",
           "userfields",
@@ -8924,8 +8787,6 @@
           "recipes",
           "recipes_pos",
           "recipes_nestings",
-          "tasks",
-          "task_categories",
           "product_groups",
           "userfields",
           "userentities",
@@ -8961,8 +8822,6 @@
           "recipes",
           "recipes_pos",
           "recipes_nestings",
-          "tasks",
-          "task_categories",
           "product_groups",
           "userfields",
           "userentities",
@@ -8987,8 +8846,6 @@
           "recipes",
           "recipes_pos",
           "recipes_nestings",
-          "tasks",
-          "task_categories",
           "product_groups",
           "api_keys",
           "userfields",
@@ -10481,7 +10338,7 @@
         },
         "type": "object",
         "title": "Modules",
-        "description": "The caller's level for each module (stock, shopping_list, recipes, meal_plan, chores, tasks, calendar)\nand each custom entity (entity:<id>). A module the server has switched off is \"none\"."
+        "description": "The caller's level for each module (stock, shopping_list, recipes, meal_plan, chores, calendar)\nand each custom entity (entity:<id>). A module the server has switched off is \"none\"."
       },
       "MqttBroker": {
         "properties": {

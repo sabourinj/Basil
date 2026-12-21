@@ -12,10 +12,11 @@ Each user has one level per module:
 | **None** | The module is hidden in every app, and the server refuses its calls. |
 | **View** | You can see it but not change it. |
 | **Edit** | Day-to-day use: add and consume stock, tick off the list, cook a recipe, do a chore, add rows to a custom entity. |
-| **Manage** | Edit, plus setting the module up: products, locations, units and stores; the shopping lists themselves; chore and battery definitions; meal plan sections; task categories; deleting recipes, products and equipment; a custom entity's fields. |
+| **Manage** | Edit, plus setting the module up: products, locations, units and stores; the shopping lists themselves; chore definitions; meal plan sections; deleting recipes and products; a custom entity's fields. |
 
-* **Modules**: Stock, Shopping list, Recipes, Meal plan, Chores, Tasks, Batteries, Equipment, Calendar, and
-  **every custom entity** separately.
+* **Modules**: Stock, Shopping list, Recipes, Meal plan, Chores, Calendar, and **every custom entity**
+  separately. Batteries and Equipment were modules until migration 9014 turned them into custom entities and
+  chores, and Tasks until migration 9019 removed it (Chores do its job).
 * **Where it's set**: Basil Server's **Users** card. Each user has an **Access** button that opens a grid with
   one row per module, and an **Admin** checkbox. A module the server has switched off isn't listed.
 * **Admins** can do everything. You can't take away your own admin, and the server always keeps one.
@@ -28,8 +29,9 @@ Each user has one level per module:
 ```sql
 CREATE TABLE basil_module_access (
 	user_id INTEGER NOT NULL,
-	module TEXT NOT NULL,    -- 'stock', 'shopping_list', 'recipes', 'meal_plan', 'chores', 'tasks',
-	                         -- 'batteries', 'equipment', 'calendar', or 'entity:<userentities.id>'
+	module TEXT NOT NULL,    -- 'stock', 'shopping_list', 'recipes', 'meal_plan', 'chores', 'calendar',
+	                         -- or 'entity:<userentities.id>' (9014 and 9019 deleted the rows of the
+	                         -- modules they removed)
 	access TEXT NOT NULL CHECK(access IN ('none', 'view', 'edit', 'manage')),
 	PRIMARY KEY (user_id, module)
 );
