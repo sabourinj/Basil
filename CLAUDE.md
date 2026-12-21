@@ -57,6 +57,12 @@ API. basil-server is the reference implementation. Grocy's own spec is
   Android calls are read from their source, so new calls are covered automatically. Capture's and Bulk's calls
   are listed by hand in `CALLS`: add to them when those clients change. Run them with
   `uv run --project ../basil-server/server pytest contract` from this folder.
+* **The API description**: basil-server describes its whole API as OpenAPI 3.1 (`server/basil_server/apidoc.py`,
+  served at `/api/openapi/specification`), and the hub publishes it on GitHub Pages from `docs/api/openapi.json`.
+  A new or changed `/api/basil` or `/api/admin` route gets its models there, with `doc()`: basil-server's tests
+  fail on any answer the description doesn't match. After any basil-server API change or release, regenerate
+  the hub's copy with `uv run --project ../basil-server/server python scripts/api_spec.py`; `contract/` fails
+  while it's out of date.
 
 ## Building a feature across repos
 
@@ -69,6 +75,20 @@ API. basil-server is the reference implementation. Grocy's own spec is
 
 `scripts/status.sh` prints every repo's branch, uncommitted changes, unpushed commits and version. Run it at the
 start and the end of cross-repo work.
+
+## Backlog
+
+The backlog for the whole suite is this hub's GitHub Issues (`sabourinj/Basil`), even for work in one repo. When
+the user says to note something for later, or work turns up that isn't being done now, open an issue with
+`gh issue create --repo sabourinj/Basil`: what and why, which files, and enough to start on it cold. Label it
+with each repo it touches (`server`, `web`, `android`, `capture`, `bulk`) and `bug` or `enhancement`. Before
+starting work, `gh issue list --repo sabourinj/Basil` shows what's waiting.
+
+Close an issue from the commit or PR that ships it: "Fixes sabourinj/Basil#12" in the message. Issues are
+public, like this file: no machine-specific details.
+
+Everything happens in the hub: the five app repos have Issues and Discussions turned off, and questions, ideas
+and release announcements go in the hub's Discussions.
 
 ## Pushing
 

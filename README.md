@@ -32,6 +32,10 @@ so a scan on any of them shows up on all the others straight away.
 | **[Basil Capture](https://github.com/sabourinj/basil-capture)** | A scanner that stays put: scan an item as you use it up, and a small screen shows what happened | A Raspberry Pi with a USB scanner, by the pantry or bin | Optional |
 | **[Basil Bulk](https://github.com/sabourinj/basil-bulk)** | A touch panel for things bought by the case: tap to take one | A wall-mounted touch screen | Optional |
 
+| On a handheld scanner | Capture, by the pantry | Bulk, in the garage |
+|:---:|:---:|:---:|
+| <img alt="Basil for Android on a handheld barcode scanner in its cradle, showing a scanned product" src="docs/images/android-pda.jpg" width="220"> | <img alt="Basil Capture's small screen, Ready to Scan, beside a countertop barcode scanner" src="docs/images/capture.jpg" width="290"> | <img alt="Basil Bulk's wall panel on a pegboard, showing 69 AAA batteries with Take 1 to Take 4 buttons" src="docs/images/bulk.jpg" width="220"> |
+
 ```
   Phone or scanner ─┐
   Web browser ──────┤
@@ -41,8 +45,8 @@ so a scan on any of them shows up on all the others straight away.
 
 ## Already using Grocy?
 
-Basil started as a friendlier way to use [Grocy](https://grocy.info/), and it still speaks Grocy's language. You can
-take either path:
+Basil's apps grew up as a friendlier way to use [Grocy](https://grocy.info/), and they still speak Grocy's language.
+You can take either path:
 
 * **Keep Grocy.** Point the Basil apps at your Grocy server and they work with it as it is. Nothing to move.
 * **Switch to Basil Server.** On Basil Server's admin page, **Import from Grocy** copies your products, stock,
@@ -61,6 +65,14 @@ server the apps simply leave those out.
 2. **Sign in** on its admin page and change the default password. Moving from Grocy? Run Import from Grocy now.
 3. **Add the apps you want.** On Basil Web's More page, **Connect a phone** shows a QR code: scan it with Basil for
    Android and it's signed in as you. Capture and Bulk pair the same way, from the admin page.
+
+## Since 2010
+
+Basil began in 2010 as a touchscreen netbook in a bamboo stand on the kitchen counter, with a barcode scanner
+beside it: Add, Remove, Search and Shopping, and a warning when something was about to expire. The jobs haven't
+changed much. The devices have.
+
+<img alt="Basil in 2010: a Lenovo touchscreen netbook in a bamboo stand showing Add, Remove, Search and Shopping buttons, with a Symbol barcode scanner beside it" src="docs/images/2010-first-install.jpg" width="440">
 
 ## Help and ideas
 

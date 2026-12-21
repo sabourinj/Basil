@@ -29,7 +29,10 @@ Server first, so a client never calls an endpoint that isn't live yet. Skip repo
    `VERSION`, and a new `## X.Y.Z` section at the top of `server/CHANGELOG.md` (user-facing bullets, same tone as
    the sections below it). Then run `uv lock` in `server/`, so `uv.lock` records the new version too.
 2. Commit as "Summary sentence (X.Y.Z)" and push `main`.
-3. The user updates it in Home Assistant: Settings › Add-ons › Basil Server › Update (or ⋮ › Check for updates
+3. Regenerate the published API description in the hub (`uv run --project ../basil-server/server python
+   scripts/api_spec.py`), which carries the version, then commit and push the hub's `docs/api/openapi.json`:
+   GitHub Pages serves it from there.
+4. The user updates it in Home Assistant: Settings › Add-ons › Basil Server › Update (or ⋮ › Check for updates
    first). Home Assistant builds the image itself, so the push is the whole release. Updating through Home
    Assistant's API instead (`update.install` on the add-on's update entity): pass `"backup": false`. The user
    doesn't want add-on backups before these updates; skipping them saves time.

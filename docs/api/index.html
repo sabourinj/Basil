@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Basil Server API</title>
+	<meta name="description" content="Basil Server's REST API: grocy's API plus Basil's own, as OpenAPI 3.1.">
+	<link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css">
+	<style>
+		body { margin: 0; background: #fafafa; }
+		.top { padding: 16px 24px; background: #2f5d34; color: #fff; font: 15px/1.4 system-ui, sans-serif; }
+		.top a { color: #d8f0c8; }
+		.top b { font-size: 18px; margin-right: 12px; }
+	</style>
+</head>
+<body>
+	<div class="top">
+		<b>Basil Server API</b>
+		<a href="openapi.json">openapi.json</a> ·
+		<a href="https://github.com/sabourinj/Basil">The Basil hub</a> ·
+		A running server serves its own copy at <code>/api/openapi/specification</code>
+	</div>
+	<div id="swagger-ui"></div>
+	<script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js" crossorigin></script>
+	<script>
+		window.ui = SwaggerUIBundle({
+			url: 'openapi.json',
+			dom_id: '#swagger-ui',
+			deepLinking: true,
+			docExpansion: 'none',
+			defaultModelsExpandDepth: 0,
+			tagsSorter: 'alpha',
+			persistAuthorization: false
+		});
+	</script>
+</body>
+</html>
