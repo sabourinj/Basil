@@ -113,11 +113,29 @@ h2 { font-size: 24px; margin: 0 0 6px; letter-spacing: -.2px; }
 .photos figure { margin: 0; }
 .photos img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--radius); box-shadow: var(--shadow); }
 .photos figcaption { margin-top: 8px; font-size: 14px; color: var(--muted); text-align: center; }
+/* The features page: each area a card of short lines, flowing down two columns */
+.features .legend { margin: -12px 0 18px; font-size: 14px; color: var(--muted); }
+.jump { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 40px; }
+.jump a { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.jump a:hover { border-color: var(--accent); color: var(--accent); }
+.areas { columns: 2 340px; column-gap: 16px; margin-bottom: 32px; }
+.area { break-inside: avoid; margin: 0 0 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px 6px; box-shadow: var(--shadow); scroll-margin-top: 16px; }
+.area h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 18px; }
+.area h3 .ico { line-height: 0; }
+.area h3 svg { width: 20px; height: 20px; fill: var(--accent); }
+.area ul { list-style: none; margin: 0; padding: 0; }
+.area li { position: relative; padding-left: 16px; margin: 0 0 10px; font-size: 15px; color: var(--muted); }
+.area li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.area li b { color: var(--text); font-weight: 600; }
+.t { display: inline-block; padding: 0 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); font-size: 11px; font-weight: 700; line-height: 18px; white-space: nowrap; vertical-align: 1px; }
+.area .t { margin-left: 2px; }
+.features .sub { margin-bottom: 16px; }
+
 footer { max-width: 1080px; margin: 0 auto; padding: 24px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--border); }
 
 @media (max-width: 760px) {
 	.hero .in { grid-template-columns: 1fr; padding: 40px 20px 48px; }
 	.photos { grid-template-columns: 1fr; }
 	.photos img { aspect-ratio: 4 / 3; }
-	.bar nav { margin-left: 0; }
+	.bar nav { margin-left: 0; flex-wrap: wrap; gap: 6px 16px; }
 }

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Basil: features</title>
+	<meta name="description" content="Everything Basil does: scanning, stock, shopping, meal planning, recipes, chores, your own lists, and the devices and server behind them.">
+	<meta name="theme-color" content="#422939">
+	<link rel="icon" href="../assets/favicon.png">
+	<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+	<header class="bar"><div class="in">
+		<a class="brand" href="../"><b>Basil</b><img src="../assets/basil-leaf.png" alt=""><span>Features</span></a>
+		<nav>
+			<a href="https://github.com/sabourinj/Basil#readme">About</a>
+			<a class="on" href="./">Features</a>
+			<a href="../api/">API</a>
+			<a href="https://github.com/sabourinj/Basil/discussions">Discussions</a>
+			<a href="https://github.com/sabourinj/Basil">GitHub</a>
+		</nav>
+	</div></header>
+
+	<main class="features">
+		<h2>What Basil does</h2>
+		<p class="lead">Basil for Android and Basil Web do the same things, from the same server, unless a tag says otherwise.</p>
+		<p class="legend"><span class="t">Basil Server</span> needs Basil Server: on a Grocy server the apps leave it out.
+			<span class="t">Android</span> <span class="t">Web</span> on that app only.</p>
+		<nav class="jump" aria-label="Areas">
+			<a href="#scan">Scan</a><a href="#stock">Stock</a><a href="#shop">Shop</a><a href="#plan">Plan</a><a href="#recipes">Recipes</a><a href="#ai">AI</a><a href="#chores">Chores</a><a href="#lists">Your own lists</a><a href="#people">People</a><a href="#yours">Make it yours</a><a href="#android">Android</a><a href="#web">Web</a><a href="#capture">Capture</a><a href="#bulk">Bulk</a><a href="#server">Server</a>
+		</nav>
+
+		<h3 class="sub">Every day</h3>
+		<div class="areas">
+			<section class="area" id="scan">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5v4h2V5h4V3H5c-1.1 0-2 .9-2 2zm2 10H3v4c0 1.1.9 2 2 2h4v-2H5v-4zm14 4h-4v2h4c1.1 0 2-.9 2-2v-4h-2v4zm0-16h-4v2h4v4h2V5c0-1.1-.9-2-2-2z"/></svg></span>Scan</h3>
+				<ul>
+					<li><b>Purchase or Consume</b>: pick a mode and scan. A due date is asked only when the product needs one.</li>
+					<li><b>The result</b> shows the new count, with Undo, ×N, Print, Open, and Shop after a consume.</li>
+					<li><b>Unknown barcodes</b> are looked up in Open Food Facts, Open Products Facts and UPCitemdb, and the product is made with its picture. No picture? Basil asks for a photo.</li>
+					<li><b>Multipacks</b>: a case's barcode counts as the 12 cans inside. Link a single can's barcode to its pack.</li>
+					<li><b>Store labels</b>: every deli, meat or bakery package, each with its own price barcode, scans to one product. <span class="t">Basil Server</span></li>
+					<li><b>Produce</b> without a barcode, by name or PLU code.</li>
+					<li><b>Transfer</b> moves what you scan to another place. A scanner by the freezer can book everything it scans into the freezer.</li>
+					<li><b>Leftovers</b>: save what's left of a meal, with its picture, to eat before it goes bad.</li>
+					<li><b>Any scanner</b>: the camera, a USB or Bluetooth scanner, or a handheld's built-in reader <span class="t">Android</span>. Sounds and vibration say how it went.</li>
+				</ul>
+			</section>
+
+			<section class="area" id="stock">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 2.01 6 2c-1.1 0-2 .89-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.11-.9-1.99-2-1.99zM18 20H6v-9.02h12V20zm0-11H6V4h12v5zM8 5h2v3H8zm0 7h2v5H8z"/></svg></span>Stock</h3>
+				<ul>
+					<li><b>What's in the house</b>, by product group and location, with what's low.</li>
+					<li><b>Search</b> as you type, or scan to open a product. Four sorts.</li>
+					<li>Each product shows its photo, <b>a bar for how close it is to its date</b>, and Opened, Low and Expires tags.</li>
+					<li><b>A product's sheet</b>: its batches to redate or move, − and + per location, the price paid last, and Print.</li>
+					<li><b>Stock audit</b>: swipe through the shelves one card at a time, still here or gone. Nothing changes until you review the gone pile.</li>
+					<li><b>Do Not Buy</b>: mark the snack nobody eats anymore, and it stays off the list.</li>
+					<li><b>Leftovers</b> have their own group, first.</li>
+					<li><b>Edit product</b>: location, group, low-stock alert, due dates, freezing, barcodes, units, stores, brand and the rest.</li>
+				</ul>
+			</section>
+
+			<section class="area" id="shop">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49c.08-.14.12-.31.12-.48 0-.55-.45-1-1-1H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z"/></svg></span>Shop</h3>
+				<ul>
+					<li><b>The shopping list</b> by product group, with photos and how many are already home.</li>
+					<li><b>Low stock</b> and <b>expiring soon</b>, to add in one tap.</li>
+					<li><b>Add</b> a product, produce or a note. Clear what's done.</li>
+					<li><b>Filter by store</b>, from each product's usual store.</li>
+					<li><b>Several lists</b>, and the stores they're for.</li>
+					<li><b>Tick things off offline</b>, in a store with no signal. <span class="t">Android</span></li>
+				</ul>
+			</section>
+
+			<section class="area" id="plan">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 3h-1V1h-2v2H7V1H5v2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 18H4V8h16v13z"/></svg></span>Plan</h3>
+				<ul>
+					<li><b>Plan leads with tonight</b>: the meal under way, large, then the days ahead as a timeline with each meal's time.</li>
+					<li><b>Plan a recipe, a product or a note</b>, and drag meals between days and meals.</li>
+					<li><b>Tap a meal to open it</b>: its recipe, its product or its instructions.</li>
+					<li><b>What can I make?</b> The recipes you can cook from stock, those using what's due soon first. Tap one to open it.</li>
+					<li><b>Leftovers to eat</b>, to plan straight into a meal.</li>
+					<li><b>Suggest meals</b>, per meal: turn it off for snacks or desserts, planned now and then. <span class="t">Basil Server</span></li>
+					<li><b>School menus</b> on the plan by themselves, tagged with who eats there. Untag someone on a packed-lunch day. <span class="t">Basil Server</span></li>
+				</ul>
+			</section>
+
+			<section class="area" id="recipes">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/></svg></span>Recipes</h3>
+				<ul>
+					<li><b>Every recipe says whether you can cook it</b> from what's in stock. Search by name or ingredient, or show Ready to cook.</li>
+					<li><b>Each ingredient</b> is marked in stock, missing, or on your list. Change the servings and the amounts follow.</li>
+					<li><b>Cooking mode</b>: the recipe full screen, one step at a time in large type, ingredients to tick off, the screen kept awake.</li>
+					<li><b>Use ingredients</b> takes them out of stock. <b>Missing to list</b> puts the rest on the shopping list.</li>
+					<li><b>Steps</b> to add, move and remove. Paste a whole method and it's split into steps.</li>
+				</ul>
+			</section>
+
+			<section class="area" id="ai">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m19 9 1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/></svg></span>AI, if you want it</h3>
+				<ul>
+					<li><b>Meal ideas</b> from what's on hand, what expires first leading, with a picture, servings and amounts.</li>
+					<li><b>An idea becomes a real recipe</b>, its ingredients on your own products. <span class="t">Basil Server</span></li>
+					<li><b>Pantry staples</b> such as salt and oil are taken as given, and never listed as missing.</li>
+					<li><b>New products filled in</b>: a price, a due date and where to keep it.</li>
+					<li><b>One Gemini key</b> on the server for everyone, and an admin chooses who may use it. <span class="t">Basil Server</span></li>
+				</ul>
+			</section>
+
+			<section class="area" id="chores">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 5.18 10.59 16.6l-4.24-4.24 1.41-1.41 2.83 2.83 10-10L22 5.18zm-2.21 5.04c.13.57.21 1.17.21 1.78 0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8c1.58 0 3.04.46 4.28 1.25l1.44-1.44C16.1 2.67 14.13 2 12 2 6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10c0-1.19-.22-2.33-.6-3.39l-1.61 1.61z"/></svg></span>Chores</h3>
+				<ul>
+					<li><b>What's due</b>, by when or by person, with <b>My turn</b> for just yours. Shared chores sit apart, for anyone.</li>
+					<li><b>Tick one off</b> with Undo, mark it done on another day, or skip it this time.</li>
+					<li><b>Any schedule</b>: daily, chosen weekdays, monthly, yearly, or learned from how often it's done.</li>
+					<li><b>Done early counts</b>: a Monday chore done on Saturday is next due the Monday after. <span class="t">Basil Server</span></li>
+					<li><b>Overdue alerts</b> on the phone. <span class="t">Android</span></li>
+				</ul>
+			</section>
+
+			<section class="area" id="lists">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg></span>Your own lists</h3>
+				<ul>
+					<li><b>A list of anything</b>, like books, plants, warranties or tools, with the fields you choose: text, numbers, money, dates, yes or no, choices, links, pictures and files.</li>
+					<li><b>Scan a barcode to fill an item in</b>: books by ISBN, music, vehicles by VIN, products and papers, cover included. <span class="t">Basil Server</span></li>
+					<li><b>People fields</b>: pick people in the household, like an Owner. A text field turned into one keeps the names it can match. <span class="t">Basil Server</span></li>
+					<li><b>Log fields</b> for what adds up, like minutes read: who, when and how much, with a report by person. <span class="t">Basil Server</span></li>
+					<li><b>Item labels</b>, library style: each item numbered BK-0001 and on, or a pre-printed sticker. Scan one to open it. <span class="t">Basil Server</span></li>
+					<li><b>Print labels</b> can be turned off for a list that doesn't need them. <span class="t">Basil Server</span></li>
+					<li><b>List, grid or tiles</b>, search, filter chips, and which fields show on cards.</li>
+					<li><b>Typing suggests</b> the values a list already uses, and asks "Did you mean…?" for a near miss.</li>
+					<li><b>An icon</b> for each list, in the menu.</li>
+				</ul>
+			</section>
+		</div>
+
+		<h3 class="sub">Your household</h3>
+		<div class="areas">
+			<section class="area" id="people">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></span>People</h3>
+				<ul>
+					<li><b>Everyone signs in as themselves</b>, with a photo and a name.</li>
+					<li><b>Access per person</b>: None, View, Edit or Manage, for stock, shopping, recipes, the plan, chores and each list. <span class="t">Basil Server</span></li>
+					<li><b>Scan only</b> accounts for a scanner that does one job, and <b>service accounts</b> for devices, kept out of the people lists. <span class="t">Basil Server</span></li>
+					<li><b>Act as</b>: an admin sees Basil as someone else does, to check what they can reach. <span class="t">Basil Server</span></li>
+					<li><b>Connect a phone</b>: Basil Web shows a QR code, the phone scans it, and it's signed in as you. <span class="t">Basil Server</span></li>
+					<li><b>Your API keys</b>, by name and when last used, to revoke. <span class="t">Basil Server</span></li>
+				</ul>
+			</section>
+
+			<section class="area" id="yours">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg></span>Make it yours</h3>
+				<ul>
+					<li><b>Arrange the menu</b> with tap and hold, and choose the page Basil opens on.</li>
+					<li><b>Your order, views and filters follow you</b> to every device you sign in on. <span class="t">Basil Server</span></li>
+					<li><b>Light, dark</b>, or the same as the device.</li>
+					<li><b>Settings has a search box</b> that looks through every section.</li>
+					<li><b>Wide screens</b> such as a wall tablet use two columns.</li>
+				</ul>
+			</section>
+
+			<section class="area" id="android">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 1H8C6.34 1 5 2.34 5 4v16c0 1.66 1.34 3 3 3h8c1.66 0 3-1.34 3-3V4c0-1.66-1.34-3-3-3zm-2 20h-4v-1h4v1zm3.25-3H6.75V4h10.5v14z"/></svg></span>On Android</h3>
+				<ul>
+					<li><b>Notifications</b> when something runs low, is about to expire, or a chore is overdue.</li>
+					<li><b>Handheld scanners</b> send scans straight to Basil, with a pulse for done, two for an error and three when it needs you.</li>
+					<li><b>Either volume button</b> can be the camera's trigger.</li>
+					<li><b>Always-on screens</b>: Basil as the Home app, its own screen timeout, and a fixed orientation.</li>
+				</ul>
+			</section>
+
+			<section class="area" id="web">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-5 14H4v-4h11v4zm0-5H4V9h11v4zm5 5h-4V9h4v9z"/></svg></span>In a browser</h3>
+				<ul>
+					<li><b>Nothing to install</b>: Basil Web in any browser, with the camera as the scanner.</li>
+					<li><b>In Home Assistant's sidebar</b> for everyone in the house, or at an address of its own with each person's sign-in.</li>
+					<li><b>Installs as an app</b> on a phone or computer.</li>
+				</ul>
+			</section>
+		</div>
+
+		<h3 class="sub">Devices and the server</h3>
+		<div class="areas">
+			<section class="area" id="capture">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 6h2v12H2zm3 0h1v12H5zm2 0h3v12H7zm4 0h1v12h-1zm3 0h2v12h-2zm3 0h1v12h-1zm2 0h3v12h-3z"/></svg></span>Basil Capture</h3>
+				<ul>
+					<li><b>Scan the barcode before you toss it</b>: it comes off the stock, and a screen across the kitchen says so in color.</li>
+					<li><b>Modes</b>: Consume, Opened, Discard for what went bad, and Inventory to see how many are left and add to the list or print a label. Opened and Discard go back to Consume after one scan.</li>
+					<li><b>Undo</b>, <b>+1</b> for one more of the same, and <b>Recent</b>, the last five, each with its own Undo.</li>
+					<li><b>Keeps scanning offline</b>: scans wait, and go through when the server answers.</li>
+					<li><b>Pairs by scanning a QR code</b> on Basil Server's admin page, which then holds its settings. <span class="t">Basil Server</span></li>
+					<li><b>In Home Assistant</b>: the last item, status, waiting scans and mode.</li>
+				</ul>
+			</section>
+
+			<section class="area" id="bulk">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20,2H4C3,2,2,2.9,2,4v3.01C2,7.73,2.43,8.35,3,8.7V20c0,1.1,1.1,2,2,2h14c0.9,0,2-0.9,2-2V8.7c0.57-0.35,1-0.97,1-1.69V4 C22,2.9,21,2,20,2z M15,14H9v-2h6V14z M20,7H4V4h16V7z"/></svg></span>Basil Bulk</h3>
+				<ul>
+					<li><b>A touch panel</b> for what comes by the case and goes one at a time: batteries, dishwasher tabs, paper towels.</li>
+					<li><b>Grab one, tap −</b>. Or open it to take up to four, add it to the shopping list, or <b>Set count</b> after counting the shelf.</li>
+					<li><b>An amber dot</b> when it's running low.</li>
+					<li><b>Shows the products marked Bulk</b>, and pairs with Basil Server by a code. <span class="t">Basil Server</span></li>
+					<li>The first touch on a dark screen only wakes it, so nothing is taken by mistake.</li>
+				</ul>
+			</section>
+
+			<section class="area" id="server">
+				<h3><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z"/></svg></span>Basil Server</h3>
+				<ul>
+					<li><b>Self-hosted</b>: a Home Assistant add-on, or Docker on any computer that's always on.</li>
+					<li><b>Import from Grocy</b>: products, stock, recipes, meal plan, chores, lists and users. Grocy is only read.</li>
+					<li><b>Backups</b>: export or restore in one file, or automatically every day or week, to a folder, Google Drive or WebDAV.</li>
+					<li><b>An admin page</b> for people, devices, the label printer, the MQTT broker, the AI key and a health line.</li>
+					<li><b>Product lookup</b>: which barcode catalogs to ask, in your order.</li>
+					<li><b>Labels</b> print through a Brother QL label service, or any Grocy label printer.</li>
+					<li><b>A documented API</b>: Grocy's REST API plus Basil's own. <a href="../api/">See it here</a>.</li>
+				</ul>
+			</section>
+		</div>
+	</main>
+
+	<footer>Basil · open source under the MIT license · since 2010</footer>
+</body>
+</html>
