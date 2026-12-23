@@ -145,7 +145,8 @@ footer { max-width: 1080px; margin: 0 auto; padding: 24px; color: var(--muted); 
 .day { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; margin: 0 0 64px; padding: 0; list-style: none; }
 @media (max-width: 1000px) { .day { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 480px) { .day { grid-template-columns: repeat(2, 1fr); } }
-.day a { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; font-size: 14px; font-weight: 700; text-align: center; line-height: 1.25; box-shadow: var(--shadow); }
+.day li { display: flex; }
+.day a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; font-size: 14px; font-weight: 700; text-align: center; line-height: 1.25; box-shadow: var(--shadow); }
 .day a:hover { border-color: var(--accent); }
 .day a small { font-weight: 500; color: var(--muted); font-size: 12px; }
 .day .blob { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); }
