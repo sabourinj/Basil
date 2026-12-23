@@ -68,7 +68,8 @@ a { color: var(--link); }
 .hero .wins li { position: relative; padding-left: 28px; margin: 6px 0; }
 .hero .wins li::before { content: "✓"; position: absolute; left: 0; color: #a5d6a7; font-weight: 800; }
 .hero p.small { font-size: 14px; color: #cdb7c6; }
-.hero img { width: 100%; border-radius: var(--radius); box-shadow: 0 20px 40px rgba(0, 0, 0, .3); }
+.hero-pic { border-radius: var(--radius); overflow: hidden; box-shadow: 0 20px 40px rgba(0, 0, 0, .3); }
+.hero-pic svg { display: block; width: 100%; height: auto; }
 .buttons { display: flex; gap: 12px; flex-wrap: wrap; }
 .button { display: inline-block; padding: 12px 22px; border-radius: 999px; font-weight: 700; text-decoration: none; background: #a5d6a7; color: #1f3d22; }
 .button.quiet { background: rgba(255, 255, 255, .12); color: #fbf6f9; }
@@ -131,7 +132,7 @@ h2 { font-size: 24px; margin: 0 0 6px; letter-spacing: -.2px; }
 .area .t { margin-left: 2px; }
 .features .sub { margin-bottom: 16px; }
 
-footer { max-width: 1080px; margin: 0 auto; padding: 24px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--border); }
+footer { max-width: 1080px; margin: 0 auto; padding: 24px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; }
 
 @media (max-width: 760px) {
 	.hero .in { grid-template-columns: 1fr; padding: 40px 20px 48px; }
@@ -345,3 +346,77 @@ footer { max-width: 1080px; margin: 0 auto; padding: 24px; color: var(--muted); 
 	.cmp tbody tr.grp th { padding-left: 12px; }
 	.cmp thead th { font-size: 12px; }
 }
+
+/* ---------- Basil today: each part on its device. Real screens, drawn devices ---------- */
+.today { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 48px; }
+.today figure { margin: 0; }
+.today figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); text-align: center; line-height: 1.35; }
+.today figcaption b { display: block; color: var(--text); font-size: 15px; }
+.stage { container-type: inline-size; aspect-ratio: 1; display: grid; place-items: center; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow);
+	background: radial-gradient(120% 90% at 30% 20%, #6a4560 0%, #5d3a50 45%, #422939 100%); }
+/* A rugged handheld: a scan window on top, keys below the screen */
+.pda { position: relative; top: 8cqw; width: 33%; padding: 18px 7px 30px; border-radius: 22px 22px 26px 26px; background: linear-gradient(90deg, #2b2b30, #3a3a41 50%, #2b2b30); box-shadow: 0 16px 30px rgba(0, 0, 0, .45), inset 0 0 0 1.5px rgba(255, 255, 255, .08); }
+.pda .win { position: absolute; left: 30%; right: 30%; top: 6px; height: 6px; border-radius: 4px; background: #111; box-shadow: inset 0 0 0 1px rgba(239, 154, 154, .5); }
+.pda img { display: block; width: 100%; aspect-ratio: 540 / 1000; object-fit: cover; object-position: top; border-radius: 6px; }
+.pda .keys { position: absolute; left: 14px; right: 14px; bottom: 9px; display: flex; gap: 6px; justify-content: center; }
+.pda .keys i { width: 18px; height: 10px; border-radius: 5px; background: #4a4a52; }
+.pda .keys i:nth-child(2) { width: 26px; background: #e0a030; }
+/* A tablet, landscape */
+.tablet { width: 86%; padding: 8px; border-radius: 16px; background: #1d0f18; box-shadow: 0 16px 30px rgba(0, 0, 0, .45), inset 0 0 0 1.5px rgba(255, 255, 255, .12); }
+.tablet img { display: block; width: 100%; border-radius: 8px; }
+/* Capture: a small square screen beside a countertop scanner */
+.cap { display: flex; align-items: flex-end; gap: 10px; width: 84%; }
+.hmi { flex: 1.15; padding: 7px; border-radius: 12px; background: linear-gradient(160deg, #f1eef0, #cfc9cd); box-shadow: 0 14px 26px rgba(0, 0, 0, .4); }
+.hmi .sc, .panel .sc { display: flex; flex-direction: column; border-radius: 5px; background: #5d3a50; color: #fff; overflow: hidden; }
+.hmi .sc { aspect-ratio: 1; }
+.hmi .hd, .panel .hd { display: flex; align-items: center; gap: 3px; padding: 3px 6px; background: #422939; font-size: 3.25cqw; font-weight: 700; }
+.hd i { font-style: normal; font-size: 3.25cqw; }
+.hd em { margin-left: auto; font-style: normal; color: #d3d3d3; }
+.hmi .ret { position: relative; flex: 1; display: grid; place-items: center; margin: 12% 14%; font-size: 3.25cqw; font-weight: 800; }
+.hmi .ret::before { content: ""; position: absolute; inset: 0; border: 2px solid #c9b8c4;
+	clip-path: polygon(0 0, 25% 0, 25% 2px, 2px 2px, 2px 25%, 0 25%, 0 75%, 2px 75%, 2px calc(100% - 2px), 25% calc(100% - 2px), 25% 100%, 75% 100%, 75% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 75%, 100% 75%, 100% 25%, calc(100% - 2px) 25%, calc(100% - 2px) 2px, 75% 2px, 75% 0, 100% 0, 100% 100%, 0 100%); }
+.gun { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.gun .head { position: relative; width: 100%; aspect-ratio: 1 / 1.05; border-radius: 28% 28% 22% 22%; background: linear-gradient(90deg, #1f1f23, #3a3a40 50%, #1f1f23); box-shadow: 0 10px 20px rgba(0, 0, 0, .45); }
+.gun .head::after { content: ""; position: absolute; left: 16%; right: 16%; top: 30%; bottom: 22%; border-radius: 12px; background: radial-gradient(70% 60% at 50% 60%, rgba(255, 60, 60, .35), #0c0c0e 70%); }
+.gun .head i { position: absolute; left: 24%; right: 24%; top: 9%; height: 6px; border-radius: 4px; background: #69f08a; box-shadow: 0 0 10px #69f08a; }
+.gun .neck { width: 44%; height: 14px; background: #1c1c20; }
+.gun .foot { width: 82%; position: relative; z-index: 1; height: 14px; border-radius: 8px 8px 4px 4px; background: linear-gradient(#2a2a2f, #151518); }
+/* Bulk: a portrait panel on the wall */
+.panel { width: 48%; padding: 6px; border-radius: 6px; background: #111; box-shadow: 0 0 0 4px #f1eef0, 0 16px 30px rgba(0, 0, 0, .45); }
+.panel .sc { padding-bottom: 9px; align-items: center; text-align: center; }
+.panel .hd { align-self: stretch; }
+.panel .nm { margin-top: 7%; font-size: 3.86cqw; }
+.panel .ct { margin-top: 2%; font-size: 6.91cqw; line-height: 1; }
+.panel small { font-size: 2.64cqw; color: #d3d3d3; }
+.panel .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 82%; margin-top: 5%; }
+.panel .btns i { padding: 3px 0; border-radius: 3px; background: #422939; font: normal 700 2.64cqw/1.2 var(--font); }
+.panel .btns i.w { grid-column: span 2; }
+.panel .btns i.g { background: #a5d6a7; color: #5d3a50; }
+.panel .btns i.c { grid-column: span 2; width: 60%; justify-self: center; }
+/* Where it began: small and quiet, above the footer */
+.heritage { max-width: 1080px; margin: 0 auto; padding: 0 24px 28px; display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 14px; }
+.heritage img { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; filter: saturate(.7); opacity: .9; }
+.heritage p { margin: 0; max-width: 40em; }
+.heritage b { color: var(--text); font-weight: 700; }
+@media (max-width: 860px) { .today { grid-template-columns: repeat(2, 1fr); } }
+/* The handheld's scan beam: a red fan from its window up to a line */
+.pda .win::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 260%; height: 15cqw; transform: translateX(-50%);
+	background: linear-gradient(to top, rgba(255, 70, 70, .5), rgba(255, 70, 70, .08)); clip-path: polygon(46% 100%, 54% 100%, 100% 0, 0 0); }
+.pda .win::after { content: ""; position: absolute; left: 50%; bottom: calc(100% + 15cqw - 1px); width: 270%; height: 3px; transform: translateX(-50%);
+	border-radius: 3px; background: #ff4d4d; box-shadow: 0 0 8px 2px rgba(255, 77, 77, .7); }
+/* The real leaf on the drawn screens, 0.82 of the name's height as in the wordmark */
+.hd img { height: 1em; aspect-ratio: 804 / 615; }
+/* The countertop scanner's beam: down from its window to a red patch on the counter */
+.gun .head { z-index: 1; }
+.gun .beam { position: absolute; left: 50%; top: 72%; width: 86%; height: calc(28% + 44px); transform: translateX(-50%); z-index: 2; pointer-events: none;
+	background: linear-gradient(to bottom, rgba(255, 70, 70, .32), rgba(255, 70, 70, .12)); clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); }
+.gun .beam::after { content: ""; position: absolute; left: -18%; right: -18%; bottom: -6px; height: 12px; border-radius: 50%;
+	background: radial-gradient(closest-side, rgba(255, 90, 90, .95), rgba(255, 77, 77, .35) 60%, rgba(255, 77, 77, 0)); }
+
+/* The real thing: unedited photos, like prints */
+.real { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin: 4px 0 48px; }
+.real figure { margin: 0; padding: 10px 10px 12px; background: #fff; border-radius: 6px; box-shadow: var(--shadow); transform: rotate(-1.2deg); }
+.real figure:nth-child(even) { transform: rotate(1.1deg); }
+.real img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 2px; }
+.real figcaption { margin-top: 8px; font-size: 13px; color: #6e5a67; text-align: center; }
+@media (max-width: 860px) { .real { grid-template-columns: repeat(2, 1fr); } }
