@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.8.38",
+    "version": "0.8.39",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
@@ -8119,7 +8119,18 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "description": "1 to be told Mine as \"mine\" (feature access_mine); it is \"view\" without, for apps that predate it",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/basil/school-meals/hidden": {
@@ -14311,10 +14322,28 @@
             "enum": [
               "none",
               "view",
+              "mine",
               "edit",
               "manage"
             ],
             "title": "Access"
+          },
+          "takes_mine": {
+            "type": "boolean",
+            "title": "Takes Mine",
+            "description": "Whether it has the Mine level: Chores and custom entities"
+          },
+          "people_fields": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Fields",
+            "description": "A custom entity's people fields; with none, Mine there is View"
           }
         },
         "additionalProperties": true,
@@ -14322,7 +14351,8 @@
         "required": [
           "key",
           "name",
-          "access"
+          "access",
+          "takes_mine"
         ],
         "title": "ModuleLevel"
       },
@@ -14332,6 +14362,7 @@
           "enum": [
             "none",
             "view",
+            "mine",
             "edit",
             "manage"
           ]
@@ -16973,6 +17004,7 @@
                   "enum": [
                     "none",
                     "view",
+                    "mine",
                     "edit",
                     "manage"
                   ],
