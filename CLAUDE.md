@@ -1,7 +1,7 @@
 # Basil hub
 
 Start Basil sessions here. This repo holds no app code: it maps the suite, and `.claude/settings.json` adds the
-five sibling repos as working directories, so one session can read, change, test and ship all of them.
+six sibling repos as working directories, so one session can read, change, test and ship all of them.
 Machine-specific facts (Home Assistant host, Pi hostname, device names, adb serials) go in `CLAUDE.local.md`,
 which is gitignored. Never put them in this file: the repo is public.
 
@@ -18,12 +18,15 @@ Shell scripts like `scripts/status.sh` run in Git Bash on Windows.
 | `../basil-android` | Kotlin, Compose, Ktor, kotlinx.serialization | `./gradlew testDebugUnitTest` | Feature branch, PR into `main`. Version bumped only at a release |
 | `../basil-capture` | Python on a Pi (`pi/`), ESPHome displays (`hmi/`), MQTT | `cd pi && uv run --no-project --with "paho-mqtt>=1.6,<2.0" --with PyYAML --with requests --with pyserial python -m unittest discover -s tests` (not `--with-requirements`: `evdev` only builds on Linux) | Feature branch, PR into `main`. No versions |
 | `../basil-bulk` | ESPHome C++ (`hmi/`), Python tools (`tools/`) | `cd tools && uv run --no-project python -m unittest discover -s tests` | Mostly straight to `main`. No versions |
+| `../basil-ha` | Home Assistant custom integration (Python 3.13+) with its dashboard cards (plain JS, no build step) | `uv run --python 3.13 --group test pytest`. Cards: `demo/index.html` | Straight to `main`. A release is a GitHub release `v<version>`, which HACS offers |
 
 * **basil-android**: its base branch is `main`, renamed from `master` in December 2026. A checkout made before then
   still has `master`: run `git status` and confirm the base branch before starting work there. The README's
   "Retrofit/Moshi" is out of date: the app uses Ktor.
 * **basil-bulk**: the bulk rules exist twice, in `hmi/basil_bulk.h` and `tools/basil_bulk_rules.py`. Change both
   together.
+* **basil-ha**: the cards only read the integration's entities and call Home Assistant's `todo.*` services, so
+  the API key never reaches a browser. Its own CLAUDE.md has the rest.
 * **Hands off**: `basil-server/data/` (a real database and API key), any `secrets.yaml`, and the Pi's
   `pi/config.yaml`.
 
@@ -54,8 +57,8 @@ API. basil-server is the reference implementation. Grocy's own spec is
 * **Schema changes**: before adding a table or column to basil-server, raise the data-model plan with the user,
   including how the importer fills it. Basil's migrations are numbered from 9001, apart from grocy's.
 * **Contract tests**: `contract/` checks every call each client makes against basil-server's routes. The web and
-  Android calls are read from their source, so new calls are covered automatically. Capture's and Bulk's calls
-  are listed by hand in `CALLS`: add to them when those clients change. Run them with
+  Android calls are read from their source, so new calls are covered automatically. Capture's, Bulk's and
+  Home Assistant's calls are listed by hand in `CALLS`: add to them when those clients change. Run them with
   `uv run --project ../basil-server/server pytest contract` from this folder.
 * **The API description**: basil-server describes its whole API as OpenAPI 3.1 (`server/basil_server/apidoc.py`,
   served at `/api/openapi/specification`), and the hub publishes it on GitHub Pages from `docs/api/openapi.json`.
@@ -81,13 +84,13 @@ start and the end of cross-repo work.
 The backlog for the whole suite is this hub's GitHub Issues (`sabourinj/Basil`), even for work in one repo. When
 the user says to note something for later, or work turns up that isn't being done now, open an issue with
 `gh issue create --repo sabourinj/Basil`: what and why, which files, and enough to start on it cold. Label it
-with each repo it touches (`server`, `web`, `android`, `capture`, `bulk`) and `bug` or `enhancement`. Before
+with each repo it touches (`server`, `web`, `android`, `capture`, `bulk`, `ha`) and `bug` or `enhancement`. Before
 starting work, `gh issue list --repo sabourinj/Basil` shows what's waiting.
 
 Close an issue from the commit or PR that ships it: "Fixes sabourinj/Basil#12" in the message. Issues are
 public, like this file: no machine-specific details.
 
-Everything happens in the hub: the five app repos have Issues and Discussions turned off, and questions, ideas
+Everything happens in the hub: the six app repos have Issues and Discussions turned off, and questions, ideas
 and release announcements go in the hub's Discussions.
 
 ## Pushing
