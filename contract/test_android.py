@@ -42,10 +42,26 @@ def test_every_call_is_served(app):
 	check_calls(app, android_calls() + GEMINI)
 
 
+# server?.features.orEmpty().contains("nav_order")
+FEATURE_CHECK = re.compile(r'\bfeatures\.orEmpty\(\)\.contains\(\s*"([a-z_]+)"\s*\)')
+# Listed only when the server has a Gemini key, which the test server hasn't
+NEEDS_SETUP = {'gemini'}
+
+
+def android_features():
+	found = set()
+	for kt in ANDROID.glob('app/src/main/**/*.kt'):
+		found |= set(FEATURE_CHECK.findall(kt.read_text(encoding='utf-8')))
+	return found
+
+
 def test_server_lists_its_features(api):
-	# Both apps read server.features to decide what to offer: the server's Gemini (no key here), its
-	# barcode lookup (on unless an admin turns it off), and the product columns grocy hasn't got
-	assert api.get('/system/info')['server']['features'] == ['barcode_lookup', 'product_brand', 'product_flags', 'product_fields', 'key_names', 'nav_order', 'field_scan', 'field_lookup', 'item_labels', 'codes_on_cards', 'start_screen', 'view_prefs', 'device_pairing', 'act_as', 'module_access', 'user_options']
+	# The app reads server.features to decide what to offer, so the server must list every feature the app
+	# looks for. Read from the app's source, like the calls; the server may list more (other apps' features).
+	wanted = android_features()
+	assert len(wanted) > 10, 'the scan found too few features: has the app changed how it reads them?'
+	listed = set(api.get('/system/info')['server']['features'])
+	assert sorted(wanted - NEEDS_SETUP - listed) == []
 
 
 def test_scan_a_barcode(api, product):
