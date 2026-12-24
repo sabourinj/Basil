@@ -21,6 +21,8 @@ CALLS = [
 	('GET', '/objects/recipes'),
 	('GET', '/objects/products/1'),
 	('GET', '/chores'),
+	('GET', '/objects/chores'),
+	('GET', '/objects/chores_log'),
 	('POST', '/chores/1/execute'),
 	('GET', '/stock'),
 	('GET', '/recipes/fulfillment'),
@@ -161,3 +163,11 @@ def test_chore_skip_reschedule_and_make(api: Api):
 	row = next(c for c in api.get('/chores') if c['chore_id'] == daily)
 	assert row['next_estimated_execution_time'].startswith('2030-01-02')
 	assert any(c['chore_id'] == chore for c in api.get('/chores'))
+	# what automations moved over from grocy's integration read: the description, and when it was last done
+	api.put(f'/objects/chores/{chore}', {'description': 'Both kettles'})
+	assert next(c for c in api.get('/objects/chores') if c['id'] == chore)['description'] == 'Both kettles'
+	assert 'last_tracked_time' in next(c for c in api.get('/chores') if c['chore_id'] == daily)
+	api.post(f'/chores/{chore}/execute', {})
+	# when each chore was last done, skips left out, as grocy's integration shows it
+	done = api.get('/objects/chores_log', params=[('query[]', 'skipped=0'), ('query[]', 'undone=0'), ('query[]', 'tracked_time>=2000-01-01')])
+	assert {int(r['chore_id']) for r in done} == {chore} and all(r['tracked_time'] for r in done)
