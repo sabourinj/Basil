@@ -10,8 +10,9 @@ stays in Home Assistant, and it brings the cards with it.
 1. **Make an account for it.** On Basil Server's admin page, open **Accounts**, choose **New service**, and call
    it *Home Assistant*. Set its access per module: **None** hides a module, **View** shows it, and **Edit** also
    lets the dashboard tick off the shopping list and mark chores done. Copy its API key.
-2. **Install the integration.** In HACS, open the menu (⋮) › **Custom repositories**, add
-   `https://github.com/sabourinj/basil-ha` as an **Integration**, download **Basil**, and restart Home Assistant.
+2. **Install the integration.** In **Settings › Marketplace**, add `https://github.com/sabourinj/basil-ha` as a
+   custom repository, install **Basil**, and restart Home Assistant. (On a Home Assistant older than 2026.12, add
+   it in HACS under **Custom repositories** as an **Integration** instead.)
 3. **Connect it.** **Settings › Devices & services › Add integration › Basil**. For the server address, use
    the internal address Basil Server's admin page shows when it runs as the add-on (`http://<hostname>:9283`),
    or the address you use in the apps. Paste the key.
