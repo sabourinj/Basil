@@ -26,8 +26,23 @@ EXTRA = [
 ]
 
 
+HOLE = '\x00'  # where a ${...} was
+
+
+def fill_holes(src: str) -> str:
+	"""The source with every ${...} in a template literal made one HOLE, innermost first, so a template inside
+	one (`/x${id ? `?id=${id}` : ''}`) doesn't end the path at its backtick."""
+	while True:
+		filled = re.sub(r'\$\{[^{}`]*\}', HOLE, src)
+		filled = re.sub(r'\$\{[^{}]*?`[^`]*`[^{}]*?\}', HOLE, filled)
+		if filled == src:
+			return src
+		src = filled
+
+
 def normalize(path: str) -> str:
-	path = re.sub(r'\$\{[^}]*\}', '1', path).split('?')[0]
+	path = re.sub(r'(?<=/)' + HOLE, '1', path)  # /stock/${id}: a path segment
+	path = re.split('[?' + HOLE + ']', path)[0]  # /x${query}: what's after it is the query
 	return path + 'x' if path.endswith('/') else path  # '/files/userfiles/' + name
 
 
@@ -36,7 +51,7 @@ def web_calls():
 	for js in WWW.glob('*.js'):
 		if js.name in ('mock.js', 'config.js'):
 			continue  # the demo's fake server, and settings
-		src = js.read_text(encoding='utf-8')
+		src = fill_holes(js.read_text(encoding='utf-8'))
 		calls |= {(HELPERS[m], normalize(p)) for m, p in HELPER_CALL.findall(src)}
 		calls |= {(m, normalize(p)) for m, p in RAW_CALL.findall(src)}
 	return sorted(calls)
