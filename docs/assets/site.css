@@ -223,6 +223,44 @@ footer { max-width: 1080px; margin: 0 auto; padding: 24px; color: var(--muted); 
 .scr .acts span { flex: 1; padding: 7px 0; border-radius: 10px; text-align: center; font-weight: 800; font-size: 11px; background: rgba(255, 255, 255, .1); }
 .scr .acts .pri { background: #a5d6a7; color: #1f3d22; }
 
+/* Basil Capture: its square screen (480 px on the device, drawn in its units) beside a countertop scanner */
+.cap { display: flex; align-items: flex-end; gap: 26px; }
+.cap .dev { width: 214px; padding: 12px; border-radius: 20px; background: #e8e4e7; box-shadow: 0 24px 50px rgba(0, 0, 0, .45), inset 0 -3px 0 rgba(0, 0, 0, .08); }
+.cap .lcd { --u: calc(190px / 480); position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 3px; outline: 5px solid #111; background: #a5d6a7; color: #5d3a50; }
+.cap .hd { position: absolute; inset: 0 0 auto; height: calc(72 * var(--u)); display: flex; align-items: center; gap: calc(10 * var(--u)); padding-left: calc(20 * var(--u)); background: #422939; color: #fff; font: 700 calc(50 * var(--u))/1 Roboto, system-ui, sans-serif; }
+.cap .hd b { font-size: calc(38 * var(--u)); }
+.cap .hd img { height: calc(32 * var(--u)); }
+.cap .hd i { position: absolute; top: calc(8 * var(--u)); right: calc((12 + (var(--slot) - 1) * 80) * var(--u)); width: calc(56 * var(--u)); height: calc(56 * var(--u)); display: grid; place-items: center; font: 700 normal calc(28 * var(--u))/1 Montserrat, system-ui, sans-serif; }
+.cap .hd svg { width: calc(32 * var(--u)); height: calc(32 * var(--u)); fill: #fff; }
+.cap .drain { position: absolute; left: 0; top: calc(72 * var(--u)); width: 62%; height: calc(6 * var(--u)); background: #5d3a50; }
+.cap .st { position: absolute; left: 0; right: 0; top: calc(264 * var(--u)); transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(22 * var(--u)); text-align: center; font: 500 calc(34 * var(--u))/1.2 Montserrat, system-ui, sans-serif; }
+.cap .st b { font-size: calc(42 * var(--u)); }
+.cap .st em { padding: 0 calc(22 * var(--u)); border-radius: 999px; background: #5d3a50; color: #fff; font-style: normal; font-size: calc(24 * var(--u)); line-height: calc(48 * var(--u)); }
+/* The scanner: a dark head on a stand, its light green after a good read, a red glow under it */
+.scanner { position: relative; width: 118px; height: 214px; }
+.scanner b { position: absolute; left: 0; right: 0; top: 0; height: 168px; border-radius: 34px 34px 26px 26px; background: linear-gradient(160deg, #3a3a3d, #161617 60%); box-shadow: 0 20px 40px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .15); }
+.scanner b::before { content: ""; position: absolute; left: 22px; right: 22px; top: 12px; height: 7px; border-radius: 4px; background: #7ee08a; box-shadow: 0 0 14px #7ee08a; }
+.scanner b::after { content: ""; position: absolute; left: 14px; right: 14px; top: 34px; bottom: 22px; border-radius: 22px 22px 18px 18px; background: linear-gradient(180deg, #0b0b0c, #26262a); }
+.scanner s { position: absolute; left: 30px; right: 30px; top: 160px; height: 30px; background: #1b1b1c; }
+.scanner u { position: absolute; left: 8px; right: 8px; bottom: 0; height: 26px; border-radius: 12px 12px 8px 8px; background: linear-gradient(180deg, #2a2a2c, #111); }
+.scanner::after { content: ""; position: absolute; left: -10px; right: -40px; bottom: -26px; height: 26px; border-radius: 50%; background: radial-gradient(closest-side, rgba(239, 83, 80, .55), transparent); }
+@media (max-width: 420px) { .cap { gap: 12px; } .cap .dev { width: 170px; padding: 10px; } .cap .lcd { --u: calc(150px / 480); } .scanner { zoom: .72; } }
+
+/* Basil Bulk: its portrait wall panel (800 x 1280 on the device, drawn in its units) on the list */
+.bulk { width: 244px; padding: 9px; border-radius: 10px; background: #f2f0f1; box-shadow: 0 24px 50px rgba(0, 0, 0, .45); }
+.bulk .lcd { --u: calc(226px / 800); position: relative; aspect-ratio: 800 / 1280; overflow: hidden; border: 6px solid #111; border-radius: 4px; background: #5d3a50; color: #fff; font-family: Montserrat, system-ui, sans-serif; }
+.bulk .hd { display: flex; align-items: center; gap: calc(23 * var(--u)); height: calc(120 * var(--u)); padding-left: calc(36 * var(--u)); background: #422939; font: 700 calc(98 * var(--u))/1 Roboto, system-ui, sans-serif; }
+.bulk .hd img { height: calc(80 * var(--u)); }
+.bulk .rows { padding-top: calc(16 * var(--u)); }
+.bulk .r { position: relative; display: flex; align-items: center; height: calc(132 * var(--u)); margin: 0 calc(24 * var(--u)) calc(10 * var(--u)); padding: 0 calc(16 * var(--u)) 0 calc(56 * var(--u)); border-radius: calc(20 * var(--u)); background: #422939; }
+.bulk .low { position: absolute; left: calc(20 * var(--u)); top: 50%; width: calc(20 * var(--u)); height: calc(20 * var(--u)); margin-top: calc(-10 * var(--u)); border-radius: 50%; background: #ffcc80; }
+.bulk .nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: calc(46 * var(--u)); }
+.bulk .ct { width: calc(150 * var(--u)); text-align: right; font-size: calc(64 * var(--u)); font-weight: 700; line-height: 1; }
+.bulk .ct small { display: block; margin-top: calc(6 * var(--u)); font-size: calc(32 * var(--u)); font-weight: 400; color: #d3d3d3; }
+.bulk .tk { flex: none; display: grid; place-items: center; width: calc(104 * var(--u)); height: calc(104 * var(--u)); margin-left: calc(14 * var(--u)); border-radius: calc(26 * var(--u)); background: #5d3a50; font-size: calc(64 * var(--u)); font-weight: 700; }
+.bulk .tk.on { background: #a5d6a7; color: #5d3a50; box-shadow: 0 0 0 calc(10 * var(--u)) rgba(165, 214, 167, .25); }
+.bulk .toast { position: absolute; left: 0; right: 0; bottom: calc(60 * var(--u)); text-align: center; font-size: calc(34 * var(--u)); color: #a5d6a7; }
+
 @media (max-width: 860px) {
 	.job { grid-template-columns: 1fr; gap: 24px; margin-bottom: 56px; }
 	.job:nth-of-type(even) .art { order: 0; }
