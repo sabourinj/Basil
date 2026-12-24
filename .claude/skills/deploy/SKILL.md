@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Ship Basil changes to every repo they touch, in dependency order (basil-server, basil-web, basil-android, basil-capture, basil-bulk). Use when the user says deploy, ship, release or push for Basil work, or at the end of a cross-repo feature.
+description: Ship Basil changes to every repo they touch, in dependency order (basil-server, basil-web, basil-android, basil-capture, basil-bulk, basil-ha). Use when the user says deploy, ship, release or push for Basil work, or at the end of a cross-repo feature.
 ---
 
 # Deploy Basil
@@ -65,6 +65,13 @@ Server first, so a client never calls an endpoint that isn't live yet. Skip repo
 2. ESPHome Builder pulls `hmi/basil-bulk.yaml` from GitHub when it builds, so the user clicks Install on the panel
    in the ESPHome dashboard. From the command line:
    `cd hmi && esphome -s device reterminal run basil-bulk.yaml`.
+
+### basil-ha
+1. Bump `version` in `custom_components/basil/manifest.json`, `pyproject.toml` and `BASIL_CARDS_VERSION` in
+   `custom_components/basil/www/basil-cards.js` together. Run its tests. Commit and push `main`.
+2. Make a GitHub release: `gh release create v<version> --repo sabourinj/basil-ha --generate-notes`. HACS offers
+   the new release as an update; the user installs it in HACS and restarts Home Assistant. Browsers fetch the
+   new cards by themselves (the card URL carries the version).
 
 ## 4. Report
 

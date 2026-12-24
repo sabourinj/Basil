@@ -8,12 +8,13 @@ version() {
 		basil-server)  sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\}/\1/p' basil-server/server/config.yaml ;;
 		basil-web)     sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\}/\1/p' basil-web/basil/config.yaml ;;
 		basil-android) sed -n 's/^app-version-name *= *"\(.*\)"/\1/p' basil-android/gradle/libs.versions.toml ;;
+		basil-ha)      sed -n 's/^ *"version": *"\(.*\)"/\1/p' basil-ha/custom_components/basil/manifest.json ;;
 		*)             echo "-" ;;
 	esac
 }
 
 printf '%-15s %-28s %-7s %-14s %s\n' REPO BRANCH DIRTY AHEAD/BEHIND VERSION
-for r in Basil basil-server basil-web basil-android basil-capture basil-bulk; do
+for r in Basil basil-server basil-web basil-android basil-capture basil-bulk basil-ha; do
 	if [ ! -d "$r/.git" ]; then printf '%-15s (missing)\n' "$r"; continue; fi
 	branch=$(git -C "$r" branch --show-current)
 	dirty=$(git -C "$r" status --porcelain | wc -l | tr -d ' ')

@@ -31,6 +31,7 @@ so a scan on any of them shows up on all the others straight away.
 | **[Basil Web](https://github.com/sabourinj/basil-web)** | The same screens in a browser, plus setting things up | Any computer or tablet, or inside Home Assistant | Handy for planning and set-up |
 | **[Basil Capture](https://github.com/sabourinj/basil-capture)** | A scanner that stays put: scan an item as you use it up, and a small screen shows what happened | A Raspberry Pi with a USB scanner, by the pantry or bin | Optional |
 | **[Basil Bulk](https://github.com/sabourinj/basil-bulk)** | A touch panel for things bought by the case: tap to take one | A wall-mounted touch screen | Optional |
+| **[Basil for Home Assistant](https://github.com/sabourinj/basil-ha)** | Cards for the shopping list, stock to use up, today's meals and chores due | A Home Assistant dashboard, like a wall tablet | Optional. [Setup guide](docs/home-assistant.md) |
 
 | On a handheld scanner | Capture, by the pantry | Bulk, in the garage |
 |:---:|:---:|:---:|
@@ -40,7 +41,8 @@ so a scan on any of them shows up on all the others straight away.
   Phone or scanner ─┐
   Web browser ──────┤
   Capture scanner ──┼──►  Basil Server  (or Grocy)
-  Bulk panel ───────┘
+  Bulk panel ───────┤
+  Home Assistant ───┘
 ```
 
 ## Your own lists
@@ -99,7 +101,7 @@ changing all of them at once.
 * **The API** is described in OpenAPI 3.1 in [docs/api](docs/api/): Grocy's REST API plus Basil Server's own.
   A running server also serves its copy at `/api/openapi/specification`.
 * **Contract tests** in `contract/` check every call each app makes against Basil Server:
-  `uv run --project ../basil-server/server pytest contract`, with the six repos cloned side by side.
+  `uv run --project ../basil-server/server pytest contract`, with the seven repos cloned side by side.
 * `scripts/status.sh` shows every repo's branch, changes and version. `CLAUDE.md` and `.claude/` set up
   [Claude Code](https://claude.com/claude-code) to work across all the repos from here.
 
