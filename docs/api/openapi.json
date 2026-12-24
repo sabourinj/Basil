@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.8.4",
+    "version": "0.8.36",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
@@ -63,6 +63,9 @@
       "name": "API keys"
     },
     {
+      "name": "School menu"
+    },
+    {
       "name": "Devices"
     },
     {
@@ -70,6 +73,9 @@
     },
     {
       "name": "Database"
+    },
+    {
+      "name": "Backups"
     },
     {
       "name": "Lookups"
@@ -82,6 +88,24 @@
     },
     {
       "name": "Me"
+    },
+    {
+      "name": "School meals"
+    },
+    {
+      "name": "Custom fields"
+    },
+    {
+      "name": "Log fields"
+    },
+    {
+      "name": "Dashboards"
+    },
+    {
+      "name": "Recently added"
+    },
+    {
+      "name": "Activity"
     }
   ],
   "paths": {
@@ -5006,6 +5030,260 @@
         }
       }
     },
+    "/admin/school-menu": {
+      "get": {
+        "tags": [
+          "School menu"
+        ],
+        "summary": "The school whose menu goes in the meal plan, and the menu services there are (ADMIN)",
+        "operationId": "school_menu_api_admin_school_menu_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchoolMenu"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "School menu"
+        ],
+        "summary": "Set the schools, which meals each one's menu goes in and who eats there; none clears them (ADMIN)",
+        "operationId": "save_school_menu_api_admin_school_menu_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchoolMenuChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done, nothing to return"
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/school-menu/types": {
+      "get": {
+        "tags": [
+          "School menu"
+        ],
+        "summary": "The item types a school's menu uses, to choose which show (ADMIN)",
+        "operationId": "school_menu_types_api_admin_school_menu_types_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchoolMenuTypes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the server depends on couldn't be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "description": "mealviewer (the default), nutrislice, schoolcafe, healthepro or ical",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "school",
+            "in": "query",
+            "required": false,
+            "description": "The school as the service knows it (see PUT); the saved school without",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "building",
+            "in": "query",
+            "required": false,
+            "description": "The school's name, for SchoolCafé",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/admin/school-menu/sync": {
+      "post": {
+        "tags": [
+          "School menu"
+        ],
+        "summary": "Put the next 14 days of the menu in the meal plan now (ADMIN)",
+        "operationId": "sync_school_menu_api_admin_school_menu_sync_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchoolMenuSynced"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the server depends on couldn't be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/mqtt": {
       "get": {
         "tags": [
@@ -5653,6 +5931,699 @@
         }
       }
     },
+    "/admin/backups": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "The schedule, the last backup, the cloud target and the saved backups (ADMIN)",
+        "operationId": "get_backups_api_admin_backups_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backups"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Set the schedule, how many to keep, and the cloud target (ADMIN)",
+        "operationId": "save_backups_api_admin_backups_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done, nothing to return"
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/backups/run": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Back up now, here and to the cloud target (ADMIN)",
+        "operationId": "run_backup_api_admin_backups_run_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Taken by something else: error_message says what",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/backups/test": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Check the cloud target can be reached (ADMIN)",
+        "operationId": "test_target_api_admin_backups_test_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupTest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the server depends on couldn't be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/backups/gdrive/connect": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Start Google's sign-in: a code to enter at google.com/device (ADMIN)",
+        "operationId": "gdrive_connect_api_admin_backups_gdrive_connect_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveCode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the server depends on couldn't be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/backups/gdrive/poll": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Whether Google's sign-in is done (ADMIN)",
+        "operationId": "gdrive_poll_api_admin_backups_gdrive_poll_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveConnection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the server depends on couldn't be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/backups/export": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Download a backup of the database and files, as a zip (ADMIN)",
+        "operationId": "export_api_admin_backups_export_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/zip": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/backups/restore": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Replace everything with a backup: its zip, or a grocy.db, as the body (ADMIN)",
+        "operationId": "restore_upload_api_admin_backups_restore_post",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restored"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Taken by something else: error_message says what",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/backups/saved/{name}": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Download a saved backup (ADMIN)",
+        "operationId": "download_saved_api_admin_backups_saved__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/zip": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Delete a saved backup (ADMIN)",
+        "operationId": "delete_saved_api_admin_backups_saved__name__delete",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, nothing to return"
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/backups/saved/{name}/restore": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Replace everything with a saved backup (ADMIN)",
+        "operationId": "restore_saved_api_admin_backups_saved__name__restore_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restored"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Taken by something else: error_message says what",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/db/tables": {
       "get": {
         "tags": [
@@ -5949,6 +6920,57 @@
           }
         },
         "security": []
+      }
+    },
+    "/basil/bulk": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "The products marked Bulk, with their stock, for Basil Bulk",
+        "operationId": "bulk_items_api_basil_bulk_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkItems"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/basil/devices/me/config": {
@@ -7094,6 +8116,1483 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/school-meals/hidden": {
+      "get": {
+        "tags": [
+          "School meals"
+        ],
+        "summary": "The school meals hidden from the meal plan",
+        "description": "A school meal (services/school_menus.py) that a person deleted is hidden for its day: the server doesn't\nadd it back. These are the ones an app can offer to show again.",
+        "operationId": "hidden_school_meals_api_basil_school_meals_hidden_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HiddenSchoolMeals"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "First day, YYYY-MM-DD; today without",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Last day, YYYY-MM-DD",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/basil/school-meals/show": {
+      "post": {
+        "tags": [
+          "School meals"
+        ],
+        "summary": "Put a hidden school meal back in the meal plan",
+        "operationId": "show_school_meal_api_basil_school_meals_show_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchoolMealShow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchoolMealShown"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/school-meals/{entry_id}/kids": {
+      "put": {
+        "tags": [
+          "School meals"
+        ],
+        "summary": "Who's having a school meal: some of its school's users",
+        "description": "A school meal comes tagged with its school's users (the admin page's School menus); untag one for a\nday, e.g. a kid who brings lunch from home.",
+        "operationId": "set_school_meal_kids_api_basil_school_meals__entry_id__kids_put",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchoolMealKids"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchoolMealKidsChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/userfields/{field_id}/as-people": {
+      "get": {
+        "tags": [
+          "Custom fields"
+        ],
+        "summary": "What a field changed into a people field would keep",
+        "description": "Each value is split into names and each matched to a user by first name, username, last name or full name;\na name that matches no one is dropped when the field's type becomes \"user\". Asked before saving that change.",
+        "operationId": "people_preview_api_basil_userfields__field_id__as_people_get",
+        "parameters": [
+          {
+            "name": "field_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Field Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeoplePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/field-log/{entity_id}": {
+      "get": {
+        "tags": [
+          "Log fields"
+        ],
+        "summary": "A custom entity's log fields and their entries",
+        "description": "Who logged how much, and when, on the entity's log fields: of one item, or of all for a report; since a\ndate if given. People are the server's users, to say who an entry was.",
+        "operationId": "get_field_log_api_basil_field_log__entity_id__get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "object_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldLog"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/field-log": {
+      "post": {
+        "tags": [
+          "Log fields"
+        ],
+        "summary": "Log an entry on an item",
+        "description": "The field's value becomes the total of its entries. Without amount, the field's step is logged; without\nuser_id, it's the caller's, and null logs it as no one's. Only someone who manages the list logs for someone else.",
+        "operationId": "add_field_log_api_basil_field_log_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldLogAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldLogAdded"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/field-log/{entry_id}": {
+      "delete": {
+        "tags": [
+          "Log fields"
+        ],
+        "summary": "Delete an entry",
+        "operationId": "delete_field_log_api_basil_field_log__entry_id__delete",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldLogRemoved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/dashboard": {
+      "get": {
+        "tags": [
+          "Dashboards"
+        ],
+        "summary": "Figures over a period, each beside the period before",
+        "description": "Spent, thrown out and used in time for stock, and items added, Log field totals and pick-from-a-list\ncounts for each custom entity turned on for the dashboard. Needs View on Dashboards; past that, a section\nthe caller can't view is left out, so the answer is never refused for that.",
+        "operationId": "get_dashboard_api_basil_dashboard_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "description": "How many days, to today: 1 to 731; 30 without",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Last day, YYYY-MM-DD; today without",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/products/recent": {
+      "get": {
+        "tags": [
+          "Recently added"
+        ],
+        "summary": "Products made since they were last looked over",
+        "description": "Recently added: the products waiting to be looked over, newest first, with when they were made, who made\nthem and how they were connected, and the fields the list can fix (name, brand, group, location, picture).\nNeeds Manage on stock (admins have it).",
+        "operationId": "recent_products_api_basil_products_recent_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentProducts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/products/recent/count": {
+      "get": {
+        "tags": [
+          "Recently added"
+        ],
+        "summary": "How many products are waiting to be looked over",
+        "description": "The number the apps' menus show beside Recently added. Needs Manage on stock.",
+        "operationId": "recent_products_count_api_basil_products_recent_count_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/products/recent/reviewed": {
+      "post": {
+        "tags": [
+          "Recently added"
+        ],
+        "summary": "Mark products looked over",
+        "description": "Takes products off Recently added, for everyone: {\"product_ids\": [...]} (the ones dismissed, or the one\nwhose fix was just saved), or {\"all\": true}. Ones already looked over, or gone, are skipped. Needs Manage on stock.",
+        "operationId": "recent_products_reviewed_api_basil_products_recent_reviewed_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductsReviewed"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductsReviewedResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/chores/executions/delete": {
+      "post": {
+        "tags": [
+          "Chores"
+        ],
+        "summary": "Remove chore executions from the log for good",
+        "description": "Removes executions from the chore log, say ones an automation logged by mistake: grocy can only undo them,\nwhich leaves each in the log, and in Activity, marked undone. Ones not in the log are skipped. The chores'\nnext turns are worked out again. Needs Manage on chores.",
+        "operationId": "chore_executions_delete_api_basil_chores_executions_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoreExecutionsDelete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreExecutionsDeleted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/activity": {
+      "get": {
+        "tags": [
+          "Activity"
+        ],
+        "summary": "What's happened across the household, newest first",
+        "description": "Activity: stock changes, new products, shopping, recipes, the meal plan, chores, custom entities' items and\nlogs, and for admins people, keys, devices and sign-ins, each with who did it and how they were connected.\nSomeone sees the modules they manage; an admin sees everything. Refused (403) for someone who manages nothing.",
+        "operationId": "activity_feed_api_basil_activity_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Activity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "sources",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated source ids to show (Activity.sources); all of the caller's without",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The next an earlier page gave, for the page after it",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Entries a page, 1 to 200; 100 without",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/basil/recipes/requests": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Recipes people asked for, most wanted first",
+        "description": "Each recipe someone asked to have made, with how many asked, who, and whether the caller did. A\nrecipe's requests clear when one of its meal plan entries is marked done. Needs View on Recipes.",
+        "operationId": "recipe_requests_get_api_basil_recipes_requests_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeRequests"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/recipes/{recipe_id}/request": {
+      "put": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Ask for a recipe to be made",
+        "description": "Adds the caller's request, once: asking again changes nothing. It stays until the recipe is marked done\non the meal plan. Needs View on Recipes.",
+        "operationId": "recipe_request_put_api_basil_recipes__recipe_id__request_put",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Take back one's own request",
+        "description": "Removes the caller's request for it; anyone else's stay. Needs View on Recipes.",
+        "operationId": "recipe_request_delete_api_basil_recipes__recipe_id__request_delete",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/recipes/{recipe_id}/steps": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "A recipe's instructions as steps",
+        "description": "The steps saved for cooking mode, or, for a recipe without them or whose description was edited\nelsewhere since (grocy's own page), the description's paragraphs, lines or list items.",
+        "operationId": "recipe_steps_get_api_basil_recipes__recipe_id__steps_get",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeSteps"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Save them, and the description to match",
+        "description": "Saves the steps in order, blank ones dropped, and writes them into the recipe's description as a\nnumbered list, so grocy still shows them. [] clears both.",
+        "operationId": "recipe_steps_put_api_basil_recipes__recipe_id__steps_put",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeSteps"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeStepsChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/recipes": {
+      "post": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "A new recipe from a meal idea, its ingredients matched to products",
+        "description": "For a meal idea a person picks (Gemini's, in the apps): the recipe, its steps, and an ingredient row\nfor each ingredient, on the product of that name or the stock item the idea named. One no product\nmatches becomes a new product, so it shows as missing and can go on the shopping list; a pantry staple\nor water that matches none is left out (\"skipped\"), and so is any new one for a user who can't add\nproducts. Amounts are in the ingredient's unit where the product converts to it; otherwise the row\nshows the amount as written and only checks that some is in stock.",
+        "operationId": "recipe_from_idea_api_basil_recipes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeFromIdea"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeMade"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/recipes/amount-checks": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Ingredient amounts that look like the wrong unit",
+        "description": "Ingredient rows whose amount likely means a count of something smaller than the product's stock unit:\n\"piece\" when the product has a unit for one piece (2 eggs stored as 2 Packs), \"bulk\" when it has none\nand the row asks for 2 or more Bags or Loaves. Servings multiply these, so the apps ask about them, with a\nfix. One someone kept as it is isn't listed again.",
+        "operationId": "recipe_amount_checks_api_basil_recipes_amount_checks_get",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "query",
+            "required": false,
+            "description": "Only this recipe's; every normal recipe's without it",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AmountChecks"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/recipes/amount-checks/{recipe_pos_id}": {
+      "post": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Fix an ingredient amount, or keep it as it is",
+        "description": "Fixes the row as its check says, or keeps its amount (\"keep\"), so it isn't asked about again.\n-> the checks left on its recipe",
+        "operationId": "recipe_amount_check_settle_api_basil_recipes_amount_checks__recipe_pos_id__post",
+        "parameters": [
+          {
+            "name": "recipe_pos_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Pos Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AmountChecks"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AmountCheckAction"
               }
             }
           }
@@ -8881,6 +11380,222 @@
           }
         ]
       },
+      "Activity": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ActivitySource"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "The sources the caller may see: the modules they manage (all, for an admin), and Admin for an admin"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Newest first"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Pass as before for the page after this one; null on the last page"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting",
+            "description": "How many new products wait to be looked over (Recently added), for a caller with Manage on stock; null for anyone else"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "sources",
+          "items",
+          "next",
+          "waiting"
+        ],
+        "title": "Activity"
+      },
+      "ActivityItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Unique across sources, e.g. \"stock_log:812\"; with at, it orders entries sharing a moment"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Which source it belongs to (ActivitySource.id)"
+          },
+          "at": {
+            "type": "string",
+            "title": "At",
+            "description": "When, YYYY-MM-DD HH:MM:SS, server time"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "What happened, as the apps show it: \"Added Milk\", \"Did Take out the trash\", \"Signed in\""
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail",
+            "description": "A second line: \"2 Pieces · Fridge\", \"For Fri, Dec 26 · Dinner\"; null for none"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id",
+            "description": "users.id of who did it; null when the server can't tell"
+          },
+          "user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Name",
+            "description": "Their name, as the apps name people elsewhere; null for none"
+          },
+          "via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via",
+            "description": "How they were connected: \"Basil Capture · Kitchen\", \"Basil Web\", an API key's name; null when the server can't tell (rows from before 0.8.32, other than new products)"
+          },
+          "undone": {
+            "type": "boolean",
+            "title": "Undone",
+            "description": "It was undone afterwards (a stock change or a chore)"
+          },
+          "needs_review": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Review",
+            "description": "New products only: still waiting on Recently added to be looked over"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id",
+            "description": "The product it concerns, where there is one"
+          },
+          "recipe_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipe Id",
+            "description": "The recipe it concerns, where there is one"
+          },
+          "object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Id",
+            "description": "The custom entity item it concerns, for an entity's entries"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "at",
+          "text",
+          "detail",
+          "user_id",
+          "user_name",
+          "via",
+          "undone"
+        ],
+        "title": "ActivityItem"
+      },
+      "ActivitySource": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "products, stock, shopping, recipes, meal_plan, chores, entity:{id} for a custom entity, admin"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "As the apps show it: \"New products\", \"Stock\", a custom entity's caption, \"Admin\""
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "ActivitySource"
+      },
       "AdminMe": {
         "properties": {
           "https": {
@@ -9001,6 +11716,92 @@
         ],
         "title": "AdminMe"
       },
+      "AmountCheck": {
+        "properties": {
+          "recipe_pos_id": {
+            "type": "integer",
+            "title": "Recipe Pos Id",
+            "description": "The ingredient row (recipes_pos.id)"
+          },
+          "recipe_id": {
+            "type": "integer",
+            "title": "Recipe Id"
+          },
+          "product_id": {
+            "type": "integer",
+            "title": "Product Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "\"piece\": stored as whole stock units though the product has a unit for one piece, so likely meant as that many pieces; \"bulk\": 2 or more of a stock unit like a Bag or a Loaf, with no unit for one piece"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "The number as stored, in qu_id"
+          },
+          "qu_id": {
+            "type": "integer",
+            "title": "Qu Id",
+            "description": "The product's stock unit"
+          },
+          "fix_qu_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix Qu Id",
+            "description": "For \"piece\": the unit the fix shows the same number in"
+          },
+          "fix_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix Amount",
+            "description": "For \"piece\": what the fix stores, in the stock unit"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "recipe_pos_id",
+          "recipe_id",
+          "product_id",
+          "kind",
+          "amount",
+          "qu_id",
+          "fix_qu_id",
+          "fix_amount"
+        ],
+        "title": "AmountCheck"
+      },
+      "AmountChecks": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/AmountCheck"
+            },
+            "type": "array",
+            "title": "Checks"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "checks"
+        ],
+        "title": "AmountChecks"
+      },
       "Backup": {
         "properties": {
           "name": {
@@ -9024,6 +11825,373 @@
           "size"
         ],
         "title": "Backup"
+      },
+      "BackupCloud": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "gdrive",
+              "webdav"
+            ],
+            "title": "Type"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id",
+            "description": "Google Drive: the OAuth client ID"
+          },
+          "client_secret_set": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Secret Set"
+          },
+          "connected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected",
+            "description": "Google Drive: signed in, with a refresh token"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "Google Drive: the account it signed in as"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder",
+            "description": "Google Drive: the folder backups go in"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "WebDAV: the folder's address"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "password_set": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Set"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "BackupCloud"
+      },
+      "BackupCloudResult": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "removed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed",
+            "description": "Old backups trashed or deleted there"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "ok",
+          "target"
+        ],
+        "title": "BackupCloudResult"
+      },
+      "BackupSchedule": {
+        "properties": {
+          "schedule": {
+            "type": "string",
+            "enum": [
+              "off",
+              "daily",
+              "weekly"
+            ],
+            "title": "Schedule"
+          },
+          "at": {
+            "type": "string",
+            "title": "At",
+            "description": "Time of day, HH:MM, server time"
+          },
+          "keep": {
+            "type": "integer",
+            "title": "Keep",
+            "description": "How many to keep, here and in the cloud"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "schedule",
+          "at",
+          "keep"
+        ],
+        "title": "BackupSchedule"
+      },
+      "BackupStatus": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "title": "At",
+            "description": "When it started"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "scheduled": {
+            "type": "boolean",
+            "title": "Scheduled",
+            "description": "Made by the schedule, not Back up now"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "What went wrong"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File",
+            "description": "Its name in the data folder's backups/"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files",
+            "description": "Pictures and files in it"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "cloud": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupCloudResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled At",
+            "description": "When the last scheduled one ran"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "at",
+          "ok",
+          "scheduled"
+        ],
+        "title": "BackupStatus"
+      },
+      "BackupTest": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "ok",
+          "message"
+        ],
+        "title": "BackupTest"
+      },
+      "Backups": {
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/BackupSchedule"
+          },
+          "next_run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run",
+            "description": "When the next scheduled one is due"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the last one went"
+          },
+          "cloud": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupCloud"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where they are copied to, secrets left out"
+          },
+          "saved": {
+            "items": {
+              "$ref": "#/components/schemas/SavedBackup"
+            },
+            "type": "array",
+            "title": "Saved"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "settings",
+          "next_run",
+          "status",
+          "cloud",
+          "saved"
+        ],
+        "title": "Backups"
       },
       "BarcodeHit": {
         "properties": {
@@ -9159,6 +12327,95 @@
         ],
         "title": "Broker"
       },
+      "BulkItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount",
+            "description": "Stock in the product's stock unit; 0 for none"
+          },
+          "min_stock_amount": {
+            "type": "number",
+            "title": "Min Stock Amount",
+            "description": "0: no minimum set"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "The stock unit's name"
+          },
+          "unit_plural": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Plural",
+            "description": "Its plural, or the name when it has none"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "amount",
+          "min_stock_amount",
+          "unit",
+          "unit_plural"
+        ],
+        "title": "BulkItem"
+      },
+      "BulkItems": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BulkItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "BulkItems"
+      },
+      "ChoreExecutionsDeleted": {
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "title": "Deleted",
+            "description": "How many were in the log and are now gone"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "title": "ChoreExecutionsDeleted"
+      },
       "ConfigVersion": {
         "properties": {
           "config_version": {
@@ -9220,6 +12477,377 @@
           "expires"
         ],
         "title": "CreatedKey"
+      },
+      "Dashboard": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "from": {
+            "type": "string",
+            "title": "From",
+            "description": "First day of the period, YYYY-MM-DD"
+          },
+          "to": {
+            "type": "string",
+            "title": "To",
+            "description": "Last day, today unless asked for another"
+          },
+          "previous_from": {
+            "type": "string",
+            "title": "Previous From",
+            "description": "The period just before, of the same length"
+          },
+          "previous_to": {
+            "type": "string",
+            "title": "Previous To"
+          },
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "title": "Bucket",
+            "description": "By day up to 14 days, by week (from Monday) up to 120, by month beyond"
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardBucket"
+            },
+            "type": "array",
+            "title": "Buckets"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "The server's currency, e.g. USD"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardSection"
+            },
+            "type": "array",
+            "title": "Sections",
+            "description": "Stock, if the caller can view it, then each custom entity on the dashboard that they can view"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "days",
+          "from",
+          "to",
+          "previous_from",
+          "previous_to",
+          "bucket",
+          "buckets",
+          "currency",
+          "sections"
+        ],
+        "title": "Dashboard"
+      },
+      "DashboardBucket": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "title": "Start",
+            "description": "First day, YYYY-MM-DD"
+          },
+          "end": {
+            "type": "string",
+            "title": "End",
+            "description": "Last day, YYYY-MM-DD"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What a chart writes under it: \"Dec 15\", or \"Dec\" by month"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "label"
+        ],
+        "title": "DashboardBucket"
+      },
+      "DashboardChart": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "bars",
+              "breakdown"
+            ],
+            "title": "Type",
+            "description": "bars: series over the buckets, stacked; breakdown: rows, biggest first"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "money",
+              "percent",
+              "count",
+              "amount"
+            ],
+            "title": "Kind"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "series": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DashboardSeries"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series",
+            "description": "For bars"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DashboardRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows",
+            "description": "For a breakdown"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "type",
+          "kind"
+        ],
+        "title": "DashboardChart"
+      },
+      "DashboardKpi": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "spent, thrown_out, thrown_out_value, used_in_time, bought, used; added, log:<field id>"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What the apps call it, e.g. \"Thrown out\""
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "money",
+              "percent",
+              "count",
+              "amount"
+            ],
+            "title": "Kind",
+            "description": "money in the currency; percent from 0 to 100; amount in unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Over the period; null where there was nothing to work it out from"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous",
+            "description": "Over the period of the same length just before"
+          },
+          "better": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "up",
+                  "down"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Better",
+            "description": "Which way is good; null for neither"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "A Log field's unit, e.g. minutes"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail",
+            "description": "A line under the figure, e.g. \"9 of 120 things finished\""
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "kind",
+          "value",
+          "previous",
+          "better"
+        ],
+        "title": "DashboardKpi"
+      },
+      "DashboardRow": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "DashboardRow"
+      },
+      "DashboardSection": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "stock, or entity:<id>"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id",
+            "description": "The custom entity, userentities.id; null for stock"
+          },
+          "kpis": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardKpi"
+            },
+            "type": "array",
+            "title": "Kpis"
+          },
+          "charts": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardChart"
+            },
+            "type": "array",
+            "title": "Charts"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "entity_id",
+          "kpis",
+          "charts"
+        ],
+        "title": "DashboardSection"
+      },
+      "DashboardSeries": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "e.g. \"Used\", or a person"
+          },
+          "values": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "One per bucket"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "label",
+          "values"
+        ],
+        "title": "DashboardSeries"
       },
       "DatabaseFile": {
         "properties": {
@@ -9709,6 +13337,80 @@
         ],
         "title": "Disk"
       },
+      "DriveCode": {
+        "properties": {
+          "user_code": {
+            "type": "string",
+            "title": "User Code",
+            "description": "The code to enter at verification_url"
+          },
+          "verification_url": {
+            "type": "string",
+            "title": "Verification Url"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In",
+            "description": "Seconds"
+          },
+          "interval": {
+            "type": "integer",
+            "title": "Interval",
+            "description": "Seconds to wait between polls"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "user_code",
+          "verification_url",
+          "expires_in",
+          "interval"
+        ],
+        "title": "DriveCode"
+      },
+      "DriveConnection": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "connected",
+              "denied",
+              "expired"
+            ],
+            "title": "State"
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "DriveConnection"
+      },
       "EntityRef": {
         "properties": {
           "id": {
@@ -9753,6 +13455,209 @@
           "error_message"
         ],
         "title": "Error"
+      },
+      "FieldLog": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldLogField"
+            },
+            "type": "array",
+            "title": "Fields",
+            "description": "The entity's log fields"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/FieldLogPerson"
+            },
+            "type": "array",
+            "title": "People"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/FieldLogEntry"
+            },
+            "type": "array",
+            "title": "Entries",
+            "description": "Newest first"
+          },
+          "me": {
+            "type": "integer",
+            "title": "Me",
+            "description": "The caller's user id, who an app logs for unless another is picked"
+          },
+          "manage": {
+            "type": "boolean",
+            "title": "Manage",
+            "description": "Whether the caller manages the list, and so may log, and delete entries, for anyone. Without it, only for themselves"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "fields",
+          "people",
+          "entries",
+          "me",
+          "manage"
+        ],
+        "title": "FieldLog"
+      },
+      "FieldLogAdded": {
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/FieldLogEntry"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total",
+            "description": "The item's new total, now the field's value"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "entry",
+          "total"
+        ],
+        "title": "FieldLogAdded"
+      },
+      "FieldLogEntry": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "field_id": {
+            "type": "integer",
+            "title": "Field Id"
+          },
+          "object_id": {
+            "type": "string",
+            "title": "Object Id",
+            "description": "The item, userobjects.id"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id",
+            "description": "Who it was; null for the total a field held when it became a log"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          },
+          "at": {
+            "type": "string",
+            "title": "At",
+            "description": "When, YYYY-MM-DD HH:MM:SS, server time"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "field_id",
+          "object_id",
+          "user_id",
+          "amount",
+          "at"
+        ],
+        "title": "FieldLogEntry"
+      },
+      "FieldLogField": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "userfields.id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "caption": {
+            "type": "string",
+            "title": "Caption"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "description": "What an entry counts, e.g. minutes; may be empty"
+          },
+          "step": {
+            "type": "number",
+            "title": "Step",
+            "description": "How much + logs"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "caption",
+          "unit",
+          "step"
+        ],
+        "title": "FieldLogField"
+      },
+      "FieldLogPerson": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "users.id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Their first name, or username"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "FieldLogPerson"
+      },
+      "FieldLogRemoved": {
+        "properties": {
+          "object_id": {
+            "type": "string",
+            "title": "Object Id"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "object_id",
+          "total"
+        ],
+        "title": "FieldLogRemoved"
       },
       "FileGroup": {
         "properties": {
@@ -9819,6 +13724,50 @@
           "allowed_user_ids"
         ],
         "title": "GeminiStatus"
+      },
+      "HiddenSchoolMeal": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "title": "Day",
+            "description": "YYYY-MM-DD"
+          },
+          "section_id": {
+            "type": "integer",
+            "title": "Section Id",
+            "description": "The meal it goes in (meal_plan_sections.id)"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "What the school serves that day"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "day",
+          "section_id",
+          "note"
+        ],
+        "title": "HiddenSchoolMeal"
+      },
+      "HiddenSchoolMeals": {
+        "properties": {
+          "meals": {
+            "items": {
+              "$ref": "#/components/schemas/HiddenSchoolMeal"
+            },
+            "type": "array",
+            "title": "Meals"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "meals"
+        ],
+        "title": "HiddenSchoolMeals"
       },
       "Https": {
         "properties": {
@@ -10274,6 +14223,57 @@
         ],
         "title": "LookupSources"
       },
+      "MadeIngredient": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id",
+            "description": "Its product; null when skipped"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created",
+            "description": "A new product was made for it"
+          },
+          "skipped": {
+            "type": "boolean",
+            "title": "Skipped",
+            "description": "Left out: a staple or water no product matches, or a new one the user may not add"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "name",
+          "product_id",
+          "product_name",
+          "created",
+          "skipped"
+        ],
+        "title": "MadeIngredient"
+      },
       "MeOptions": {
         "properties": {
           "scan_only": {
@@ -10531,6 +14531,51 @@
         ],
         "title": "PairingCode"
       },
+      "PeoplePreview": {
+        "properties": {
+          "kept": {
+            "type": "integer",
+            "title": "Kept",
+            "description": "How many items name someone the field would keep"
+          },
+          "unmatched": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unmatched",
+            "description": "The names in it that match no one (or more than one), dropped by the change"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "kept",
+          "unmatched"
+        ],
+        "title": "PeoplePreview"
+      },
+      "ProductsReviewedResult": {
+        "properties": {
+          "reviewed": {
+            "type": "integer",
+            "title": "Reviewed",
+            "description": "How many of them were waiting"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "How many are still waiting"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "reviewed",
+          "count"
+        ],
+        "title": "ProductsReviewedResult"
+      },
       "Provider": {
         "properties": {
           "id": {
@@ -10609,6 +14654,860 @@
           "display_name"
         ],
         "title": "PublicUser"
+      },
+      "RecentCount": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "How many products are waiting to be looked over"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "title": "RecentCount"
+      },
+      "RecentProduct": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "product_group_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Group Id"
+          },
+          "location_id": {
+            "type": "integer",
+            "title": "Location Id"
+          },
+          "picture_file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture File Name"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "created": {
+            "type": "string",
+            "title": "Created",
+            "description": "When it was made, YYYY-MM-DD HH:MM:SS, server time"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By",
+            "description": "users.id of whoever made it; null when the server can't tell (made before 0.8.30)"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name",
+            "description": "Their name, as the apps name people elsewhere (first name, Sam K. on a clash); null for none"
+          },
+          "created_via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created Via",
+            "description": "How they were connected: \"Basil Capture · Kitchen\", \"Basil Bulk · Garage\", the name of a phone's or tool's API key, \"Basil Web\" for a signed-in session; null when the server can't tell"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "brand",
+          "product_group_id",
+          "location_id",
+          "picture_file_name",
+          "active",
+          "created",
+          "created_by",
+          "created_by_name",
+          "created_via"
+        ],
+        "title": "RecentProduct"
+      },
+      "RecentProducts": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "How many are waiting"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecentProduct"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "The products waiting to be looked over, newest first"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "count",
+          "items"
+        ],
+        "title": "RecentProducts"
+      },
+      "RecipeMade": {
+        "properties": {
+          "created_object_id": {
+            "type": "integer",
+            "title": "Created Object Id",
+            "description": "The new recipe (recipes.id)"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/MadeIngredient"
+            },
+            "type": "array",
+            "title": "Ingredients"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "created_object_id",
+          "ingredients"
+        ],
+        "title": "RecipeMade"
+      },
+      "RecipeRequest": {
+        "properties": {
+          "recipe_id": {
+            "type": "integer",
+            "title": "Recipe Id"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "How many people asked for it; 0 for none"
+          },
+          "mine": {
+            "type": "boolean",
+            "title": "Mine",
+            "description": "The caller is one of them"
+          },
+          "by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "By",
+            "description": "Who else asked, A to Z: everyone but the caller (mine says whether they did). Named as the apps name people elsewhere: first name, with a last initial (Sam K.) when two people share it, or the full last name when that clashes too; no first name, the display name"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "recipe_id",
+          "count",
+          "mine",
+          "by"
+        ],
+        "title": "RecipeRequest"
+      },
+      "RecipeRequests": {
+        "properties": {
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeRequest"
+            },
+            "type": "array",
+            "title": "Requests",
+            "description": "Each requested recipe, most wanted first, then the most recently asked for"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "requests"
+        ],
+        "title": "RecipeRequests"
+      },
+      "RecipeSteps": {
+        "properties": {
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps",
+            "description": "In order, plain text"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved",
+            "description": "Basil's saved steps; false: read from the recipe's description (none saved yet, or it was edited elsewhere)"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "steps",
+          "saved"
+        ],
+        "title": "RecipeSteps"
+      },
+      "Restored": {
+        "properties": {
+          "restored": {
+            "type": "boolean",
+            "title": "Restored"
+          },
+          "before_restore": {
+            "type": "string",
+            "title": "Before Restore",
+            "description": "The copy of what was there before, in the data folder's backups/"
+          },
+          "files_restored": {
+            "type": "boolean",
+            "title": "Files Restored",
+            "description": "Whether the backup had pictures and files (if not, the ones there were kept)"
+          },
+          "migrations_applied": {
+            "type": "integer",
+            "title": "Migrations Applied"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "restored",
+          "before_restore",
+          "files_restored",
+          "migrations_applied",
+          "counts",
+          "notes"
+        ],
+        "title": "Restored"
+      },
+      "SavedBackup": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "zip",
+              "folder"
+            ],
+            "title": "Kind",
+            "description": "A zip, or a folder with grocy.db and storage/ (a copy saved before a restore or an import)"
+          },
+          "scheduled": {
+            "type": "boolean",
+            "title": "Scheduled",
+            "description": "Made by the schedule or Back up now, and pruned to the last N"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "name",
+          "created",
+          "size",
+          "kind",
+          "scheduled"
+        ],
+        "title": "SavedBackup"
+      },
+      "SchoolMealKid": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "users.id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Their first name, or username"
+          },
+          "on": {
+            "type": "boolean",
+            "title": "On",
+            "description": "Whether they're having this meal"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "on"
+        ],
+        "title": "SchoolMealKid"
+      },
+      "SchoolMealKids": {
+        "properties": {
+          "kids": {
+            "items": {
+              "$ref": "#/components/schemas/SchoolMealKid"
+            },
+            "type": "array",
+            "title": "Kids",
+            "description": "The school's users, as the meal_plan row's basil_school_kids"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "kids"
+        ],
+        "title": "SchoolMealKids"
+      },
+      "SchoolMealShown": {
+        "properties": {
+          "created_object_id": {
+            "type": "integer",
+            "title": "Created Object Id",
+            "description": "Its meal_plan entry"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "created_object_id"
+        ],
+        "title": "SchoolMealShown"
+      },
+      "SchoolMenu": {
+        "properties": {
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SchoolMenuSettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first school, as before 0.8.8"
+          },
+          "schools": {
+            "items": {
+              "$ref": "#/components/schemas/SchoolMenuSettings"
+            },
+            "type": "array",
+            "title": "Schools",
+            "description": "Each school whose menu goes in the meal plan"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SchoolMenuStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meals": {
+            "items": {
+              "$ref": "#/components/schemas/SchoolMenuMeal"
+            },
+            "type": "array",
+            "title": "Meals",
+            "description": "The meal plan's meals, to choose from"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/SchoolMenuService"
+            },
+            "type": "array",
+            "title": "Services",
+            "description": "The menu services a school can use"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/SchoolMenuMeal"
+            },
+            "type": "array",
+            "title": "Users",
+            "description": "The server's users, to choose who eats at each school ({id, name})"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "settings",
+          "schools",
+          "status",
+          "meals",
+          "services",
+          "users"
+        ],
+        "title": "SchoolMenu"
+      },
+      "SchoolMenuMeal": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SchoolMenuMeal"
+      },
+      "SchoolMenuService": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "typed": {
+            "type": "boolean",
+            "title": "Typed",
+            "description": "Whether its menus have item types to choose from (a calendar has none)"
+          },
+          "building": {
+            "type": "boolean",
+            "title": "Building",
+            "description": "Whether it also needs the school's name (SchoolCafé)"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "typed",
+          "building"
+        ],
+        "title": "SchoolMenuService"
+      },
+      "SchoolMenuSettings": {
+        "properties": {
+          "service": {
+            "type": "string",
+            "title": "Service",
+            "description": "mealviewer, nutrislice, schoolcafe, healthepro or ical"
+          },
+          "school": {
+            "type": "string",
+            "title": "School",
+            "description": "The school as the service knows it: MealViewer's name, e.g. ExampleElementary, a menu page's address, SchoolCafé's district, or a calendar link"
+          },
+          "building": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building",
+            "description": "The school's name within its district (SchoolCafé)"
+          },
+          "meals": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Meals",
+            "description": "Menu (Lunch, Breakfast) -> the meal it goes in (meal_plan_sections.id)"
+          },
+          "show_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Types",
+            "description": "The item types that go in the note; null: every type that isn't a side"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "The ids the service needs, found when the settings were saved"
+          },
+          "users": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Users",
+            "description": "Who eats there (users.id): the school's meals come tagged with them",
+            "default": []
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "service",
+          "school",
+          "meals",
+          "show_types"
+        ],
+        "title": "SchoolMenuSettings"
+      },
+      "SchoolMenuStatus": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "title": "At"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "school": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "School"
+          },
+          "school_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "School Name"
+          },
+          "added": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added"
+          },
+          "updated": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated"
+          },
+          "removed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed"
+          },
+          "school_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "School Days"
+          },
+          "schools": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schools",
+            "description": "With several schools, each one's own: the fields above"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "at",
+          "ok"
+        ],
+        "title": "SchoolMenuStatus"
+      },
+      "SchoolMenuSynced": {
+        "properties": {
+          "school": {
+            "type": "string",
+            "title": "School",
+            "description": "The first school synced"
+          },
+          "school_name": {
+            "type": "string",
+            "title": "School Name"
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added",
+            "description": "Every school's, added up"
+          },
+          "updated": {
+            "type": "integer",
+            "title": "Updated"
+          },
+          "removed": {
+            "type": "integer",
+            "title": "Removed"
+          },
+          "school_days": {
+            "type": "integer",
+            "title": "School Days",
+            "description": "School days found in the next 14"
+          },
+          "schools": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schools",
+            "description": "With several schools, each one's own: service, school, school_name, ok, and the counts or message"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "school",
+          "school_name",
+          "added",
+          "updated",
+          "removed",
+          "school_days"
+        ],
+        "title": "SchoolMenuSynced"
+      },
+      "SchoolMenuType": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "As the district names it, upper-cased: ENTREES, VEGETABLES, COMMUNITY..."
+          },
+          "examples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Examples"
+          },
+          "items": {
+            "type": "integer",
+            "title": "Items",
+            "description": "How many items of this type the next four weeks have"
+          },
+          "side": {
+            "type": "boolean",
+            "title": "Side",
+            "description": "Whether Basil takes it for a side"
+          },
+          "shown": {
+            "type": "boolean",
+            "title": "Shown",
+            "description": "Whether its items go in the note, as saved (or by default)"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "type",
+          "examples",
+          "items",
+          "side",
+          "shown"
+        ],
+        "title": "SchoolMenuType"
+      },
+      "SchoolMenuTypes": {
+        "properties": {
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "school": {
+            "type": "string",
+            "title": "School"
+          },
+          "school_name": {
+            "type": "string",
+            "title": "School Name"
+          },
+          "typed": {
+            "type": "boolean",
+            "title": "Typed",
+            "description": "False for a source without item types: then types is empty and every item shows"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/SchoolMenuType"
+            },
+            "type": "array",
+            "title": "Types"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "service",
+          "school",
+          "school_name",
+          "typed",
+          "types"
+        ],
+        "title": "SchoolMenuTypes"
       },
       "Session": {
         "properties": {
@@ -10721,6 +15620,11 @@
             "type": "boolean",
             "title": "Scan Only"
           },
+          "service": {
+            "type": "boolean",
+            "title": "Service",
+            "description": "A device or integration, not a person: it isn't listed among the household's people"
+          },
           "modules": {
             "items": {
               "$ref": "#/components/schemas/ModuleLevel"
@@ -10734,6 +15638,7 @@
         "required": [
           "is_admin",
           "scan_only",
+          "service",
           "modules"
         ],
         "title": "UserModules"
@@ -10787,6 +15692,25 @@
             "default": null,
             "title": "Chores Mine"
           },
+          "plan_days": {
+            "anyOf": [
+              {
+                "enum": [
+                  1,
+                  3,
+                  5,
+                  7
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How many days Plan shows at a time. null is the apps' default",
+            "title": "Plan Days"
+          },
           "entities": {
             "anyOf": [
               {
@@ -10831,6 +15755,183 @@
           "allowed"
         ],
         "title": "Allowed",
+        "type": "object"
+      },
+      "AmountCheckAction": {
+        "additionalProperties": true,
+        "properties": {
+          "action": {
+            "description": "\"fix\": as the check says (for \"piece\", the same number in the piece unit; for \"bulk\", only check that some is in stock, showing the number as written); \"keep\": the amount is right, stop asking",
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "AmountCheckAction",
+        "type": "object"
+      },
+      "BackupChange": {
+        "additionalProperties": true,
+        "properties": {
+          "schedule": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "daily",
+                  "weekly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Schedule"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "HH:MM",
+            "title": "At"
+          },
+          "keep": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "1 to 365",
+            "title": "Keep"
+          },
+          "cloud": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupCloudChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Left out keeps the saved target"
+          }
+        },
+        "title": "BackupChange",
+        "type": "object"
+      },
+      "BackupCloudChange": {
+        "additionalProperties": true,
+        "properties": {
+          "type": {
+            "description": "none clears it",
+            "enum": [
+              "none",
+              "gdrive",
+              "webdav"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Client Id"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Left out keeps the saved one",
+            "title": "Client Secret"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Url"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Username"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Left out keeps the saved one",
+            "title": "Password"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "BackupCloudChange",
+        "type": "object"
+      },
+      "ChoreExecutionsDelete": {
+        "additionalProperties": true,
+        "properties": {
+          "execution_ids": {
+            "description": "chores_log ids to remove (at most 5000)",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Execution Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "execution_ids"
+        ],
+        "title": "ChoreExecutionsDelete",
         "type": "object"
       },
       "DeviceChange": {
@@ -10887,6 +15988,76 @@
           }
         },
         "title": "DeviceChange",
+        "type": "object"
+      },
+      "FieldLogAdd": {
+        "additionalProperties": true,
+        "properties": {
+          "field_id": {
+            "title": "Field Id",
+            "type": "integer"
+          },
+          "object_id": {
+            "title": "Object Id",
+            "type": "integer"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Who it was; the caller's user when left out",
+            "title": "User Id"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How much; the field's step when left out; below 0 takes some off",
+            "title": "Amount"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "When; now when left out. A date alone is noon that day",
+            "title": "At"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Note"
+          }
+        },
+        "required": [
+          "field_id",
+          "object_id"
+        ],
+        "title": "FieldLogAdd",
         "type": "object"
       },
       "GrocySource": {
@@ -11008,9 +16179,109 @@
             ],
             "default": null,
             "title": "Sync Age Sec"
+          },
+          "admin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The device's own web admin page, for the server's admin page to link to",
+            "title": "Admin Url"
           }
         },
         "title": "Heartbeat",
+        "type": "object"
+      },
+      "IdeaIngredient": {
+        "additionalProperties": true,
+        "properties": {
+          "name": {
+            "description": "The ingredient, e.g. \"spinach\"",
+            "title": "Name",
+            "type": "string"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How much, e.g. 200, \"1 1/2\"; text like \"a pinch\" is shown as written",
+            "title": "Amount"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "e.g. \"g\", \"tbsp\", \"cups\"; empty: the product's own unit",
+            "title": "Unit"
+          },
+          "stock_item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The product it is, by name, when the idea was made from the stock list",
+            "title": "Stock Item"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stock",
+                  "staple",
+                  "buy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "staple: a pantry staple, left out if no product matches",
+            "title": "From"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Note"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "IdeaIngredient",
         "type": "object"
       },
       "ItemCode": {
@@ -11323,6 +16594,250 @@
         "title": "PasswordChange",
         "type": "object"
       },
+      "ProductsReviewed": {
+        "additionalProperties": true,
+        "properties": {
+          "product_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The products looked over (at most 1000)",
+            "title": "Product Ids"
+          },
+          "all": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "true: every product waiting, in place of product_ids",
+            "title": "All"
+          }
+        },
+        "title": "ProductsReviewed",
+        "type": "object"
+      },
+      "RecipeFromIdea": {
+        "additionalProperties": true,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "servings": {
+            "default": 1,
+            "description": "How many the amounts are for",
+            "title": "Servings",
+            "type": "number"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/IdeaIngredient"
+            },
+            "title": "Ingredients",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "RecipeFromIdea",
+        "type": "object"
+      },
+      "RecipeStepsChange": {
+        "additionalProperties": true,
+        "properties": {
+          "steps": {
+            "description": "In order; blank ones are dropped, [] clears them",
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "title": "RecipeStepsChange",
+        "type": "object"
+      },
+      "SchoolMealKidsChange": {
+        "additionalProperties": true,
+        "properties": {
+          "kids": {
+            "description": "Who's having it: user ids, of the school's users",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Kids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kids"
+        ],
+        "title": "SchoolMealKidsChange",
+        "type": "object"
+      },
+      "SchoolMealShow": {
+        "additionalProperties": true,
+        "properties": {
+          "day": {
+            "description": "YYYY-MM-DD",
+            "title": "Day",
+            "type": "string"
+          },
+          "section_id": {
+            "title": "Section Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "section_id"
+        ],
+        "title": "SchoolMealShow",
+        "type": "object"
+      },
+      "SchoolMenuChange": {
+        "additionalProperties": true,
+        "properties": {
+          "schools": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Each school, with the fields below; [] clears them. Left out: the fields below are the one school",
+            "title": "Schools"
+          },
+          "users": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Who eats there (users.id)",
+            "title": "Users"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "mealviewer (the default), nutrislice, schoolcafe, healthepro or ical",
+            "title": "Service"
+          },
+          "school": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "MealViewer name or page address, the menu page's address, SchoolCafé's district, or a calendar link; empty clears everything",
+            "title": "School"
+          },
+          "building": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The school's name, for SchoolCafé",
+            "title": "Building"
+          },
+          "meals": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "{\"Lunch\": 5, \"Breakfast\": null}",
+            "title": "Meals"
+          },
+          "show_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The item types that go in the note, e.g. [\"ENTREES\"]; left out: the mains",
+            "title": "Show Types"
+          }
+        },
+        "title": "SchoolMenuChange",
+        "type": "object"
+      },
       "Settings": {
         "additionalProperties": true,
         "description": "Any may be left out; \"\" clears it.",
@@ -11438,6 +16953,18 @@
             ],
             "default": null,
             "title": "Scan Only"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service"
           },
           "modules": {
             "anyOf": [
