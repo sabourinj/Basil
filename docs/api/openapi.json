@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.8.45",
+    "version": "0.8.46",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
@@ -15280,6 +15280,15 @@
             "title": "Users",
             "description": "Who eats there (users.id): the school's meals come tagged with them",
             "default": []
+          },
+          "users_off": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Users Off",
+            "description": "Those of users who don't have the school's meals by default (they bring their own): its meals come with them untagged",
+            "default": []
           }
         },
         "additionalProperties": true,
@@ -16816,6 +16825,22 @@
             "default": null,
             "description": "Who eats there (users.id)",
             "title": "Users"
+          },
+          "users_off": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Those of users whose school meals come untagged: they usually bring their own",
+            "title": "Users Off"
           },
           "service": {
             "anyOf": [
