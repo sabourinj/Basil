@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.8.39",
+    "version": "0.8.45",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
@@ -11543,6 +11543,18 @@
             "title": "Product Id",
             "description": "The product it concerns, where there is one"
           },
+          "transaction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transaction Id",
+            "description": "Stock only: the stock_log transaction, for POST /api/stock/transactions/{transactionId}/undo while undone is false; null for a row from before grocy kept transactions, which POST /api/stock/bookings/{bookingId}/undo takes by the number in id"
+          },
           "recipe_id": {
             "anyOf": [
               {
@@ -14331,7 +14343,7 @@
           "takes_mine": {
             "type": "boolean",
             "title": "Takes Mine",
-            "description": "Whether it has the Mine level: Chores and custom entities"
+            "description": "Whether it has the Edit Own level (mine): Chores and custom entities"
           },
           "people_fields": {
             "anyOf": [
@@ -14343,7 +14355,7 @@
               }
             ],
             "title": "People Fields",
-            "description": "A custom entity's people fields; with none, Mine there is View"
+            "description": "A custom entity's people fields; with none, Edit Own there is View"
           }
         },
         "additionalProperties": true,
@@ -15694,6 +15706,24 @@
             ],
             "default": null,
             "title": "Stock Sort"
+          },
+          "stock_view": {
+            "anyOf": [
+              {
+                "enum": [
+                  "list",
+                  "grid",
+                  "tiles"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How Stock shows products, as a custom entity's view. null is the apps' default (grid)",
+            "title": "Stock View"
           },
           "chores_view": {
             "anyOf": [
