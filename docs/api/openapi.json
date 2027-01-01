@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.8.47",
+    "version": "0.8.48",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
@@ -8753,6 +8753,116 @@
         }
       }
     },
+    "/basil/dashboard/insights": {
+      "get": {
+        "tags": [
+          "Dashboards"
+        ],
+        "summary": "Gemini's insights into one section's figures, with the server's key",
+        "description": "A few short sentences Gemini writes about one dashboard section: the same figures GET /dashboard gives the\ncaller, sent to Google with the server's key. Needs View on Dashboards, a Gemini key on the server and AI\nallowed for the caller (feature \"dashboard_insights\" says so). 404 without a key or without the section,\n403 when the caller may not use AI; 424 when Gemini fails (not 502-504, which apps take for an unreachable server).",
+        "operationId": "get_dashboard_insights_api_basil_dashboard_insights_get",
+        "parameters": [
+          {
+            "name": "section",
+            "in": "query",
+            "required": false,
+            "description": "stock, or entity:<id>; the first section the caller can view without",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "description": "How many days, to today: 1 to 731; 30 without",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Last day, YYYY-MM-DD; today without",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "description": "1 asks Gemini again rather than using the insights kept for the same figures",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardInsights"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Gemini, or another service the server depends on, failed: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/basil/products/recent": {
       "get": {
         "tags": [
@@ -12679,6 +12789,90 @@
           "kind"
         ],
         "title": "DashboardChart"
+      },
+      "DashboardInsight": {
+        "properties": {
+          "tone": {
+            "type": "string",
+            "enum": [
+              "good",
+              "bad",
+              "neutral"
+            ],
+            "title": "Tone",
+            "description": "good news, something to improve, or neither"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "One short sentence"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "tone",
+          "text"
+        ],
+        "title": "DashboardInsight"
+      },
+      "DashboardInsights": {
+        "properties": {
+          "section": {
+            "type": "string",
+            "title": "Section",
+            "description": "stock, or entity:<id>"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "from": {
+            "type": "string",
+            "title": "From",
+            "description": "First day of the period, YYYY-MM-DD"
+          },
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "insights": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardInsight"
+            },
+            "type": "array",
+            "title": "Insights",
+            "description": "1 to 4, most important first"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "The Gemini model that wrote them"
+          },
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At",
+            "description": "When Gemini wrote them, UTC"
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached",
+            "description": "Kept from an earlier call for the same figures, rather than asked for now"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "section",
+          "days",
+          "from",
+          "to",
+          "insights",
+          "model",
+          "generated_at",
+          "cached"
+        ],
+        "title": "DashboardInsights"
       },
       "DashboardKpi": {
         "properties": {
