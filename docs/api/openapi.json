@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.8.49",
+    "version": "0.8.50",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
@@ -9168,6 +9168,24 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "required": false,
+            "description": "Only what this person did (a users.id, as Activity.people lists them)",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "via",
+            "in": "query",
+            "required": false,
+            "description": "Only what came from this device, as an entry's via says it (Activity.devices lists them): \"Basil Web\", \"Basil Capture · Kitchen\", \"School menus\" for the school menu sync",
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
@@ -11542,6 +11560,22 @@
             ],
             "title": "Waiting",
             "description": "How many new products wait to be looked over (Recently added), for a caller with Manage on stock; null for anyone else"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityPerson"
+            },
+            "type": "array",
+            "title": "People",
+            "description": "Everyone, for the user filter: people by name, then service accounts (feature \"activity_filters\")"
+          },
+          "devices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Devices",
+            "description": "Every device entries came from, as their via says it, for the via filter; \"School menus\" once the school menu sync has added meals (feature \"activity_filters\")"
           }
         },
         "additionalProperties": true,
@@ -11550,7 +11584,9 @@
           "sources",
           "items",
           "next",
-          "waiting"
+          "waiting",
+          "people",
+          "devices"
         ],
         "title": "Activity"
       },
@@ -11622,7 +11658,7 @@
               }
             ],
             "title": "Via",
-            "description": "How they were connected: \"Basil Capture · Kitchen\", \"Basil Web\", an API key's name; null when the server can't tell (rows from before 0.8.32, other than new products)"
+            "description": "How they were connected: \"Basil Capture · Kitchen\", \"Basil Web\", an API key's name, \"School menus\" for a meal the school menu sync added (with no user); null when the server can't tell (rows from before 0.8.32, other than new products)"
           },
           "undone": {
             "type": "boolean",
@@ -11707,6 +11743,27 @@
           "undone"
         ],
         "title": "ActivityItem"
+      },
+      "ActivityPerson": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "users.id, for the user filter"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "As the apps name people elsewhere"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ActivityPerson"
       },
       "ActivitySource": {
         "properties": {
