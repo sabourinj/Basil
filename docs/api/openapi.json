@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.8.50",
+    "version": "0.8.51",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
@@ -9173,16 +9173,58 @@
             "name": "user",
             "in": "query",
             "required": false,
-            "description": "Only what this person did (a users.id, as Activity.people lists them)",
+            "description": "Only what these people did: repeat it for each, a users.id as Activity.people lists them, or \"none\" for entries with no one (the school menu sync's)",
             "schema": {
-              "type": "integer"
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           {
             "name": "via",
             "in": "query",
             "required": false,
-            "description": "Only what came from this device, as an entry's via says it (Activity.devices lists them): \"Basil Web\", \"Basil Capture · Kitchen\", \"School menus\" for the school menu sync",
+            "description": "Only what came from these devices: repeat it for each, as an entry's via says it (Activity.devices lists them): \"Basil Web\", \"Basil Capture · Kitchen\", \"School menus\" for the school menu sync",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "via_none",
+            "in": "query",
+            "required": false,
+            "description": "1: also entries with no device",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "description": "Only from this day on, YYYY-MM-DD, server time",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "description": "Only up to and including this day, YYYY-MM-DD",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Only entries with all these words in what they say, their detail, who or the device",
             "schema": {
               "type": "string"
             }
