@@ -19,6 +19,10 @@ belong to this work. Leave everything else alone, and mention any unrelated chan
 For every repo you're about to ship, run its tests (see CLAUDE.md), then the contract tests from the hub:
 `uv run --project ../basil-server/server pytest contract`. Stop and report if anything fails.
 
+basil-server is the exception: its full suite runs on GitHub Actions and gates the release (step 3), so locally
+run the test files for what you changed (`uv run pytest tests/test_x.py`, or `uv run pytest -n auto` for
+everything). The contract tests still run here.
+
 ## 3. Ship in this order
 
 Server first, so a client never calls an endpoint that isn't live yet. Skip repos with nothing to ship.
@@ -28,7 +32,15 @@ Server first, so a client never calls an endpoint that isn't live yet. Skip repo
    places: `server/config.yaml` `version:`, `server/pyproject.toml` `version`, `server/basil_server/config.py`
    `VERSION`, and a new `## X.Y.Z` section at the top of `server/CHANGELOG.md` (user-facing bullets, same tone as
    the sections below it). Then run `uv lock` in `server/`, so `uv.lock` records the new version too.
-2. Commit as "Summary sentence (X.Y.Z)" and push `main`.
+2. Commit as "Summary sentence (X.Y.Z)" on `main`, rebased onto `origin/main`. Home Assistant builds whatever
+   reaches `main`, so `main` moves only once CI passes: push the commit to a branch first,
+   `git push origin HEAD:refs/heads/release-X.Y.Z`, and wait for its Tests run
+   (`gh run list --repo sabourinj/basil-server --branch release-X.Y.Z`, then `gh run watch <id> --exit-status`;
+   it takes about two minutes). If it fails, fix it, amend, force-push the branch and wait again; `main` is
+   untouched. Once it's green, fast-forward `main` to it: `git push origin release-X.Y.Z:main` (refused if `main`
+   moved meanwhile: rebase, push the branch again and rerun), then delete the branch
+   (`git push origin --delete release-X.Y.Z`). A commit that changes only tests or CI needs no version and no
+   release: it goes through the same branch and gate, with a plain sentence as its message.
 3. Regenerate the published API description in the hub (`uv run --project ../basil-server/server python
    scripts/api_spec.py`), which carries the version, then commit and push the hub's `docs/api/openapi.json`:
    GitHub Pages serves it from there.
