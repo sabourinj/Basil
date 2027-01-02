@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.10.2",
+    "version": "0.11.0",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
@@ -10055,6 +10055,160 @@
         }
       }
     },
+    "/basil/recipes/{recipe_id}/text-ingredients": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "A recipe's text-only ingredients, linked to no product",
+        "description": "The ingredients written in the recipe that no product stands for (one imported from a photo or file keeps\nhere what the household has none of). No stock is checked for them.",
+        "operationId": "recipe_text_ingredients_get_api_basil_recipes__recipe_id__text_ingredients_get",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextIngredients"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Save them",
+        "description": "Replaces the list, in order, blank names dropped; [] clears it. Linking one to a product is adding an\ningredient row for it (/objects/recipes_pos) and saving the list without it.",
+        "operationId": "recipe_text_ingredients_put_api_basil_recipes__recipe_id__text_ingredients_put",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextIngredients"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextIngredients"
+              }
+            }
+          }
+        }
+      }
+    },
     "/basil/recipes": {
       "post": {
         "tags": [
@@ -15468,6 +15622,11 @@
             "type": "boolean",
             "title": "Skipped",
             "description": "Left out: a staple or water no product matches, or a new one the user may not add"
+          },
+          "text": {
+            "type": "boolean",
+            "title": "Text",
+            "description": "Kept as a text-only ingredient: no product matches and create_products was false"
           }
         },
         "additionalProperties": true,
@@ -15477,7 +15636,8 @@
           "product_id",
           "product_name",
           "created",
-          "skipped"
+          "skipped",
+          "text"
         ],
         "title": "MadeIngredient"
       },
@@ -17578,6 +17738,65 @@
         ],
         "title": "Storage"
       },
+      "TextIngredient": {
+        "additionalProperties": true,
+        "properties": {
+          "name": {
+            "description": "The food, as written, e.g. \"tortillas\"",
+            "title": "Name",
+            "type": "string"
+          },
+          "amount_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How much, as written, e.g. \"6\" or \"2 cloves\"; null when none",
+            "title": "Amount Text"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The rest of the line, e.g. \"warmed\"",
+            "title": "Note"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TextIngredient",
+        "type": "object"
+      },
+      "TextIngredients": {
+        "additionalProperties": true,
+        "properties": {
+          "ingredients": {
+            "description": "In order: ingredients linked to no product, so no stock is checked for them",
+            "items": {
+              "$ref": "#/components/schemas/TextIngredient"
+            },
+            "title": "Ingredients",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ingredients"
+        ],
+        "title": "TextIngredients",
+        "type": "object"
+      },
       "TmdbStatus": {
         "properties": {
           "configured": {
@@ -18820,6 +19039,12 @@
             },
             "title": "Ingredients",
             "type": "array"
+          },
+          "create_products": {
+            "default": true,
+            "description": "false: make no product; an ingredient no product matches is kept as a text-only ingredient (/recipes/{id}/text-ingredients). For a recipe imported from a photo or file",
+            "title": "Create Products",
+            "type": "boolean"
           }
         },
         "required": [
