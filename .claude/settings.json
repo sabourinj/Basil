@@ -6,7 +6,8 @@
       "../basil-server",
       "../basil-capture",
       "../basil-bulk",
-      "../basil-ha"
+      "../basil-ha",
+      "../basil-ios"
     ]
   }
 }

@@ -67,6 +67,12 @@ basil-web has no CI, so check the merged result before releasing it: serve `basi
 3. Commit as "X.Y.Z: summary", push, open the PR with that title and merge it.
 4. The user updates the Basil add-on in Home Assistant, as for the server.
 
+### basil-ios
+1. Feature branch, PR into `main`, merged when the user says so, like basil-android. Tests (`cd BasilKit && swift
+   test`) and builds run only on a Mac.
+2. A release is the user's call: bump `MARKETING_VERSION` in `Basil.xcodeproj/project.pbxproj`, merge, and tag
+   `vX.Y.Z`. The user builds and signs it in Xcode.
+
 ### basil-android
 1. Each feature has its own PR into `main`. Merge only when the user says so.
 2. For the user to try it: `./gradlew assembleDebug`. If `adb devices` lists a device, install the debug APK from
