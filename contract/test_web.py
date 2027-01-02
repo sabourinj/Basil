@@ -4,11 +4,10 @@ The calls are read from the source, so a new call in basil-web is checked withou
 """
 
 import re
-from pathlib import Path
 
-from conftest import check_calls
+from conftest import check_calls, sibling
 
-WWW = Path(__file__).resolve().parents[2] / 'basil-web' / 'basil' / 'www'
+WWW = sibling('basil-web') / 'basil' / 'www'
 HELPERS = {'get': 'GET', 'post': 'POST', 'put': 'PUT', 'del': 'DELETE'}
 # get('/path'), post(`/path/${id}`, ...), raw('PUT', '/files/...' + name, ...)
 HELPER_CALL = re.compile(r"\b(get|post|put|del)\(\s*['`](/[^'`]+)['`]")

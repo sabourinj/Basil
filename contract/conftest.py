@@ -6,6 +6,8 @@ When a client starts calling something new, add it to that file's CALLS.
 Run from the hub with basil-server's virtualenv:  ../basil-server/.venv/bin/pytest contract
 """
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from starlette.routing import Match
@@ -13,6 +15,18 @@ from starlette.routing import Match
 from basil_server import app as app_module
 from basil_server.app import create_app
 from basil_server.config import Config
+
+
+HUB = Path(__file__).resolve().parent.parent
+
+
+def sibling(repo: str) -> Path:
+	"""A sibling repo's folder. Run from a hub worktree named for a branch (Basil-gs1-codes), the same branch's
+	worktree of the repo (basil-web-gs1-codes) comes first when there is one, so a feature is checked across repos."""
+	suffix = HUB.name[len('Basil'):] if HUB.name.startswith('Basil-') else ''
+	if suffix and (HUB.parent / (repo + suffix)).is_dir():
+		return HUB.parent / (repo + suffix)
+	return HUB.parent / repo
 
 
 class Api:
