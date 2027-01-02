@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Basil: privacy</title>
+	<meta name="description" content="What Basil does with your data: it stays on your own server, and outside services are reached only when your server's admin turns them on.">
+	<meta name="theme-color" content="#422939">
+	<link rel="icon" href="assets/favicon.png">
+	<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+	<header class="bar"><div class="in">
+		<a class="brand" href="./"><b>Basil</b><img src="assets/basil-leaf.png" alt=""><span>Privacy</span></a>
+		<nav>
+			<a href="features/">Features</a>
+			<a href="api/">API</a>
+			<a href="https://github.com/sabourinj/Basil/discussions">Community</a>
+			<a href="https://github.com/sabourinj/Basil">GitHub</a>
+		</nav>
+	</div></header>
+
+	<main class="features">
+		<a class="back" href="./">← Basil</a>
+		<h2>Privacy</h2>
+		<p class="lead">Basil is self-hosted, open source software. Your household's data lives on a server you run, and no one
+			else runs a copy of it for you. The Basil project has no servers of its own that your data passes through, and collects
+			nothing about you.</p>
+
+		<h3>Where your data is</h3>
+		<p>Everything Basil keeps (products, stock, shopping lists, recipes, meal plans, chores, people and their API keys) is
+			stored on your own Basil Server, or the grocy server you point the apps at. The apps (Basil Web, Basil for Android and
+			iOS, Basil Capture, Basil Bulk and the Home Assistant integration) talk only to that server. There are no analytics,
+			ads or tracking in any of them.</p>
+
+		<h3>Outside services</h3>
+		<p>Some features need an outside service. Basil Server reaches each one itself, only when the server's admin has turned
+			it on, and the apps never call them directly. (The one exception: on a plain grocy server, which has no such gateway,
+			Basil for Android can use a Gemini key entered on the phone, and then calls Gemini itself.) What each one receives:</p>
+		<ul>
+			<li><b>Product, book, music, movie, vehicle and paper lookups</b> (Open Food Facts, Open Products Facts, UPCitemdb,
+				Open Library, Google Books, MusicBrainz, Cover Art Archive, TMDB, Wikidata, NHTSA vPIC, Crossref): the barcode or
+				title being looked up.</li>
+			<li><b>Sharing with Open Food Facts</b>: only what a person chooses to send about a product (its name, brand,
+				quantity and photos of the package), under the server's own Open Food Facts account.</li>
+			<li><b>AI suggestions</b> (Google Gemini): the request a feature makes, such as a photo of a product or package, or a
+				list of what's in stock for meal ideas, under the admin's Gemini API key.</li>
+			<li><b>School menus</b>: the school district's public menu service.</li>
+			<li><b>Backups to Google Drive or WebDAV</b>: the server's backup files, sent to the account the admin connects.</li>
+		</ul>
+		<p>Each service's own privacy policy covers what it does with what it receives. The Attributions page in each app lists
+			the services your server uses.</p>
+
+		<h3>Google Drive backups</h3>
+		<p>When an admin connects Google Drive for backups, Basil Server asks Google for the <code>drive.file</code> permission
+			only: it can see and change only the files it creates itself (its backups, in the folder it makes), not anything else
+			in that Drive. It uses that access only to upload backups and delete old ones. The access token stays on the server and
+			is never sent to the apps or to anyone else. You can remove Basil's access at any time in your Google Account, under
+			Security › Third-party apps &amp; services.</p>
+		<p>Basil's use of information received from Google APIs adheres to the
+			<a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+			including the Limited Use requirements.</p>
+
+		<h3>Shared recipes</h3>
+		<p>When someone shares a recipe, anyone with its link can see that recipe's card (name, picture, servings, ingredients
+			and steps) and nothing else. Stopping sharing turns the link off for good.</p>
+
+		<h3>Questions</h3>
+		<p>Ask in <a href="https://github.com/sabourinj/Basil/discussions">Basil's discussions</a>. Basil is provided under the
+			<a href="https://github.com/sabourinj/Basil/blob/main/LICENSE">MIT license</a>.</p>
+	</main>
+
+	<footer><span>Basil · open source under the MIT license · <a href="privacy.html">Privacy</a></span><span class="credit">Developed with ❤️ in Massachusetts by Justin Sabourin</span></footer>
+</body>
+</html>
