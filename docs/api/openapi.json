@@ -10209,6 +10209,118 @@
         }
       }
     },
+    "/basil/pantry-staples": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "The household's pantry staples",
+        "description": "What meal ideas and recipe import treat as always at hand, one list for the household: the apps give it to\nGemini, and a recipe made here leaves out an ingredient named as one that no product matches. Until someone saves\nit, it's the default (salt, pepper, cooking oil, water). \"choices\" are the common items the apps offer to tick.",
+        "operationId": "pantry_staples_get_api_basil_pantry_staples_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantryStaples"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Save them",
+        "description": "Replaces the list: any names, the choices' or the household's own, trimmed and lower case, each once. Needs\nEdit on Recipes.",
+        "operationId": "pantry_staples_put_api_basil_pantry_staples_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryStaplesChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantryStaples"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/basil/recipes/{recipe_id}/picture-from-pdf": {
       "post": {
         "tags": [
@@ -16543,6 +16655,39 @@
         ],
         "title": "PairingCode"
       },
+      "PantryStaples": {
+        "properties": {
+          "staples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Staples",
+            "description": "What the household always has at hand, lower case, each once; [] leaves nothing out"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices",
+            "description": "Common pantry items the apps offer to tick, in the order they show them"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved",
+            "description": "Whether anyone has saved the list; until then it's the default"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "staples",
+          "choices",
+          "saved"
+        ],
+        "title": "PantryStaples"
+      },
       "PeoplePreview": {
         "properties": {
           "kept": {
@@ -19063,6 +19208,24 @@
           }
         },
         "title": "PairingCodeRequest",
+        "type": "object"
+      },
+      "PantryStaplesChange": {
+        "additionalProperties": true,
+        "properties": {
+          "staples": {
+            "description": "What the household always has at hand, lower case, each once; [] leaves nothing out",
+            "items": {
+              "type": "string"
+            },
+            "title": "Staples",
+            "type": "array"
+          }
+        },
+        "required": [
+          "staples"
+        ],
+        "title": "PantryStaplesChange",
         "type": "object"
       },
       "PasswordChange": {
