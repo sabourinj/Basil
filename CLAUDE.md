@@ -11,28 +11,44 @@ Shell scripts like `scripts/status.sh` run in Git Bash on Windows.
 
 ## The repos (all siblings of this folder)
 
-| Repo | Stack | Tests | Branching and commits |
+| Repo | Stack | Tests | Releases |
 |---|---|---|---|
-| `../basil-server` | Python 3.11+ (uv uses 3.12, like the Docker image), FastAPI, SQLite on grocy's schema | `cd server && uv run pytest -n auto` (in parallel; GitHub Actions runs it too) | Straight to `main`, once CI passes on a branch. Every commit is a release: "Summary sentence (0.1.9)" |
-| `../basil-web` | Plain HTML/CSS/JS in `basil/www/`, no build step, nginx | None. Demo: `cd basil/www && uv run --no-project python -m http.server 8766`, open `demo.html` | Straight to `main`. Every commit is a release: "0.5.6: summary" |
-| `../basil-android` | Kotlin, Compose, Ktor, kotlinx.serialization | `./gradlew testDebugUnitTest` | Feature branch, PR into `main`. Version bumped only at a release |
-| `../basil-capture` | Python on a Pi (`pi/`), ESPHome displays (`hmi/`), MQTT | `cd pi && uv run --no-project --with "paho-mqtt>=1.6,<2.0" --with PyYAML --with requests --with pyserial python -m unittest discover -s tests` (not `--with-requirements`: `evdev` only builds on Linux) | Feature branch, PR into `main`. No versions |
-| `../basil-bulk` | ESPHome C++ (`hmi/`), Python tools (`tools/`) | `cd tools && uv run --no-project python -m unittest discover -s tests` | Mostly straight to `main`. No versions |
-| `../basil-ha` | Home Assistant custom integration (Python 3.13+) with its dashboard cards (plain JS, no build step) | `uv run --python 3.13 --group test pytest`. Cards: `demo/index.html` | Straight to `main`. A release is a GitHub release `v<version>`, which HACS offers |
+| `../basil-server` | Python 3.11+ (uv uses 3.12, like the Docker image), FastAPI, SQLite on grocy's schema | `cd server && uv run pytest -n auto` (in parallel; GitHub Actions runs it too) | Home Assistant builds whatever reaches `main`, so feature PRs are merged together with the release PR that bumps the version |
+| `../basil-web` | Plain HTML/CSS/JS in `basil/www/`, no build step, nginx | None. Demo: `cd basil/www && uv run --no-project python -m http.server 8766`, open `demo.html` | Home Assistant builds whatever reaches `main`, so feature PRs are merged together with the release PR that bumps the version |
+| `../basil-android` | Kotlin, Compose, Ktor, kotlinx.serialization | `./gradlew testDebugUnitTest` | Version bumped only at a release, which the user makes |
+| `../basil-capture` | Python on a Pi (`pi/`), ESPHome displays (`hmi/`), MQTT | `cd pi && uv run --no-project --with "paho-mqtt>=1.6,<2.0" --with PyYAML --with requests --with pyserial python -m unittest discover -s tests` (not `--with-requirements`: `evdev` only builds on Linux) | No versions |
+| `../basil-bulk` | ESPHome C++ (`hmi/`), Python tools (`tools/`) | `cd tools && uv run --no-project python -m unittest discover -s tests` | No versions |
+| `../basil-ha` | Home Assistant custom integration (Python 3.13+) with its dashboard cards (plain JS, no build step) | `uv run --python 3.13 --group test pytest`. Cards: `demo/index.html` | A release is a GitHub release `v<version>`, which HACS offers |
 
 * **basil-android**: its base branch is `main`, renamed from `master` in December 2026. A checkout made before then
   still has `master`: run `git status` and confirm the base branch before starting work there. The README's
   "Retrofit/Moshi" is out of date: the app uses Ktor.
-* **basil-server**: its tests run on GitHub Actions (`.github/workflows/tests.yml`) on every push, and gate
-  releases: a commit goes to a branch first and `main` is fast-forwarded to it once its run passes, since Home
-  Assistant builds whatever reaches `main` (the `/deploy` skill has the steps). Locally, run the test files for
-  what you changed; the full suite is optional.
+* **basil-server**: its tests run on GitHub Actions (`.github/workflows/tests.yml`) on every push and pull request,
+  and a PR merges only once they pass. Locally, run the test files for what you changed; the full suite is
+  optional.
 * **basil-bulk**: the bulk rules exist twice, in `hmi/basil_bulk.h` and `tools/basil_bulk_rules.py`. Change both
   together.
 * **basil-ha**: the cards only read the integration's entities and call Home Assistant's `todo.*` services, so
   the API key never reaches a browser. Its own CLAUDE.md has the rest.
 * **Hands off**: `basil-server/data/` (a real database and API key), any `secrets.yaml`, and the Pi's
   `pi/config.yaml`.
+
+## Branches and pull requests
+
+Every repo works the same way, this hub included (decided January 2027; before then basil-server, basil-web,
+basil-bulk, basil-ha and the hub committed straight to `main`):
+
+* **Never commit to `main`.** Work on a feature branch cut from `origin/main`, in a `git worktree` of its own when
+  other sessions may be working in the same repo (the sibling checkouts are shared). Give the branch the same name
+  in every repo the feature touches.
+* **Push the branch and open a PR into `main`**, with "Fixes sabourinj/Basil#N" in its body. A feature PR doesn't
+  bump the version or write the changelog's version heading: several PRs in flight would collide. Its changelog
+  lines go under `## Unreleased`.
+* **Merge only when the user says so.** Asking for `/deploy` counts, for the PRs of the work at hand. Merge with a
+  merge commit (`gh pr merge <n> --merge --delete-branch`), as basil-android and basil-capture always have, once
+  the PR's checks pass.
+* **Releases are PRs too**: the version bump, with `## Unreleased` renamed to the version, goes in a release PR
+  (the `/deploy` skill has the steps).
 
 ## Direction: separating from grocy
 
@@ -76,8 +92,8 @@ API. basil-server is the reference implementation. Grocy's own spec is
 1. Say which repos the feature touches and why, before writing code.
 2. Server first: routes and tests in basil-server, plus importer changes and tests if the schema changes.
 3. Add the new calls to `contract/` and run it.
-4. Then the clients. Where a repo uses branches, give the branch the same name in every repo.
-5. Run the tests of every repo you touched, plus `contract/`.
+4. Then the clients, on branches named as the server's.
+5. Run the tests of every repo you touched, plus `contract/`, and open a PR in each.
 6. Ship with the `/deploy` skill, which knows each repo's release steps and the order.
 
 `scripts/status.sh` prints every repo's branch, uncommitted changes, unpushed commits and version. Run it at the
