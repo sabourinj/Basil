@@ -62,6 +62,13 @@ design:
   Every schema change must say how imported grocy data fills it, and come with importer tests.
 * **Clients still work against an unmodified grocy server, for now.** That is a transition, not a goal: a feature
   may be basil-server-only, as long as clients hide it on grocy. Ask before dropping grocy support from a client.
+* **basil-server is the gateway** (decided January 2027). The apps call only Basil's own server, never an
+  outside service: barcode catalogs, field lookups, Open Food Facts, Gemini and any service added later are
+  reached through `/api/basil/...`, with keys and accounts set by the admin on the server and never sent to a
+  client. A new feature that needs an outside service adds the server route first and the client calls that.
+  The exception is grocy, which has no such server: there a client may use its own key (Android's Gemini key),
+  and only there. List each new outside source in `services/attributions.py`, so Attributions credits it while
+  it's in use.
 
 ## The contract
 
