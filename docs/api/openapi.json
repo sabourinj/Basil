@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.8.51",
+    "version": "0.8.52",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
@@ -9780,6 +9780,320 @@
         }
       }
     },
+    "/basil/recipes/{recipe_id}/share": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "A recipe's public link, if it has one",
+        "description": "Whether anyone with a link can see the recipe, and the link.",
+        "operationId": "recipe_share_get_api_basil_recipes__recipe_id__share_get",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeShare"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Share a recipe as a public link",
+        "description": "Gives the recipe a link anyone can open without signing in, showing its card: name, picture, servings,\ningredients and steps, nothing else of the household's. Sharing it again gives the same link.",
+        "operationId": "recipe_share_put_api_basil_recipes__recipe_id__share_put",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeShare"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Stop sharing a recipe",
+        "description": "The link stops working for good: sharing again makes a new one.",
+        "operationId": "recipe_share_delete_api_basil_recipes__recipe_id__share_delete",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeShare"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/shared/{token}": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "A shared recipe, without a key",
+        "description": "The card of the recipe this link shares, for anyone who has the link. 404 for a link that never was\none, or whose sharing stopped.",
+        "operationId": "shared_recipe_api_basil_shared__token__get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedRecipe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/basil/shared/{token}/picture": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "A shared recipe's picture, without a key",
+        "operationId": "shared_recipe_picture_api_basil_shared__token__picture_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Fit it in a square this many pixels wide, 64 to 1600; the picture as stored without it",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "image/*": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/openapi/specification": {
       "get": {
         "tags": [
@@ -15216,6 +15530,60 @@
         ],
         "title": "RecipeRequests"
       },
+      "RecipeShare": {
+        "properties": {
+          "shared": {
+            "type": "boolean",
+            "title": "Shared",
+            "description": "Anyone with the link can see the recipe"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token",
+            "description": "The link's secret, a random UUID; null when not shared"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path",
+            "description": "The page on the server: /share/<token>; null when not shared"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "The whole link, at the server's public address (the admin page's Public address); null when not shared or when the server has none: then the client puts the address it knows in front of path"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "shared",
+          "token",
+          "path",
+          "url"
+        ],
+        "title": "RecipeShare"
+      },
       "RecipeSteps": {
         "properties": {
           "steps": {
@@ -15872,6 +16240,131 @@
           "user"
         ],
         "title": "Session"
+      },
+      "SharedIngredient": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount",
+            "description": "For the recipe's servings, in unit"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "unit_plural": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Plural"
+          },
+          "amount_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Text",
+            "description": "Written to be read as it is (\"a pinch\"): shown instead of the amount, and never scaled"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group",
+            "description": "The ingredient group it is listed under; null for none"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "name",
+          "amount",
+          "unit",
+          "unit_plural",
+          "amount_text",
+          "note",
+          "group"
+        ],
+        "title": "SharedIngredient"
+      },
+      "SharedRecipe": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "servings": {
+            "type": "number",
+            "title": "Servings",
+            "description": "What the amounts are for"
+          },
+          "picture": {
+            "type": "boolean",
+            "title": "Picture",
+            "description": "It has a picture, at /basil/shared/{token}/picture"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/SharedIngredient"
+            },
+            "type": "array",
+            "title": "Ingredients"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps",
+            "description": "The instructions, in order, plain text"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "name",
+          "servings",
+          "picture",
+          "ingredients",
+          "steps"
+        ],
+        "title": "SharedRecipe"
       },
       "SqlResult": {
         "properties": {
