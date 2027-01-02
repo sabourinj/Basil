@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.10.0",
+    "version": "0.10.2",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
@@ -4194,7 +4194,7 @@
         "tags": [
           "Server settings"
         ],
-        "summary": "Public address, Gemini and TMDB keys, barcode catalogs, label printer, Open Food Facts account (ADMIN)",
+        "summary": "Public address, Gemini and TMDB keys, barcode catalogs, label printer, Open Food Facts account, shopping list auto-add (ADMIN)",
         "operationId": "save_settings_api_admin_settings_put",
         "requestBody": {
           "content": {
@@ -12713,6 +12713,9 @@
           },
           "label_printer": {
             "$ref": "#/components/schemas/LabelPrinter"
+          },
+          "shopping_auto_add": {
+            "$ref": "#/components/schemas/ShoppingAutoAdd"
           }
         },
         "additionalProperties": true,
@@ -12731,7 +12734,8 @@
           "public_url",
           "barcode_lookup",
           "barcode_providers",
-          "label_printer"
+          "label_printer",
+          "shopping_auto_add"
         ],
         "title": "AdminMe"
       },
@@ -17471,6 +17475,27 @@
         ],
         "title": "SharedRecipe"
       },
+      "ShoppingAutoAdd": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Products below their minimum go on the shopping list after any change, whoever makes it"
+          },
+          "list_id": {
+            "type": "integer",
+            "title": "List Id",
+            "description": "The shopping list they go on"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "enabled",
+          "list_id"
+        ],
+        "title": "ShoppingAutoAdd"
+      },
       "SqlResult": {
         "properties": {
           "columns": {
@@ -19127,6 +19152,32 @@
             "default": null,
             "description": "Send to OFF's staging server, world.openfoodfacts.net, to try it out",
             "title": "Off Staging"
+          },
+          "shopping_auto_add_below_min": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "For the whole household: add products below their minimum to the shopping list after any change",
+            "title": "Shopping Auto Add Below Min"
+          },
+          "shopping_auto_add_list_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The shopping list they go on",
+            "title": "Shopping Auto Add List Id"
           }
         },
         "title": "Settings",
