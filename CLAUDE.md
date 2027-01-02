@@ -1,7 +1,7 @@
 # Basil hub
 
 Start Basil sessions here. This repo holds no app code: it maps the suite, and `.claude/settings.json` adds the
-six sibling repos as working directories, so one session can read, change, test and ship all of them.
+seven sibling repos as working directories, so one session can read, change, test and ship all of them.
 Machine-specific facts (Home Assistant host, Pi hostname, device names, adb serials) go in `CLAUDE.local.md`,
 which is gitignored. Never put them in this file: the repo is public.
 
@@ -18,6 +18,7 @@ Shell scripts like `scripts/status.sh` run in Git Bash on Windows.
 | `../basil-android` | Kotlin, Compose, Ktor, kotlinx.serialization | `./gradlew testDebugUnitTest` | Version bumped only at a release, which the user makes |
 | `../basil-capture` | Python on a Pi (`pi/`), ESPHome displays (`hmi/`), MQTT | `cd pi && uv run --no-project --with "paho-mqtt>=1.6,<2.0" --with PyYAML --with requests --with pyserial python -m unittest discover -s tests` (not `--with-requirements`: `evdev` only builds on Linux) | No versions |
 | `../basil-bulk` | ESPHome C++ (`hmi/`), Python tools (`tools/`) | `cd tools && uv run --no-project python -m unittest discover -s tests` | No versions |
+| `../basil-ios` | Swift, SwiftUI; `BasilKit/` is a Swift package with the API, models and rules | Mac only: `cd BasilKit && swift test`; the app builds in Xcode | Version (`MARKETING_VERSION`) bumped only at a release, which the user makes |
 | `../basil-ha` | Home Assistant custom integration (Python 3.13+) with its dashboard cards (plain JS, no build step) | `uv run --python 3.13 --group test pytest`. Cards: `demo/index.html` | A release is a GitHub release `v<version>`, which HACS offers |
 
 * **basil-android**: its base branch is `main`, renamed from `master` in December 2026. A checkout made before then
@@ -28,6 +29,10 @@ Shell scripts like `scripts/status.sh` run in Git Bash on Windows.
   optional.
 * **basil-bulk**: the bulk rules exist twice, in `hmi/basil_bulk.h` and `tools/basil_bulk_rules.py`. Change both
   together.
+* **basil-ios**: keeps parity with basil-android: same behaviour, same wording. Every client feature lands in
+  Android, web **and** iOS. It can't be built or tested on Windows (no Swift or Xcode there): on the Windows PC,
+  write the iOS change and say it's untested, or leave it for the Mac, and track what's pending in the hub's
+  issues (label `ios`).
 * **basil-ha**: the cards only read the integration's entities and call Home Assistant's `todo.*` services, so
   the API key never reaches a browser. Its own CLAUDE.md has the rest.
 * **Hands off**: `basil-server/data/` (a real database and API key), any `secrets.yaml`, and the Pi's
@@ -84,8 +89,9 @@ API. basil-server is the reference implementation. Grocy's own spec is
 * **Schema changes**: before adding a table or column to basil-server, raise the data-model plan with the user,
   including how the importer fills it. Basil's migrations are numbered from 9001, apart from grocy's.
 * **Contract tests**: `contract/` checks every call each client makes against basil-server's routes. The web and
-  Android calls are read from their source, so new calls are covered automatically. Capture's, Bulk's and
-  Home Assistant's calls are listed by hand in `CALLS`: add to them when those clients change. Run them with
+  Android calls are read from their source, so new calls are covered automatically. Capture's, Bulk's,
+  Home Assistant's and (for now) iOS's calls are listed by hand in `CALLS`, or not yet checked: add to them when
+  those clients change. Run them with
   `uv run --project ../basil-server/server pytest contract` from this folder.
 * **The API description**: basil-server describes its whole API as OpenAPI 3.1 (`server/basil_server/apidoc.py`,
   served at `/api/openapi/specification`), and the hub publishes it on GitHub Pages from `docs/api/openapi.json`.
@@ -96,10 +102,16 @@ API. basil-server is the reference implementation. Grocy's own spec is
 
 ## Building a feature across repos
 
+**Basil is one product** (decided January 2027). A feature or fix lands in every app it applies to (web, Android
+and iOS, plus Capture, Bulk and Home Assistant where it fits) without the user having to ask for each one. An
+issue labelled for one app is the request, not the limit: work out which other apps need the same change, say
+which in step 1, and do them all. Leave an app out only when the change can't apply to it, and say why.
+
 1. Say which repos the feature touches and why, before writing code.
 2. Server first: routes and tests in basil-server, plus importer changes and tests if the schema changes.
 3. Add the new calls to `contract/` and run it.
-4. Then the clients, on branches named as the server's.
+4. Then the clients (web, Android and iOS, plus Capture, Bulk and Home Assistant where they're touched), on
+   branches named as the server's.
 5. Run the tests of every repo you touched, plus `contract/`, and open a PR in each.
 6. Ship with the `/deploy` skill, which knows each repo's release steps and the order.
 
@@ -117,7 +129,7 @@ starting work, `gh issue list --repo sabourinj/Basil` shows what's waiting.
 Close an issue from the commit or PR that ships it: "Fixes sabourinj/Basil#12" in the message. Issues are
 public, like this file: no machine-specific details.
 
-Everything happens in the hub: the six app repos have Issues and Discussions turned off, and questions, ideas
+Everything happens in the hub: the seven app repos have Issues and Discussions turned off, and questions, ideas
 and release announcements go in the hub's Discussions.
 
 ## Pushing
