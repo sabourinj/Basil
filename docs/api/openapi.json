@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.8.52",
+    "version": "0.9.0",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
@@ -103,6 +103,9 @@
     },
     {
       "name": "Recently added"
+    },
+    {
+      "name": "Open Food Facts"
     },
     {
       "name": "Activity"
@@ -4191,7 +4194,7 @@
         "tags": [
           "Server settings"
         ],
-        "summary": "Public address, Gemini key, barcode catalogs, label printer (ADMIN)",
+        "summary": "Public address, Gemini and TMDB keys, barcode catalogs, label printer, Open Food Facts account (ADMIN)",
         "operationId": "save_settings_api_admin_settings_put",
         "requestBody": {
           "content": {
@@ -4229,6 +4232,118 @@
           },
           "403": {
             "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/off": {
+      "get": {
+        "tags": [
+          "Server settings"
+        ],
+        "summary": "The server's Open Food Facts account, without its password (ADMIN)",
+        "operationId": "off_account_api_admin_off_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffAccount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/off/test": {
+      "post": {
+        "tags": [
+          "Server settings"
+        ],
+        "summary": "Sign in to Open Food Facts with the saved account (ADMIN)",
+        "operationId": "off_test_api_admin_off_test_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffSignIn"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the server depends on couldn't be reached",
             "content": {
               "application/json": {
                 "schema": {
@@ -4305,6 +4420,57 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GeminiStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/tmdb": {
+      "get": {
+        "tags": [
+          "Server settings"
+        ],
+        "summary": "Whether there's a TMDB key for the movies lookup (ADMIN)",
+        "operationId": "tmdb_status_api_admin_tmdb_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TmdbStatus"
                 }
               }
             }
@@ -7187,6 +7353,57 @@
         }
       }
     },
+    "/basil/attributions": {
+      "get": {
+        "tags": [
+          "Lookups"
+        ],
+        "summary": "The outside sources in use, to credit",
+        "operationId": "attributions_in_use_api_basil_attributions_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attributions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/basil/lookup": {
       "get": {
         "tags": [
@@ -9023,6 +9240,262 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/off/products/{product_id}": {
+      "get": {
+        "tags": [
+          "Open Food Facts"
+        ],
+        "summary": "What Open Food Facts has for a product's barcodes, and what Basil would fill",
+        "description": "Asks OFF about each of the product's barcodes (one read each): what it has, which fields and photos it\nlacks, Basil's values for those, and earlier contributions. Needs Manage on stock; feature \"off_contribute\".",
+        "operationId": "off_preview_api_basil_off_products__product_id__get",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Product Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Open Food Facts"
+        ],
+        "summary": "Send Open Food Facts what the package says, with a front photo",
+        "description": "Makes the product on OFF, or adds the fields and photos OFF lacks; never overwrites what OFF has. A front\nphoto and \"confirmed\": true are required. 409 when there's nothing left to send; 502 when OFF can't be\nreached or refuses (recorded as failed). Needs Manage on stock.",
+        "operationId": "off_send_api_basil_off_products__product_id__post",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Product Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffSent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Taken by something else: error_message says what",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the server depends on couldn't be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OffSend"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/basil/off/products/{product_id}/decline": {
+      "post": {
+        "tags": [
+          "Open Food Facts"
+        ],
+        "summary": "Not this one: stop offering the product",
+        "operationId": "off_decline_api_basil_off_products__product_id__decline_post",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Product Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffDeclined"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OffDecline"
               }
             }
           }
@@ -12348,6 +12821,63 @@
         ],
         "title": "AmountChecks"
       },
+      "Attribution": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The source: a barcode catalog (openfoodfacts), a lookup database (musicbrainz), gemini, or menus-<service>"
+          },
+          "what": {
+            "type": "string",
+            "title": "What",
+            "description": "What Basil has from it: \"Product data and pictures\""
+          },
+          "who": {
+            "type": "string",
+            "title": "Who",
+            "description": "Who to credit: \"Open Food Facts contributors\""
+          },
+          "license": {
+            "type": "string",
+            "title": "License",
+            "description": "Its licence or terms, short: \"ODbL · photos CC BY-SA\""
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Its site, to link"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "what",
+          "who",
+          "license",
+          "url"
+        ],
+        "title": "Attribution"
+      },
+      "Attributions": {
+        "properties": {
+          "attributions": {
+            "items": {
+              "$ref": "#/components/schemas/Attribution"
+            },
+            "type": "array",
+            "title": "Attributions",
+            "description": "The sources in use on this server, for Settings › About › Attributions: barcode catalogs that are on, lookup databases a custom field uses, Gemini while the server has a key, and school menu services a school uses"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "attributions"
+        ],
+        "title": "Attributions"
+      },
       "Backup": {
         "properties": {
           "name": {
@@ -13568,6 +14098,38 @@
         ],
         "title": "DatabaseMetrics"
       },
+      "DatabaseNotice": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "notice": {
+            "type": "string",
+            "title": "Notice",
+            "description": "The sentence the database asks apps to show"
+          },
+          "logo": {
+            "type": "string",
+            "title": "Logo",
+            "description": "The address of the database's logo, to show with the notice"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "The database's site, for the logo to link to"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "name",
+          "notice",
+          "logo",
+          "url"
+        ],
+        "title": "DatabaseNotice"
+      },
       "DbColumn": {
         "properties": {
           "name": {
@@ -14785,6 +15347,17 @@
             "type": "object",
             "title": "Values",
             "description": "Every attribute's id, '' when unknown"
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatabaseNotice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the answer uses TMDB's data: its logo and notice, which its terms ask the app to show with it"
           }
         },
         "additionalProperties": true,
@@ -14802,7 +15375,7 @@
           "id": {
             "type": "string",
             "title": "Id",
-            "description": "books, music, vehicles, products, ..."
+            "description": "books, music, vehicles, products, papers, movies"
           },
           "name": {
             "type": "string",
@@ -15092,6 +15665,538 @@
         ],
         "title": "Nav",
         "type": "object"
+      },
+      "OffAccount": {
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "title": "Configured",
+            "description": "A username and password are set: the off_contribute feature is on"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "settings",
+                  "environment"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "The admin page, or BASIL_OFF_USER_ID and BASIL_OFF_PASSWORD"
+          },
+          "contact_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Email"
+          },
+          "staging": {
+            "type": "boolean",
+            "title": "Staging"
+          },
+          "server": {
+            "type": "string",
+            "title": "Server"
+          },
+          "user_agent": {
+            "type": "string",
+            "title": "User Agent",
+            "description": "What every call to Open Food Facts says it is, reads included"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "configured",
+          "user_id",
+          "source",
+          "contact_email",
+          "staging",
+          "server",
+          "user_agent"
+        ],
+        "title": "OffAccount"
+      },
+      "OffBarcode": {
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "title": "Barcode"
+          },
+          "reachable": {
+            "type": "boolean",
+            "title": "Reachable",
+            "description": "Whether OFF answered; if not, error says why and there's nothing else to go on"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "known": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known",
+            "description": "Whether OFF knows the barcode; null when it could not be asked"
+          },
+          "off": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OffProductState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What OFF has; null when it does not know the barcode"
+          },
+          "missing_fields": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "product_name",
+                "brands",
+                "quantity"
+              ]
+            },
+            "type": "array",
+            "title": "Missing Fields",
+            "description": "The fields OFF lacks, which Basil may fill; it never overwrites one OFF has"
+          },
+          "missing_images": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "front",
+                "ingredients",
+                "nutrition"
+              ]
+            },
+            "type": "array",
+            "title": "Missing Images",
+            "description": "The photos OFF lacks"
+          },
+          "would_fill": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Would Fill",
+            "description": "Basil's own values for the missing fields, to be checked against the package"
+          },
+          "contributions": {
+            "items": {
+              "$ref": "#/components/schemas/OffContribution"
+            },
+            "type": "array",
+            "title": "Contributions",
+            "description": "Every earlier try for this barcode on this server, newest first"
+          },
+          "declined": {
+            "type": "boolean",
+            "title": "Declined",
+            "description": "Someone chose Not this one"
+          },
+          "offer": {
+            "type": "boolean",
+            "title": "Offer",
+            "description": "Whether to offer Share with Open Food Facts: OFF lacks something and nobody declined"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "barcode",
+          "reachable",
+          "known",
+          "off",
+          "missing_fields",
+          "missing_images",
+          "would_fill",
+          "contributions",
+          "declined",
+          "offer"
+        ],
+        "title": "OffBarcode"
+      },
+      "OffContribution": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "barcode": {
+            "type": "string",
+            "title": "Barcode"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "partial",
+              "failed",
+              "declined"
+            ],
+            "title": "Status",
+            "description": "partial: the fields went but a photo didn't; declined: someone chose Not this one"
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Fields",
+            "description": "Exactly what was sent"
+          },
+          "images": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Images",
+            "description": "The photos OFF took"
+          },
+          "server": {
+            "type": "string",
+            "title": "Server"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "barcode",
+          "status",
+          "fields",
+          "images",
+          "server",
+          "error",
+          "created",
+          "created_by",
+          "created_by_name"
+        ],
+        "title": "OffContribution"
+      },
+      "OffDeclined": {
+        "properties": {
+          "barcodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Barcodes"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "barcodes"
+        ],
+        "title": "OffDeclined"
+      },
+      "OffFields": {
+        "properties": {
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name",
+            "description": "The product's name as printed on the package"
+          },
+          "brands": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brands",
+            "description": "Brands, comma-separated"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "The package's quantity with its unit, as printed (\"500 g\")"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "product_name",
+          "brands",
+          "quantity"
+        ],
+        "title": "OffFields"
+      },
+      "OffPreview": {
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "title": "Product Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "server": {
+            "type": "string",
+            "title": "Server",
+            "description": "world.openfoodfacts.org, or the staging server world.openfoodfacts.net"
+          },
+          "prefill": {
+            "$ref": "#/components/schemas/OffFields",
+            "description": "Basil's values to start the dialog from; quantity is always null, for the person to read off the package"
+          },
+          "barcodes": {
+            "items": {
+              "$ref": "#/components/schemas/OffBarcode"
+            },
+            "type": "array",
+            "title": "Barcodes",
+            "description": "The product's barcodes OFF could know (not a store's own label), at most 5"
+          },
+          "offer": {
+            "type": "boolean",
+            "title": "Offer",
+            "description": "Any barcode is offered"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "product_id",
+          "name",
+          "server",
+          "prefill",
+          "barcodes",
+          "offer"
+        ],
+        "title": "OffPreview"
+      },
+      "OffProductState": {
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Fields",
+            "description": "What OFF has for product_name, brands and quantity; null where it has nothing"
+          },
+          "images": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Images",
+            "description": "Whether OFF has a front, ingredients and nutrition photo"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "fields",
+          "images"
+        ],
+        "title": "OffProductState"
+      },
+      "OffSent": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "The contribution recorded"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "partial"
+            ],
+            "title": "Status"
+          },
+          "barcode": {
+            "type": "string",
+            "title": "Barcode"
+          },
+          "server": {
+            "type": "string",
+            "title": "Server"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created",
+            "description": "OFF did not know the barcode, so this made the product there"
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Fields",
+            "description": "What was sent (with lang and lc for a new product)"
+          },
+          "images": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Images",
+            "description": "The photos OFF took"
+          },
+          "skipped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skipped",
+            "description": "Fields and photos left out: OFF already had them, or they were sent before"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "For partial: the photos that failed, which a retry sends"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "barcode",
+          "server",
+          "created",
+          "fields",
+          "images",
+          "skipped",
+          "error"
+        ],
+        "title": "OffSent"
+      },
+      "OffSignIn": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "description": "Open Food Facts took the username and password"
+          },
+          "server": {
+            "type": "string",
+            "title": "Server"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "ok",
+          "server"
+        ],
+        "title": "OffSignIn"
       },
       "Paired": {
         "properties": {
@@ -16448,6 +17553,50 @@
         ],
         "title": "Storage"
       },
+      "TmdbStatus": {
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint",
+            "description": "The key's last characters"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "settings (the admin page), environment (BASIL_TMDB_API_KEY) or null"
+          },
+          "attribution": {
+            "$ref": "#/components/schemas/DatabaseNotice"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "configured",
+          "hint",
+          "source",
+          "attribution"
+        ],
+        "title": "TmdbStatus"
+      },
       "UserModules": {
         "properties": {
           "is_admin": {
@@ -17329,6 +18478,140 @@
         "title": "NewKey",
         "type": "object"
       },
+      "OffDecline": {
+        "additionalProperties": true,
+        "properties": {
+          "barcode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "One barcode; every one the product has if left out",
+            "title": "Barcode"
+          }
+        },
+        "title": "OffDecline",
+        "type": "object"
+      },
+      "OffPhotos": {
+        "additionalProperties": true,
+        "description": "Each a JPEG, PNG or WebP of at least 640x160 pixels, at most 6 MB, as base64 or a data: URL, taken now.",
+        "properties": {
+          "front": {
+            "description": "Required",
+            "title": "Front",
+            "type": "string"
+          },
+          "ingredients": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ingredients"
+          },
+          "nutrition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Nutrition"
+          }
+        },
+        "required": [
+          "front"
+        ],
+        "title": "OffPhotos",
+        "type": "object"
+      },
+      "OffSend": {
+        "additionalProperties": true,
+        "properties": {
+          "barcode": {
+            "description": "One of the product's barcodes",
+            "title": "Barcode",
+            "type": "string"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Product Name"
+          },
+          "brands": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brands"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Quantity"
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The package's language, two letters; en if left out",
+            "title": "Lang"
+          },
+          "photos": {
+            "$ref": "#/components/schemas/OffPhotos"
+          },
+          "confirmed": {
+            "description": "Must be true: the person took these photos and read these details off the package, and shares them under OFF's open licences",
+            "title": "Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "barcode",
+          "photos",
+          "confirmed"
+        ],
+        "title": "OffSend",
+        "type": "object"
+      },
       "PairRequest": {
         "additionalProperties": true,
         "properties": {
@@ -17738,6 +19021,19 @@
             "default": null,
             "title": "Gemini Api Key"
           },
+          "tmdb_api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A TMDB API key or read access token, for the movies lookup",
+            "title": "Tmdb Api Key"
+          },
           "barcode_providers": {
             "anyOf": [
               {
@@ -17779,6 +19075,58 @@
             ],
             "default": null,
             "title": "Label Printer Webhook"
+          },
+          "off_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The server's Open Food Facts account: its username, not its email",
+            "title": "Off User Id"
+          },
+          "off_password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Its password: stored on the server, never returned",
+            "title": "Off Password"
+          },
+          "off_contact_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What Open Food Facts' User-Agent names: Basil/<version> (<email>)",
+            "title": "Off Contact Email"
+          },
+          "off_staging": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Send to OFF's staging server, world.openfoodfacts.net, to try it out",
+            "title": "Off Staging"
           }
         },
         "title": "Settings",
