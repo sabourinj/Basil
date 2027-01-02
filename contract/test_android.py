@@ -4,11 +4,10 @@ The calls are read from GrocyApi.kt, so a new call in the app is checked without
 """
 
 import re
-from pathlib import Path
 
-from conftest import check_calls
+from conftest import check_calls, sibling
 
-ANDROID = Path(__file__).resolve().parents[2] / 'basil-android'
+ANDROID = sibling('basil-android')
 # get("stock"), get<T>("objects/products", filters), send(HttpMethod.Post, "stock/products/$id/add", ...)
 GET_CALL = re.compile(r'\bget(?:<[^>]*>)?\(\s*"([^"]+)"')
 SEND_CALL = re.compile(r'\bsend\(\s*HttpMethod\.(\w+),\s*"([^"]+)"')
@@ -44,8 +43,9 @@ def test_every_call_is_served(app):
 
 # server?.features.orEmpty().contains("nav_order")
 FEATURE_CHECK = re.compile(r'\bfeatures\.orEmpty\(\)\.contains\(\s*"([a-z_]+)"\s*\)')
-# Listed only when the server has a Gemini key, which the test server hasn't
-NEEDS_SETUP = {'gemini'}
+# Listed only once an admin sets them up, which the test server hasn't: a Gemini key (gemini, dashboard_insights)
+# or an Open Food Facts account (off_contribute)
+NEEDS_SETUP = {'gemini', 'dashboard_insights', 'off_contribute'}
 
 
 def android_features():

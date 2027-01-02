@@ -1,0 +1,332 @@
+{
+ "about": "Shared cases for Basil's GS1 2D code readers (sabourinj/Basil#46). basil-server's services/gs1.py, basil-web's gs1.js and basil-android's Gs1Code.kt each read every code here and must give the expected parts. expected null means the code isn't a GS1 code, so it is never saved as a barcode or opened as a link. Dates are read as of today, for GS1's sliding century window. gtin is the form Basil stores: the 14-digit GTIN without its leading zeros, down to UPC-A (12), EAN-13 or EAN-8. due is the expiry, else the best before, else the sell by. GS (ASCII 29) is written \\u001d.",
+ "today": "2027-01-01",
+ "cases": [
+  {
+   "name": "Digital Link on id.gs1.org, GTIN only",
+   "code": "https://id.gs1.org/01/09506000134352",
+   "expected": {
+    "gtin": "9506000134352",
+    "expiry": null,
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": null,
+    "serial": null,
+    "due": null
+   }
+  },
+  {
+   "name": "Digital Link with lot, serial, expiry and best before",
+   "code": "https://id.gs1.org/01/09506000134352/10/ABC123/21/12345?17=270131&15=270115",
+   "expected": {
+    "gtin": "9506000134352",
+    "expiry": "2027-01-31",
+    "best_before": "2027-01-15",
+    "sell_by": null,
+    "produced": null,
+    "lot": "ABC123",
+    "serial": "12345",
+    "due": "2027-01-31"
+   }
+  },
+  {
+   "name": "Digital Link on the brand's own domain, under a path, UPC-A GTIN, encoded lot, day 00",
+   "code": "https://brand.example.com/products/01/00012345678905/10/LOT%2F7?15=270600",
+   "expected": {
+    "gtin": "012345678905",
+    "expiry": null,
+    "best_before": "2027-06-30",
+    "sell_by": null,
+    "produced": null,
+    "lot": "LOT/7",
+    "serial": null,
+    "due": "2027-06-30"
+   }
+  },
+  {
+   "name": "Digital Link with sell by, produced and a link type",
+   "code": "https://example.com/01/04006381333931?16=270215&11=261201&linkType=gs1:pip",
+   "expected": {
+    "gtin": "4006381333931",
+    "expiry": null,
+    "best_before": null,
+    "sell_by": "2027-02-15",
+    "produced": "2026-12-01",
+    "lot": null,
+    "serial": null,
+    "due": "2027-02-15"
+   }
+  },
+  {
+   "name": "Digital Link, http and upper case",
+   "code": "HTTP://ID.GS1.ORG/01/09506000134352/21/S1",
+   "expected": {
+    "gtin": "9506000134352",
+    "expiry": null,
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": null,
+    "serial": "S1",
+    "due": null
+   }
+  },
+  {
+   "name": "Digital Link with a fragment",
+   "code": "https://id.gs1.org/01/09506000134352?17=270131#top",
+   "expected": {
+    "gtin": "9506000134352",
+    "expiry": "2027-01-31",
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": null,
+    "serial": null,
+    "due": "2027-01-31"
+   }
+  },
+  {
+   "name": "Data Matrix: ]d2, GS after the lot",
+   "code": "]d201095060001343521727013110ABC123\u001d21XYZ",
+   "expected": {
+    "gtin": "9506000134352",
+    "expiry": "2027-01-31",
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": "ABC123",
+    "serial": "XYZ",
+    "due": "2027-01-31"
+   }
+  },
+  {
+   "name": "Data Matrix: leading GS, day 00 in February",
+   "code": "\u001d010001234567890510LOT1\u001d15270200",
+   "expected": {
+    "gtin": "012345678905",
+    "expiry": null,
+    "best_before": "2027-02-28",
+    "sell_by": null,
+    "produced": null,
+    "lot": "LOT1",
+    "serial": null,
+    "due": "2027-02-28"
+   }
+  },
+  {
+   "name": "Data Matrix: the scanner dropped GS, lot last",
+   "code": "01095060001343521727013110ABC123",
+   "expected": {
+    "gtin": "9506000134352",
+    "expiry": "2027-01-31",
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": "ABC123",
+    "serial": null,
+    "due": "2027-01-31"
+   }
+  },
+  {
+   "name": "Data Matrix: a trailing GS",
+   "code": "]d2010400638133393121SER9\u001d",
+   "expected": {
+    "gtin": "4006381333931",
+    "expiry": null,
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": null,
+    "serial": "SER9",
+    "due": null
+   }
+  },
+  {
+   "name": "GS1 QR code element string (]Q3)",
+   "code": "]Q3010950600013435216270301",
+   "expected": {
+    "gtin": "9506000134352",
+    "expiry": null,
+    "best_before": null,
+    "sell_by": "2027-03-01",
+    "produced": null,
+    "lot": null,
+    "serial": null,
+    "due": "2027-03-01"
+   }
+  },
+  {
+   "name": "Element string with a weight (3103) before the date",
+   "code": "0109506000134352310300125017270131",
+   "expected": {
+    "gtin": "9506000134352",
+    "expiry": "2027-01-31",
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": null,
+    "serial": null,
+    "due": "2027-01-31"
+   }
+  },
+  {
+   "name": "Bracketed element string, day 00",
+   "code": "(01)09506000134352(17)270100(10)ABC",
+   "expected": {
+    "gtin": "9506000134352",
+    "expiry": "2027-01-31",
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": "ABC",
+    "serial": null,
+    "due": "2027-01-31"
+   }
+  },
+  {
+   "name": "Sliding window: 76 is 2076",
+   "code": "(01)09506000134352(17)761231",
+   "expected": {
+    "gtin": "9506000134352",
+    "expiry": "2076-12-31",
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": null,
+    "serial": null,
+    "due": "2076-12-31"
+   }
+  },
+  {
+   "name": "Sliding window: 77 is 2077",
+   "code": "(01)09506000134352(17)771231",
+   "expected": {
+    "gtin": "9506000134352",
+    "expiry": "2077-12-31",
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": null,
+    "serial": null,
+    "due": "2077-12-31"
+   }
+  },
+  {
+   "name": "Sliding window: 78 is 1978",
+   "code": "(01)09506000134352(17)781231",
+   "expected": {
+    "gtin": "9506000134352",
+    "expiry": "1978-12-31",
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": null,
+    "serial": null,
+    "due": "1978-12-31"
+   }
+  },
+  {
+   "name": "An impossible date is left out",
+   "code": "(01)09506000134352(17)271340(15)270230",
+   "expected": {
+    "gtin": "9506000134352",
+    "expiry": null,
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": null,
+    "serial": null,
+    "due": null
+   }
+  },
+  {
+   "name": "GTIN-14 with an indicator digit stays 14 digits",
+   "code": "(01)10012345678902",
+   "expected": {
+    "gtin": "10012345678902",
+    "expiry": null,
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": null,
+    "serial": null,
+    "due": null
+   }
+  },
+  {
+   "name": "GTIN-8",
+   "code": "(01)00000096385074",
+   "expected": {
+    "gtin": "96385074",
+    "expiry": null,
+    "best_before": null,
+    "sell_by": null,
+    "produced": null,
+    "lot": null,
+    "serial": null,
+    "due": null
+   }
+  },
+  {
+   "name": "Bad check digit in a Digital Link",
+   "code": "https://id.gs1.org/01/09506000134353",
+   "expected": null
+  },
+  {
+   "name": "Bad check digit in a Data Matrix",
+   "code": "]d2010950600013435317270131",
+   "expected": null
+  },
+  {
+   "name": "Bad check digit in brackets",
+   "code": "(01)09506000134353(17)270131",
+   "expected": null
+  },
+  {
+   "name": "Marketing QR code",
+   "code": "https://www.example.com/promo?gtin=09506000134352",
+   "expected": null
+  },
+  {
+   "name": "Marketing QR code with a short /01/",
+   "code": "https://smartlabel.example.com/01/12345",
+   "expected": null
+  },
+  {
+   "name": "Not http(s)",
+   "code": "ftp://id.gs1.org/01/09506000134352",
+   "expected": null
+  },
+  {
+   "name": "Plain UPC-A",
+   "code": "012345678905",
+   "expected": null
+  },
+  {
+   "name": "Plain EAN-13",
+   "code": "4006381333931",
+   "expected": null
+  },
+  {
+   "name": "Plain 14 digits",
+   "code": "09506000134352",
+   "expected": null
+  },
+  {
+   "name": "A grocycode",
+   "code": "grcy:p:12",
+   "expected": null
+  },
+  {
+   "name": "Element string without a GTIN (SSCC)",
+   "code": "]d200095060001343520017",
+   "expected": null
+  },
+  {
+   "name": "Empty",
+   "code": "",
+   "expected": null
+  }
+ ]
+}

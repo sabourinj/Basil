@@ -68,7 +68,8 @@ design:
   client. A new feature that needs an outside service adds the server route first and the client calls that.
   The exception is grocy, which has no such server: there a client may use its own key (Android's Gemini key),
   and only there. List each new outside source in `services/attributions.py`, so Attributions credits it while
-  it's in use.
+  it's in use. Local logic that calls no outside service (reading a scanned code, for instance) may run in the
+  apps, and should when offline use needs it.
 
 ## The contract
 
