@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Basil Server API",
-    "version": "0.11.0",
+    "version": "0.11.1",
     "description": "basil-server speaks grocy's REST API, so grocy's clients work with it, plus Basil's own API under /basil and /admin. A client finds out which of Basil's features a server has from `server.features` in /system/info (grocy has no `server` object) and hides the rest.\n\nAuthenticate with an API key in the GROCY-API-KEY header, or with a session token from POST /admin/login in BASIL-SESSION.",
     "license": {
       "name": "MIT",
@@ -10209,6 +10209,99 @@
         }
       }
     },
+    "/basil/recipes/{recipe_id}/picture-from-pdf": {
+      "post": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "The recipe's picture from a PDF: its largest photo",
+        "description": "For a recipe imported from a PDF: the apps can't cut the dish photo out of a PDF page as they do from a\npicture, so the server takes the largest image embedded in the PDF (or in one page of it), at most 1024 px, as\nthe recipe's picture: a recipe card's dish photo is its biggest. 404 when there's none (a scanned PDF is one image\na page: that's not taken).",
+        "operationId": "recipe_picture_from_pdf_api_basil_recipes__recipe_id__picture_from_pdf_post",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Only this page, from 0; every page without it",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipePicture"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused: error_message says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key or session, or a wrong one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
     "/basil/recipes": {
       "post": {
         "tags": [
@@ -16745,6 +16838,21 @@
           "ingredients"
         ],
         "title": "RecipeMade"
+      },
+      "RecipePicture": {
+        "properties": {
+          "picture_file_name": {
+            "type": "string",
+            "title": "Picture File Name",
+            "description": "The recipe's new picture, in recipepictures (recipes.picture_file_name)"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "picture_file_name"
+        ],
+        "title": "RecipePicture"
       },
       "RecipeRequest": {
         "properties": {
