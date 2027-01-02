@@ -1,5 +1,5 @@
 {
- "about": "Shared cases for Basil's GS1 2D code readers (sabourinj/Basil#46). basil-server's services/gs1.py, basil-web's gs1.js and basil-android's Gs1Code.kt each read every code here and must give the expected parts. expected null means the code isn't a GS1 code, so it is never saved as a barcode or opened as a link. Dates are read as of today, for GS1's sliding century window. gtin is the form Basil stores: the 14-digit GTIN without its leading zeros, down to UPC-A (12), EAN-13 or EAN-8. due is the expiry, else the best before, else the sell by. GS (ASCII 29) is written \\u001d.",
+ "about": "Shared cases for Basil's GS1 2D code readers (sabourinj/Basil#46). basil-server's services/gs1.py, basil-web's gs1.js, basil-android's Gs1Code.kt and basil-ios's Gs1Code.swift each read every code here and must give the expected parts. expected null means the code isn't a GS1 code, so it is never saved as a barcode or opened as a link. Dates are read as of today, for GS1's sliding century window. gtin is the form Basil stores: the 14-digit GTIN without its leading zeros, down to UPC-A (12), EAN-13 or EAN-8. due is the expiry, else the best before, else the sell by. GS (ASCII 29) is written \\u001d.",
  "today": "2027-01-01",
  "cases": [
   {

@@ -1,8 +1,9 @@
-"""GS1 2D codes (sabourinj/Basil#46): basil-server, basil-web and basil-android each read GS1 Digital Link QR codes
-and GS1 Data Matrix codes with their own copy of one reader, and gs1_cases.json holds the cases they must agree on.
+"""GS1 2D codes (sabourinj/Basil#46): basil-server, basil-web, basil-android and basil-ios each read GS1 Digital Link
+QR codes and GS1 Data Matrix codes with their own copy of one reader, and gs1_cases.json holds the cases they must
+agree on.
 
-basil-server and basil-android test their readers against a copy of gs1_cases.json in their own repo (so their
-tests run alone, as GitHub Actions runs the server's); these tests check the copies match. basil-web has no test
+basil-server, basil-android and basil-ios test their readers against a copy of gs1_cases.json in their own repo (so
+their tests run alone, as GitHub Actions runs the server's); these tests check the copies match. basil-web has no test
 runner, so its gs1.js is run here, in V8 through mini-racer (uv fetches it)."""
 
 import json
@@ -20,6 +21,7 @@ CASES = json.loads(CASES_FILE.read_text(encoding='utf-8'))
 COPIES = {
 	'basil-server': Path('server/tests/gs1_cases.json'),
 	'basil-android': Path('app/src/test/resources/gs1_cases.json'),
+	'basil-ios': Path('BasilKit/Tests/BasilKitTests/gs1_cases.json'),
 }
 GS1_JS = sibling('basil-web') / 'basil' / 'www' / 'gs1.js'
 
