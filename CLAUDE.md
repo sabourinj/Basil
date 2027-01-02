@@ -123,7 +123,7 @@ start and the end of cross-repo work.
 The backlog for the whole suite is this hub's GitHub Issues (`sabourinj/Basil`), even for work in one repo. When
 the user says to note something for later, or work turns up that isn't being done now, open an issue with
 `gh issue create --repo sabourinj/Basil`: what and why, which files, and enough to start on it cold. Label it
-with each repo it touches (`server`, `web`, `android`, `capture`, `bulk`, `ha`) and `bug` or `enhancement`. Before
+with each repo it touches (`server`, `web`, `android`, `capture`, `bulk`, `ha`, `ios`) and `bug` or `enhancement`. Before
 starting work, `gh issue list --repo sabourinj/Basil` shows what's waiting.
 
 Close an issue from the commit or PR that ships it: "Fixes sabourinj/Basil#12" in the message. Issues are
